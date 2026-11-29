@@ -397,6 +397,7 @@ export default function WorkOrders() {
   const [documentTab, setDocumentTab] = useState<AccurateDocumentTab>(DEFAULT_WORK_ORDER_DOCUMENT_TAB);
   const [infoMobilePane, setInfoMobilePane] = useState<'notes' | 'timeline'>('notes');
   const [workNoteDraft, setWorkNoteDraft] = useState('');
+  const [workNoteModalOpen, setWorkNoteModalOpen] = useState(false);
   const [workNoteEntries, setWorkNoteEntries] = useState<Array<{ id: string; at: string; author: string; text: string }>>([]);
   const [isAddingWorkNote, setIsAddingWorkNote] = useState(false);
   const [workNoteError, setWorkNoteError] = useState('');
@@ -513,6 +514,7 @@ export default function WorkOrders() {
       }
       setWorkNoteEntries(previous => [entry, ...previous]);
       setWorkNoteDraft('');
+      setWorkNoteModalOpen(false);
     } catch (error: any) {
       setWorkNoteError(error?.message || 'Catatan teknisi gagal disimpan. Silakan coba lagi.');
     } finally {
@@ -4742,14 +4744,10 @@ export default function WorkOrders() {
                     <button type="button" onClick={() => setInfoMobilePane('timeline')} aria-pressed={infoMobilePane === 'timeline'} className={`h-11 rounded-md text-xs font-bold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-blue-500 ${infoMobilePane === 'timeline' ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-500'}`}>Riwayat</button>
                   </div>
 
-                  <div className={`min-w-0 space-y-3 ${infoMobilePane === 'timeline' ? 'hidden lg:block' : ''}`}>
-                    <section data-wo-technician-panel className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm sm:p-4">
-                      <div className="mb-3 flex items-start gap-2 border-b border-slate-200 pb-2.5">
-                        <span className="grid h-8 w-8 flex-none place-items-center rounded-lg bg-blue-50 text-blue-700"><Wrench className="h-4 w-4" /></span>
-                        <div className="min-w-0"><h4 className="font-bold text-slate-900">Teknisi</h4><p className="text-xs text-slate-500">Pilih teknisi yang bertanggung jawab dan teknisi kedua bila diperlukan.</p></div>
-                      </div>
+                  <div className={`min-w-0 space-y-2 ${infoMobilePane === 'timeline' ? 'hidden lg:block' : ''}`}>
+                    <section data-wo-technician-panel className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
                       <div className="grid gap-3 sm:grid-cols-3">
-                        <label className="block min-w-0">
+                        <label className="order-1 block min-w-0">
                           <span className="mb-1 block font-semibold text-slate-700">Teknisi <span className="text-red-500">*</span></span>
                           <select disabled={infoPanelLocked} value={formData.technicianId} onChange={(event) => {
                             const technician = eligibleTechnicians.find(user => user.id === event.target.value);
@@ -4769,14 +4767,14 @@ export default function WorkOrders() {
                             {eligibleTechnicians.map(user => <option key={user.id} value={user.id}>{user.name} · {user.roleName}</option>)}
                           </select>
                         </label>
-                        <label className="block min-w-0">
+                        <label className="order-3 block min-w-0">
                           <span className="mb-1 block font-semibold text-slate-700">Estimasi Pekerjaan <span className="text-red-500">*</span></span>
                           <span className="flex items-center gap-2">
                             <input type="number" min={0.25} max={24} step={0.25} disabled={infoPanelLocked || formData.status === 'Proses'} value={formData.estimatedDurationMinutes === undefined ? '' : formData.estimatedDurationMinutes / 60} onChange={event => setFormData(previous => ({ ...previous, estimatedDurationMinutes: event.target.value === '' ? undefined : Math.round(Number(event.target.value) * 60) }))} placeholder="2" className="h-11 min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500 sm:h-10" />
                             <span className="text-xs font-medium text-slate-500">Jam</span>
                           </span>
                         </label>
-                        <div className="min-w-0">
+                        <div className="order-2 min-w-0">
                           <span className="mb-1 block font-semibold text-slate-700">Teknisi 2</span>
                           <div className="min-w-0">
                             <details data-wo-action-menu onToggle={handleActionMenuToggle} onBlur={handleActionMenuBlur} onKeyDown={handleActionMenuKeyDown} className={`relative ${infoPanelLocked ? 'pointer-events-none' : ''}`}>
@@ -4807,23 +4805,21 @@ export default function WorkOrders() {
                       </div>
                     </section>
 
-                    <section data-wo-work-notes className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm sm:p-4">
-                      <div className="mb-3 flex items-start gap-2 border-b border-slate-200 pb-2.5"><span className="grid h-8 w-8 flex-none place-items-center rounded-lg bg-cyan-50 text-cyan-700"><ClipboardList className="h-4 w-4" /></span><div><h4 className="font-bold text-slate-900">Catatan teknisi</h4><p className="text-xs text-slate-500">Tambahkan perkembangan pemeriksaan atau pekerjaan. Setiap catatan menjadi baris baru.</p></div></div>
-                      <div className="space-y-3">
-                        <div className="space-y-2 rounded-lg border border-cyan-100 bg-cyan-50/40 p-3" data-wo-measurements>
-                          <div><h5 className="font-semibold text-slate-700">Pengukuran</h5><p className="text-[11px] text-slate-500">Isi pengukuran sebelum dan setelah satu kali untuk WO ini.</p></div>
-                          <div className="grid gap-2 sm:grid-cols-2">
+                    <section data-wo-work-notes className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
+                      <div className="space-y-2">
+                        <div className="rounded-lg border border-cyan-100 bg-cyan-50/40 p-2" data-wo-measurements>
+                          <div className="space-y-2">
                             {([
                               { label: 'Sebelum', values: { lp: formData.diagnosisLp, hp: formData.diagnosisHp, temperature: formData.diagnosisTemperature }, keys: { lp: 'diagnosisLp', hp: 'diagnosisHp', temperature: 'diagnosisTemperature' } },
                               { label: 'Setelah', values: { lp: formData.finalLp, hp: formData.finalHp, temperature: formData.finalTemperature }, keys: { lp: 'finalLp', hp: 'finalHp', temperature: 'finalTemperature' } },
-                            ] as const).map(group => <fieldset key={group.label} className="min-w-0 rounded-lg border border-cyan-100 bg-white p-2"><legend className="px-1 text-xs font-semibold text-slate-700">{group.label}</legend><div className="grid grid-cols-3 gap-1.5">
-                              {([{ key: 'lp', label: 'LP (PSI)' }, { key: 'hp', label: 'HP (PSI)' }, { key: 'temperature', label: 'Suhu (°C)' }] as const).map(field => <label key={field.key} className="min-w-0 text-[10px] font-medium text-slate-500">{field.label}<input type="number" step="0.1" inputMode="decimal" disabled={infoPanelLocked} value={group.values[field.key] ?? ''} onChange={event => setFormData(previous => ({ ...previous, [group.keys[field.key]]: event.target.value === '' ? undefined : Number(event.target.value) }))} placeholder="—" className="mt-1 h-9 w-full min-w-0 rounded-md border border-slate-300 px-2 text-sm text-slate-800 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:bg-slate-100" /></label>)}
-                            </div></fieldset>)}
+                            ] as const).map(group => <div key={group.label} className="grid min-w-0 grid-cols-[4.5rem_minmax(0,1fr)] items-center gap-2 rounded-lg border border-cyan-100 bg-white p-2"><span className="px-1 text-xs font-semibold text-slate-700">{group.label}</span><div className="grid min-w-0 grid-cols-3 gap-1.5">
+                              {([{ key: 'lp', label: 'LP (PSI)' }, { key: 'hp', label: 'HP (PSI)' }, { key: 'temperature', label: 'Suhu (°C)' }] as const).map(field => <label key={field.key} className="flex min-w-0 items-center gap-1.5 text-[10px] font-medium text-slate-500"><span className="whitespace-nowrap">{field.label}</span><input type="number" step="0.1" inputMode="decimal" disabled={infoPanelLocked} value={group.values[field.key] ?? ''} onChange={event => setFormData(previous => ({ ...previous, [group.keys[field.key]]: event.target.value === '' ? undefined : Number(event.target.value) }))} placeholder="—" className="h-9 min-w-0 flex-1 rounded-md border border-slate-300 px-2 text-sm text-slate-800 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:bg-slate-100" /></label>)}
+                            </div></div>)}
                           </div>
                         </div>
                         <div className="space-y-2" data-wo-progress-notes>
                           <div className="flex flex-wrap items-center justify-between gap-2">
-                            <div><h5 className="font-semibold text-slate-700">Riwayat catatan</h5><p className="text-[11px] text-slate-500">Catatan sebelumnya tetap tersimpan sebagai riwayat.</p></div>
+                            {!infoPanelLocked && <button type="button" onClick={() => { setWorkNoteError(''); setWorkNoteModalOpen(true); }} className="inline-flex h-8 items-center gap-1 rounded-md border border-blue-200 bg-blue-50 px-2.5 text-xs font-semibold text-blue-700 hover:bg-blue-100"><Plus className="h-3.5 w-3.5" />Catatan</button>}
                             <span className="rounded-full bg-slate-100 px-2 py-1 text-[10px] font-medium text-slate-600">{workNoteEntries.length} catatan</span>
                           </div>
                           <div className="overflow-x-auto rounded-lg border border-slate-200">
@@ -4835,12 +4831,8 @@ export default function WorkOrders() {
                               </tbody>
                             </table>
                           </div>
-                          {!infoPanelLocked && <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
-                            <label className="min-w-0 flex-1 text-xs font-medium text-slate-600"><span className="mb-1 block">Analisa / catatan baru</span><textarea value={workNoteDraft} onChange={event => setWorkNoteDraft(event.target.value)} rows={2} placeholder="Contoh: fan kondensor normal; lanjut pemeriksaan..." className="w-full resize-y rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100" /></label>
-                            <button type="button" onClick={() => void addWorkNote()} disabled={!workNoteDraft.trim() || !editingWO || isAddingWorkNote || infoPanelLocked} className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-blue-700 px-3 text-sm font-semibold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:bg-slate-300">{isAddingWorkNote ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}{isAddingWorkNote ? 'Menyimpan...' : 'Catatan'}</button>
-                          </div>}
                           {workNoteError && <p role="alert" className="rounded-md border border-red-200 bg-red-50 px-2.5 py-2 text-xs text-red-700">{workNoteError}</p>}
-                          <p className="text-[10px] text-slate-400">Catatan lama dari diagnosis dan catatan WO tetap ditampilkan. Catatan baru disimpan sebagai baris terpisah.</p>
+                          {workNoteModalOpen && <div className="fixed inset-0 z-[100] grid place-items-center bg-slate-950/40 p-4" onMouseDown={event => { if (event.target === event.currentTarget && !isAddingWorkNote) setWorkNoteModalOpen(false); }}><section role="dialog" aria-modal="true" aria-labelledby="wo-note-modal-title" className="w-full max-w-lg rounded-xl bg-white p-4 shadow-2xl sm:p-5"><div className="mb-3 flex items-center justify-between"><h3 id="wo-note-modal-title" className="text-base font-bold text-slate-900">Tambah Catatan</h3><button type="button" onClick={() => setWorkNoteModalOpen(false)} disabled={isAddingWorkNote} className="grid h-8 w-8 place-items-center rounded-md text-slate-500 hover:bg-slate-100 disabled:opacity-50" aria-label="Tutup"><X className="h-4 w-4" /></button></div><label className="block text-xs font-semibold text-slate-700">Analisa / Catatan<textarea autoFocus value={workNoteDraft} onChange={event => setWorkNoteDraft(event.target.value)} rows={5} maxLength={5000} placeholder="Tulis hasil pemeriksaan atau perkembangan pekerjaan..." className="mt-1.5 w-full resize-y rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100" /></label><div className="mt-1 text-right text-[10px] text-slate-400">{workNoteDraft.length}/5000</div>{workNoteError && <p role="alert" className="mt-2 rounded-md border border-red-200 bg-red-50 px-2.5 py-2 text-xs text-red-700">{workNoteError}</p>}<div className="mt-4 flex justify-end gap-2"><button type="button" onClick={() => { setWorkNoteModalOpen(false); setWorkNoteError(''); }} disabled={isAddingWorkNote} className="h-9 rounded-md border border-slate-300 px-3 text-sm font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-50">Batal</button><button type="button" onClick={() => void addWorkNote()} disabled={!workNoteDraft.trim() || isAddingWorkNote} className="inline-flex h-9 items-center gap-1.5 rounded-md bg-blue-700 px-3 text-sm font-semibold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:bg-slate-300">{isAddingWorkNote ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}{isAddingWorkNote ? 'Menyimpan...' : 'Tambah'}</button></div></section></div>}
                         </div>
                       </div>
                     </section>
