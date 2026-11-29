@@ -205,6 +205,9 @@ export default function Customers() {
   };
 
   const canWriteCustomer = hasPermission(editingCustomer ? 'customer:edit' : 'customer:create');
+  const primaryPic = editingCustomer && data.customerPeople.find(person =>
+    person.customerId === editingCustomer.id && person.isActive && person.isPrimaryPic
+  );
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!canWriteCustomer) return;
@@ -575,13 +578,16 @@ export default function Customers() {
                     </div>
                     <div className="order-1 grid items-center gap-2 sm:grid-cols-[150px_1fr]">
                       <label className="text-sm font-medium text-gray-700">Nama <span className="text-red-500">*</span></label>
-                      <input aria-label="Nama" type="text" required value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value.toUpperCase() })} placeholder="Nama perusahaan atau pribadi" className="w-full rounded-lg border border-gray-300 px-4 py-2.5 uppercase outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500" />
+                      <div className="flex min-w-0 flex-wrap items-center gap-3">
+                        <input aria-label="Nama" type="text" required value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value.toUpperCase() })} placeholder="Nama perusahaan atau pribadi" className="min-w-40 flex-1 rounded-lg border border-gray-300 px-4 py-2.5 uppercase outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500" />
+                        <label className="flex items-center gap-2 text-sm text-gray-700"><input type="checkbox" checked={formData.accountType === 'Perusahaan'} onChange={e => setFormData({ ...formData, accountType: e.target.checked ? 'Perusahaan' : 'Pribadi' })} />Perusahaan</label>
+                      </div>
                     </div>
                     <div className="order-2 grid items-center gap-2 sm:grid-cols-[150px_1fr]">
-                      <label htmlFor="customer-account-type" className="text-sm font-medium text-gray-700">Jenis pelanggan</label>
-                      <select id="customer-account-type" value={formData.accountType} onChange={e => setFormData({ ...formData, accountType: e.target.value as 'Pribadi' | 'Perusahaan' })} className="w-full rounded-lg border border-gray-300 bg-white px-4 py-2.5">
-                        <option>Pribadi</option><option>Perusahaan</option>
-                      </select>
+                      <label htmlFor="customer-primary-pic" className="text-sm font-medium text-gray-700">PIC</label>
+                      <output id="customer-primary-pic" className="break-words rounded-lg border border-gray-200 bg-gray-50 px-4 py-2.5 text-sm text-gray-700">
+                        {primaryPic ? [primaryPic.name, primaryPic.phone?.trim()].filter(Boolean).join(' / ') : 'Belum ada PIC utama'}
+                      </output>
                     </div>
                     <div className="order-3 grid items-center gap-2 sm:grid-cols-[150px_1fr]">
                       <label className="text-sm font-medium text-gray-700">No. Telepon</label>
