@@ -396,6 +396,8 @@ export default function WorkOrders() {
   const [complaintTemplateDraft, setComplaintTemplateDraft] = useState<string[]>([]);
   const [documentTab, setDocumentTab] = useState<AccurateDocumentTab>(DEFAULT_WORK_ORDER_DOCUMENT_TAB);
   const [infoMobilePane, setInfoMobilePane] = useState<'notes' | 'timeline'>('notes');
+  const [workNoteDraft, setWorkNoteDraft] = useState('');
+  const [workNoteEntries, setWorkNoteEntries] = useState<Array<{ id: string; at: string; author: string; text: string }>>([]);
   const [selectedServiceId, setSelectedServiceId] = useState('');
   const [serviceEditor, setServiceEditor] = useState<{
     id: string;
@@ -467,6 +469,18 @@ export default function WorkOrders() {
       && currentBranchId !== 'ALL'
       && wo.branchId === currentBranchId
       && canAccessBranch;
+  };
+
+  const addWorkNotePreview = () => {
+    const note = workNoteDraft.trim();
+    if (!note) return;
+    setWorkNoteEntries(previous => [{
+      id: crypto.randomUUID(),
+      at: new Date().toISOString(),
+      author: currentUser?.name || formData.technicianName || 'Teknisi',
+      text: note,
+    }, ...previous]);
+    setWorkNoteDraft('');
   };
 
   const requireEditableWorkOrder = (wo: WorkOrder) => {
@@ -1323,6 +1337,13 @@ export default function WorkOrders() {
     setIsAutoRegisteredDraft(false);
     if (wo) {
       setEditingWO(wo);
+      const legacyNoteAt = wo.updatedAt || wo.createdAt || `${wo.date}T12:00:00`;
+      const legacyNoteAuthor = wo.technicianName || wo.createdByName || 'Catatan sebelumnya';
+      setWorkNoteEntries([
+        ...(wo.notes?.trim() ? [{ id: `legacy-note-${wo.id}`, at: legacyNoteAt, author: legacyNoteAuthor, text: wo.notes.trim() }] : []),
+        ...(wo.complaintComment?.trim() ? [{ id: `legacy-comment-${wo.id}`, at: legacyNoteAt, author: legacyNoteAuthor, text: wo.complaintComment.trim() }] : []),
+      ]);
+      setWorkNoteDraft('');
       const matchedVehicle = data.vehicles.find(v => v.id === wo.vehicleRefId)
         || data.vehicles.find(v => v.plateNumber === wo.plateNumber && v.customerName === wo.customerName);
       const nextFormData = {
@@ -1363,6 +1384,8 @@ export default function WorkOrders() {
       setWoDateUnlocked(wo.date !== localDateKey());
       setWoBackdateReason(wo.backdateReason || '');
     } else {
+      setWorkNoteEntries([]);
+      setWorkNoteDraft('');
       resetForm();
     }
     setShowModal(true);
@@ -1721,10 +1744,10 @@ export default function WorkOrders() {
     if ((diagnosisMode || serviceEditMode || shouldProcessNew || shouldProcessEditing) && formData.services.length === 0) issues.push('Rincian Barang / Jasa harus diisi');
     const requiresBillingTotal = diagnosisMode || serviceEditMode || shouldProcessNew || shouldProcessEditing || formData.status === 'Proses' || formData.status === 'Selesai' || isGoodwill(formData);
     if (requiresBillingTotal && formData.services.length > 0 && !validBillingTotal(totalServices, formData.billingTreatment)) issues.push(isGoodwill(formData) ? 'Harga Gratis / Goodwill harus Rp0' : 'Total Rp0: pilih Gratis / Goodwill atau isi harga untuk transaksi Normal');
-    if ((shouldProcessNew || shouldProcessEditing || shouldCreateInvoice) && !formData.technicianId) issues.push('Teknisi utama harus dipilih pada tab Info lainnya');
+    if ((shouldProcessNew || shouldProcessEditing || shouldCreateInvoice) && !formData.technicianId) issues.push('Teknisi harus dipilih pada tab Info lainnya');
     const startsWorkFromEditor = shouldProcessNew || shouldProcessEditing || (shouldCreateInvoice && editingWO?.status === 'Register');
     if (startsWorkFromEditor && (!Number.isInteger(formData.estimatedDurationMinutes) || Number(formData.estimatedDurationMinutes) < 15 || Number(formData.estimatedDurationMinutes) > 1440)) {
-      issues.push('Estimasi lama pekerjaan wajib diisi antara 15 menit sampai 24 jam');
+      issues.push('Estimasi pekerjaan wajib diisi antara 15 menit sampai 24 jam');
     }
     const diagnosisMeasurements = [formData.diagnosisTemperature, formData.diagnosisLp, formData.diagnosisHp];
     const hasAnyMeasurement = diagnosisMeasurements.some(value => value !== undefined && value !== null);
@@ -2036,7 +2059,7 @@ export default function WorkOrders() {
     const latestWorkOrder = showModal && editingWO?.id === canonicalWorkOrder.id
       ? { ...canonicalWorkOrder, ...formData, status: canonicalWorkOrder.status, total: totalServices }
       : canonicalWorkOrder;
-    setEstimatedDurationInput(canonicalWorkOrder.estimatedDurationMinutes ? String(canonicalWorkOrder.estimatedDurationMinutes) : '120');
+    setEstimatedDurationInput(String((canonicalWorkOrder.estimatedDurationMinutes || 120) / 60));
     setStatusDialog({ wo: latestWorkOrder, next });
   };
 
@@ -2052,7 +2075,7 @@ export default function WorkOrders() {
     if (!technicianId) {
       if (!useEditorDraft) handleOpenModal(wo, true);
       setDocumentTab('info');
-      showAccurateNotice('Pilih Teknisi Utama pada tab Info lainnya sebelum memulai pekerjaan.');
+      showAccurateNotice('Pilih Teknisi pada tab Info lainnya sebelum memulai pekerjaan.');
       return;
     }
     if (useEditorDraft) {
@@ -2264,7 +2287,7 @@ export default function WorkOrders() {
         await handleSubmit();
         return;
       }
-      const estimatedDurationMinutes = next === 'Proses' ? Number(estimatedDurationInput) : undefined;
+      const estimatedDurationMinutes = next === 'Proses' ? Math.round(Number(estimatedDurationInput) * 60) : undefined;
       const result = await changeWorkOrderStatus(wo.id, next, reasonOverride ?? statusReason, estimatedDurationMinutes);
       if (!result.ok) {
         showAccurateNotice(result.message || 'Perubahan status ditolak.');
@@ -2325,15 +2348,16 @@ export default function WorkOrders() {
       });
       if (!reason) return;
       const estimatedDuration = await askAccurateText({
-        title: 'Estimasi Lama Pekerjaan',
+        title: 'Estimasi Pekerjaan',
         message: 'Masukkan estimasi baru untuk pengerjaan ulang.',
-        label: 'Durasi (menit)',
-        initialValue: String(canonicalWorkOrder.estimatedDurationMinutes || 120),
-        placeholder: 'Contoh: 120',
+        label: 'Durasi (jam)',
+        initialValue: String((canonicalWorkOrder.estimatedDurationMinutes || 120) / 60),
+        placeholder: 'Contoh: 2',
         confirmLabel: 'Lanjutkan',
       });
       if (!estimatedDuration) return;
-      const result = await changeWorkOrderStatus(canonicalWorkOrder.id, 'Proses', reason.trim(), Number(estimatedDuration));
+      const estimatedMinutes = Math.round(Number(estimatedDuration) * 60);
+      const result = await changeWorkOrderStatus(canonicalWorkOrder.id, 'Proses', reason.trim(), estimatedMinutes);
       if (!result.ok) {
         showAccurateNotice(result.message || 'WO tidak dapat dikembalikan ke Dikerjakan.');
         return;
@@ -2816,16 +2840,17 @@ export default function WorkOrders() {
       let estimatedDurationMinutes: number | undefined;
       if (issue === 'same' && canStartReturnWork(sourceWO)) {
         const entered = await askAccurateText({
-          title: 'Estimasi Lama Pekerjaan',
+          title: 'Estimasi Pekerjaan',
           message: 'Konfirmasi durasi untuk mulai mengerjakan WO baru.',
-          label: 'Durasi (menit)',
-          initialValue: String(sourceWO.estimatedDurationMinutes || 120),
+          label: 'Durasi (jam)',
+          initialValue: String((sourceWO.estimatedDurationMinutes || 120) / 60),
+          placeholder: 'Contoh: 2',
           confirmLabel: 'Buat WO dan mulai',
         });
         if (entered === null) return;
-        estimatedDurationMinutes = Number(entered);
+        estimatedDurationMinutes = Math.round(Number(entered) * 60);
         if (!Number.isInteger(estimatedDurationMinutes) || estimatedDurationMinutes < 15 || estimatedDurationMinutes > 1440) {
-          showAccurateNotice('Estimasi lama pekerjaan wajib diisi antara 15 menit sampai 24 jam.');
+          showAccurateNotice('Estimasi pekerjaan wajib diisi antara 15 menit sampai 24 jam.');
           return;
         }
       }
@@ -4114,7 +4139,7 @@ export default function WorkOrders() {
                 {!isAutoRegisteredDraft && (
                   <>
                     <label className="self-center text-sm font-medium text-gray-700 lg:col-start-1 lg:row-start-2">
-                      Keluhan <span className="text-red-500">*</span>
+                      Keluhan customer <span className="text-red-500">*</span>
                     </label>
                     <div className="lg:col-span-2 lg:col-start-2 lg:row-start-2">
                       <ComplaintMultiSelect
@@ -4682,11 +4707,11 @@ export default function WorkOrders() {
                     <section data-wo-technician-panel className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm sm:p-4">
                       <div className="mb-3 flex items-start gap-2 border-b border-slate-200 pb-2.5">
                         <span className="grid h-8 w-8 flex-none place-items-center rounded-lg bg-blue-50 text-blue-700"><Wrench className="h-4 w-4" /></span>
-                        <div className="min-w-0"><h4 className="font-bold text-slate-900">Teknisi yang mengerjakan</h4><p className="text-xs text-slate-500">Teknisi utama wajib dipilih sebelum pekerjaan dimulai.</p></div>
+                        <div className="min-w-0"><h4 className="font-bold text-slate-900">Teknisi</h4><p className="text-xs text-slate-500">Pilih teknisi yang bertanggung jawab dan teknisi kedua bila diperlukan.</p></div>
                       </div>
-                      <div className="space-y-3">
-                        <label className="grid items-center gap-1.5 sm:grid-cols-[150px_minmax(0,1fr)]">
-                          <span className="font-semibold text-slate-700">Teknisi Utama <span className="text-red-500">*</span></span>
+                      <div className="grid gap-3 sm:grid-cols-3">
+                        <label className="block min-w-0">
+                          <span className="mb-1 block font-semibold text-slate-700">Teknisi <span className="text-red-500">*</span></span>
                           <select disabled={infoPanelLocked} value={formData.technicianId} onChange={(event) => {
                             const technician = eligibleTechnicians.find(user => user.id === event.target.value);
                             setFormData(previous => {
@@ -4700,24 +4725,24 @@ export default function WorkOrders() {
                               };
                             });
                           }} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500 sm:h-10">
-                            <option value="">Pilih teknisi utama</option>
+                            <option value="">Pilih teknisi</option>
                             {formData.technicianId && !eligibleTechnicians.some(user => user.id === formData.technicianId) && <option value={formData.technicianId}>{formData.technicianName || formData.technicianId} · Penugasan lama</option>}
                             {eligibleTechnicians.map(user => <option key={user.id} value={user.id}>{user.name} · {user.roleName}</option>)}
                           </select>
                         </label>
-                        <label className="grid items-center gap-1.5 sm:grid-cols-[150px_minmax(0,1fr)]">
-                          <span className="font-semibold text-slate-700">Estimasi Lama Pekerjaan <span className="text-red-500">*</span></span>
+                        <label className="block min-w-0">
+                          <span className="mb-1 block font-semibold text-slate-700">Estimasi Pekerjaan <span className="text-red-500">*</span></span>
                           <span className="flex items-center gap-2">
-                            <input type="number" min={15} max={1440} step={15} disabled={infoPanelLocked || formData.status === 'Proses'} value={formData.estimatedDurationMinutes ?? ''} onChange={event => setFormData(previous => ({ ...previous, estimatedDurationMinutes: event.target.value === '' ? undefined : Number(event.target.value) }))} placeholder="Contoh: 120" className="h-11 min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500 sm:h-10" />
-                            <span className="text-xs font-medium text-slate-500">menit</span>
+                            <input type="number" min={0.25} max={24} step={0.25} disabled={infoPanelLocked || formData.status === 'Proses'} value={formData.estimatedDurationMinutes === undefined ? '' : formData.estimatedDurationMinutes / 60} onChange={event => setFormData(previous => ({ ...previous, estimatedDurationMinutes: event.target.value === '' ? undefined : Math.round(Number(event.target.value) * 60) }))} placeholder="2" className="h-11 min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500 sm:h-10" />
+                            <span className="text-xs font-medium text-slate-500">Jam</span>
                           </span>
                         </label>
-                        <div className="grid gap-1.5 sm:grid-cols-[150px_minmax(0,1fr)]">
-                          <span className="font-semibold text-slate-700 sm:pt-2.5">Teknisi Pendamping</span>
+                        <div className="min-w-0">
+                          <span className="mb-1 block font-semibold text-slate-700">Teknisi 2</span>
                           <div className="min-w-0">
                             <details data-wo-action-menu onToggle={handleActionMenuToggle} onBlur={handleActionMenuBlur} onKeyDown={handleActionMenuKeyDown} className={`relative ${infoPanelLocked ? 'pointer-events-none' : ''}`}>
                               <summary aria-disabled={infoPanelLocked} tabIndex={infoPanelLocked ? -1 : 0} className={`flex h-11 cursor-pointer list-none items-center justify-between rounded-lg border border-slate-300 bg-white px-3 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 sm:h-10 ${infoPanelLocked ? 'cursor-not-allowed bg-slate-100 text-slate-500' : ''}`}>
-                                <span className={`truncate ${assignedAssistantTechnicians.length ? 'text-slate-800' : 'text-slate-400'}`}>{assignedAssistantTechnicians.length === 0 ? 'Pilih teknisi pendamping' : assignedAssistantTechnicians.length === 1 ? assignedAssistantTechnicians[0].name : `${assignedAssistantTechnicians.length} teknisi dipilih`}</span>
+                                <span className={`truncate ${assignedAssistantTechnicians.length ? 'text-slate-800' : 'text-slate-400'}`}>{assignedAssistantTechnicians.length === 0 ? 'Pilih teknisi kedua' : assignedAssistantTechnicians.length === 1 ? assignedAssistantTechnicians[0].name : `${assignedAssistantTechnicians.length} teknisi dipilih`}</span>
                                 <span className="ml-2 text-xs text-slate-500">▼</span>
                               </summary>
                               <div className="absolute left-0 right-0 z-40 mt-1 max-h-52 overflow-y-auto rounded-lg border border-slate-300 bg-white py-1 shadow-xl">
@@ -4731,10 +4756,10 @@ export default function WorkOrders() {
                                     <span className="truncate">{user.name}</span>
                                   </label>;
                                 })}
-                                {eligibleTechnicians.filter(user => user.id !== formData.technicianId).length === 0 && <p className="px-3 py-2 text-xs text-slate-400">Tidak ada teknisi pendamping lain di cabang ini.</p>}
+                                {eligibleTechnicians.filter(user => user.id !== formData.technicianId).length === 0 && <p className="px-3 py-2 text-xs text-slate-400">Tidak ada teknisi kedua lain di cabang ini.</p>}
                               </div>
                             </details>
-                            {assignedAssistantTechnicians.length > 0 && <div className="mt-2 flex flex-wrap gap-1.5">{assignedAssistantTechnicians.map(technician => <span key={technician.id} className="inline-flex max-w-full items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-medium text-slate-700"><span className="truncate">{technician.name}</span>{!infoPanelLocked && <button type="button" onClick={() => setFormData(previous => {
+                            {assignedAssistantTechnicians.length > 1 && <div className="mt-2 flex flex-wrap gap-1.5">{assignedAssistantTechnicians.map(technician => <span key={technician.id} className="inline-flex max-w-full items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-medium text-slate-700"><span className="truncate">{technician.name}</span>{!infoPanelLocked && <button type="button" onClick={() => setFormData(previous => {
                               const nextIds = previous.assistantTechnicianIds.filter(id => id !== technician.id);
                               return { ...previous, assistantTechnicianIds: nextIds, assistantTechnicianNames: nextIds.map(id => eligibleTechnicians.find(user => user.id === id)?.name || previous.assistantTechnicianNames[previous.assistantTechnicianIds.indexOf(id)] || id) };
                             })} className="grid h-4 w-4 flex-none place-items-center rounded-full text-slate-400 hover:bg-red-50 hover:text-red-600" aria-label={`Hapus ${technician.name}`}><X className="h-3 w-3" /></button>}</span>)}</div>}
@@ -4744,16 +4769,39 @@ export default function WorkOrders() {
                     </section>
 
                     <section data-wo-work-notes className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm sm:p-4">
-                      <div className="mb-3 flex items-start gap-2 border-b border-slate-200 pb-2.5"><span className="grid h-8 w-8 flex-none place-items-center rounded-lg bg-cyan-50 text-cyan-700"><ClipboardList className="h-4 w-4" /></span><div><h4 className="font-bold text-slate-900">Keluhan dan hasil kerja</h4><p className="text-xs text-slate-500">Pisahkan hasil pemeriksaan, pekerjaan aktual, dan catatan internal.</p></div></div>
+                      <div className="mb-3 flex items-start gap-2 border-b border-slate-200 pb-2.5"><span className="grid h-8 w-8 flex-none place-items-center rounded-lg bg-cyan-50 text-cyan-700"><ClipboardList className="h-4 w-4" /></span><div><h4 className="font-bold text-slate-900">Catatan teknisi</h4><p className="text-xs text-slate-500">Tambahkan perkembangan pemeriksaan atau pekerjaan. Setiap catatan menjadi baris baru.</p></div></div>
                       <div className="space-y-3">
-                        <div><span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">Keluhan Asli</span><div className="min-h-10 whitespace-pre-wrap rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 font-medium text-slate-800">{formData.description || '-'}</div></div>
-                        <label className="block"><span className="mb-1 block font-semibold text-slate-700">Komentar / Diagnosis Keluhan</span><textarea disabled={infoPanelLocked} value={formData.complaintComment} onChange={event => setFormData(previous => ({ ...previous, complaintComment: event.target.value }))} rows={3} placeholder="Hasil pemeriksaan atas keluhan pelanggan..." className="min-h-[84px] w-full resize-y rounded-lg border border-slate-300 px-3 py-2.5 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500" /><span className="mt-1 block text-[11px] text-slate-400">Catatan teknis pemeriksaan; keluhan asli tetap tersimpan.</span></label>
-                        <label className="block">
-                          <span className="mb-1 flex flex-wrap items-center justify-between gap-1"><span className="font-semibold text-slate-700">Hasil Kerja</span><span className="text-[10px] font-medium text-amber-700">Wajib jika tidak ada pengukuran lengkap</span></span>
-                          {!infoPanelLocked && !formData.findings.trim() && <span className="mb-2 flex flex-wrap gap-1.5">{COMPLETION_NOTE_TEMPLATES.map(template => <button key={template} type="button" onClick={() => setFormData(previous => ({ ...previous, findings: template }))} className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-1 text-[10px] font-medium text-emerald-700 hover:bg-emerald-100">{template.replace(/\.$/, '')}</button>)}</span>}
-                          <textarea disabled={infoPanelLocked} value={formData.findings} onChange={event => setFormData(previous => ({ ...previous, findings: event.target.value }))} rows={3} placeholder="Pekerjaan yang dilakukan dan hasil pengujian akhir..." className="min-h-[84px] w-full resize-y rounded-lg border border-slate-300 px-3 py-2.5 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500" />
-                        </label>
-                        <label className="block"><span className="mb-1 block font-semibold text-slate-700">Keterangan Internal <span className="font-normal text-slate-400">(opsional)</span></span><textarea disabled={infoPanelLocked} value={formData.notes} onChange={event => setFormData(previous => ({ ...previous, notes: event.target.value }))} rows={2} placeholder="Catatan internal untuk tim..." className="min-h-[64px] w-full resize-y rounded-lg border border-slate-300 px-3 py-2.5 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500" /><span className="mt-1 block text-[11px] text-slate-400">Tidak tampil sebagai Hasil Kerja dan tidak dapat menggantikan bukti penyelesaian.</span></label>
+                        <div className="space-y-2 rounded-lg border border-cyan-100 bg-cyan-50/40 p-3" data-wo-measurements>
+                          <div><h5 className="font-semibold text-slate-700">Pengukuran</h5><p className="text-[11px] text-slate-500">Isi pengukuran sebelum dan setelah satu kali untuk WO ini.</p></div>
+                          <div className="grid gap-2 sm:grid-cols-2">
+                            {([
+                              { label: 'Sebelum', values: { lp: formData.diagnosisLp, hp: formData.diagnosisHp, temperature: formData.diagnosisTemperature }, keys: { lp: 'diagnosisLp', hp: 'diagnosisHp', temperature: 'diagnosisTemperature' } },
+                              { label: 'Setelah', values: { lp: formData.finalLp, hp: formData.finalHp, temperature: formData.finalTemperature }, keys: { lp: 'finalLp', hp: 'finalHp', temperature: 'finalTemperature' } },
+                            ] as const).map(group => <fieldset key={group.label} className="min-w-0 rounded-lg border border-cyan-100 bg-white p-2"><legend className="px-1 text-xs font-semibold text-slate-700">{group.label}</legend><div className="grid grid-cols-3 gap-1.5">
+                              {([{ key: 'lp', label: 'LP (PSI)' }, { key: 'hp', label: 'HP (PSI)' }, { key: 'temperature', label: 'Suhu (°C)' }] as const).map(field => <label key={field.key} className="min-w-0 text-[10px] font-medium text-slate-500">{field.label}<input type="number" step="0.1" inputMode="decimal" disabled={infoPanelLocked} value={group.values[field.key] ?? ''} onChange={event => setFormData(previous => ({ ...previous, [group.keys[field.key]]: event.target.value === '' ? undefined : Number(event.target.value) }))} placeholder="—" className="mt-1 h-9 w-full min-w-0 rounded-md border border-slate-300 px-2 text-sm text-slate-800 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:bg-slate-100" /></label>)}
+                            </div></fieldset>)}
+                          </div>
+                        </div>
+                        <div className="space-y-2" data-wo-progress-notes>
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div><h5 className="font-semibold text-slate-700">Riwayat catatan</h5><p className="text-[11px] text-slate-500">Catatan sebelumnya tetap tersimpan sebagai riwayat.</p></div>
+                            <span className="rounded-full bg-slate-100 px-2 py-1 text-[10px] font-medium text-slate-600">{workNoteEntries.length} catatan</span>
+                          </div>
+                          <div className="overflow-x-auto rounded-lg border border-slate-200">
+                            <table className="w-full min-w-[420px] text-left text-xs">
+                              <thead className="bg-slate-50 text-[10px] uppercase tracking-wide text-slate-500"><tr><th className="w-36 px-3 py-2 font-semibold">Waktu · Teknisi</th><th className="px-3 py-2 font-semibold">Analisa / Catatan</th></tr></thead>
+                              <tbody className="divide-y divide-slate-100">
+                                {workNoteEntries.map(entry => <tr key={entry.id} className="align-top"><td className="px-3 py-2 text-slate-500"><span className="block font-medium text-slate-700">{entry.author}</span>{formatAuditTime(entry.at)}</td><td className="whitespace-pre-wrap px-3 py-2 leading-5 text-slate-700">{entry.text}</td></tr>)}
+                                {!workNoteEntries.length && <tr><td colSpan={2} className="px-3 py-5 text-center text-slate-400">Belum ada catatan teknisi.</td></tr>}
+                              </tbody>
+                            </table>
+                          </div>
+                          {!infoPanelLocked && <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+                            <label className="min-w-0 flex-1 text-xs font-medium text-slate-600"><span className="mb-1 block">Analisa / catatan baru</span><textarea value={workNoteDraft} onChange={event => setWorkNoteDraft(event.target.value)} rows={2} placeholder="Contoh: fan kondensor normal; lanjut pemeriksaan..." className="w-full resize-y rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100" /></label>
+                            <button type="button" onClick={addWorkNotePreview} disabled={!workNoteDraft.trim()} className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-blue-700 px-3 text-sm font-semibold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:bg-slate-300"><Plus className="h-4 w-4" />Catatan</button>
+                          </div>}
+                          <p className="text-[10px] text-slate-400">Catatan lama dari diagnosis dan catatan WO ditampilkan di sini. Catatan baru pada pratinjau lokal belum tersimpan ke server.</p>
+                        </div>
                       </div>
                     </section>
                   </div>
@@ -5177,12 +5225,12 @@ export default function WorkOrders() {
                 </div>
                 {next === 'Proses' && (
                   <div>
-                    <label className="mb-1 block text-xs font-semibold text-gray-700">Estimasi Lama Pekerjaan <span className="text-red-500">*</span></label>
+                    <label className="mb-1 block text-xs font-semibold text-gray-700">Estimasi Pekerjaan <span className="text-red-500">*</span></label>
                     <div className="flex items-center gap-2">
-                      <input type="number" min={15} max={1440} step={15} value={estimatedDurationInput} onChange={event => setEstimatedDurationInput(event.target.value)} className="h-10 min-w-0 flex-1 rounded-lg border border-gray-300 px-3 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100" />
-                      <span className="text-xs text-gray-500">menit</span>
+                      <input type="number" min={0.25} max={24} step={0.25} value={estimatedDurationInput} onChange={event => setEstimatedDurationInput(event.target.value)} className="h-10 min-w-0 flex-1 rounded-lg border border-gray-300 px-3 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100" />
+                      <span className="text-xs text-gray-500">Jam</span>
                     </div>
-                    <div className="mt-2 flex flex-wrap gap-1.5">{[30, 60, 90, 120, 180, 240].map(minutes => <button key={minutes} type="button" onClick={() => setEstimatedDurationInput(String(minutes))} className={`rounded-full border px-2.5 py-1 text-xs font-semibold ${estimatedDurationInput === String(minutes) ? 'border-blue-500 bg-blue-50 text-blue-700' : 'border-gray-200 text-gray-600 hover:bg-gray-50'}`}>{minutes < 60 ? `${minutes}m` : `${minutes / 60}j`}</button>)}</div>
+                    <div className="mt-2 flex flex-wrap gap-1.5">{[0.5, 1, 1.5, 2, 3, 4].map(hours => <button key={hours} type="button" onClick={() => setEstimatedDurationInput(String(hours))} className={`rounded-full border px-2.5 py-1 text-xs font-semibold ${estimatedDurationInput === String(hours) ? 'border-blue-500 bg-blue-50 text-blue-700' : 'border-gray-200 text-gray-600 hover:bg-gray-50'}`}>{hours.toLocaleString('id-ID')} jam</button>)}</div>
                     <p className="mt-1.5 text-[11px] text-gray-500">Target selesai dihitung server saat pekerjaan mulai. Jika terlewati, tabel WO menampilkan Dikerjakan Terlambat.</p>
                   </div>
                 )}
