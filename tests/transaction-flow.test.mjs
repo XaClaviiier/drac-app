@@ -1242,14 +1242,17 @@ test('Info lainnya WO memisahkan catatan dan audit, mengunci faktur, serta memak
 
   assert.match(types, /complaintComment\?: string/);
   assert.match(types, /assistantTechnicianIds\?: string\[\]/);
-  assert.match(page, />Teknisi Utama/);
-  assert.match(page, />Teknisi Pendamping/);
+  assert.match(page, />Teknisi(?:\s|<)/);
+  assert.match(page, />Teknisi 2/);
   assert.match(page, /const assignedAssistantTechnicians = formData\.assistantTechnicianIds\.map/);
-  assert.match(page, /Pilih teknisi pendamping/);
+  assert.match(page, /Pilih teknisi kedua/);
   assert.match(page, /Penugasan lama/);
-  assert.match(page, />Komentar \/ Diagnosis Keluhan/);
-  assert.match(page, />Hasil Kerja/);
-  assert.match(page, /Tidak tampil sebagai Hasil Kerja dan tidak dapat menggantikan bukti penyelesaian/);
+  assert.doesNotMatch(page, />Teknisi Utama|>Teknisi Pendamping/);
+  assert.doesNotMatch(page, />Komentar \/ Diagnosis Keluhan/);
+  assert.doesNotMatch(page, />Hasil Kerja/);
+  assert.match(page, /data-wo-measurements/);
+  assert.match(page, /data-wo-progress-notes/);
+  assert.match(page, /api\.create\(`work-orders\/\$\{encodeURIComponent\(editingWO\.id\)\}\/notes`, \{ note \}\)/);
   assert.match(page, /setWorkResultText\(wo\.findings \|\| ''\)/);
   assert.doesNotMatch(page, /setWorkResultText\(wo\.findings \|\| wo\.notes/);
   assert.match(context, /const hasCompletionNote = Boolean\(wo\.findings\?\.trim\(\)\)/);
@@ -1300,5 +1303,8 @@ test('Info lainnya WO memisahkan catatan dan audit, mengunci faktur, serta memak
   assert.doesNotMatch(endpoint, /\$hasCompletionNote = [^;]*\$d\['notes'\]/);
   assert.match(allData, /assistantTechnicianIds/);
   assert.match(helpers, /CREATE TABLE IF NOT EXISTS work_order_technicians/);
+  assert.match(helpers, /CREATE TABLE IF NOT EXISTS work_order_notes/);
+  assert.match(endpoint, /work_order_notes/);
+  assert.match(schema, /CREATE TABLE IF NOT EXISTS `work_order_notes`/);
   assert.match(schema, /`complaint_comment` TEXT/);
 });
