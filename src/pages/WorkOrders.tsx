@@ -4746,7 +4746,7 @@ export default function WorkOrders() {
 
                   <div className={`min-w-0 space-y-2 ${infoMobilePane === 'timeline' ? 'hidden lg:block' : ''}`}>
                     <section data-wo-technician-panel className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
-                      <div className="grid gap-3 sm:grid-cols-3">
+                      <div className="grid gap-3 sm:grid-cols-2">
                         <label className="order-1 block min-w-0">
                           <span className="mb-1 block font-semibold text-slate-700">Teknisi <span className="text-red-500">*</span></span>
                           <select disabled={infoPanelLocked} value={formData.technicianId} onChange={(event) => {
@@ -4766,13 +4766,6 @@ export default function WorkOrders() {
                             {formData.technicianId && !eligibleTechnicians.some(user => user.id === formData.technicianId) && <option value={formData.technicianId}>{formData.technicianName || formData.technicianId} · Penugasan lama</option>}
                             {eligibleTechnicians.map(user => <option key={user.id} value={user.id}>{user.name} · {user.roleName}</option>)}
                           </select>
-                        </label>
-                        <label className="order-3 block min-w-0">
-                          <span className="mb-1 block font-semibold text-slate-700">Estimasi Pekerjaan <span className="text-red-500">*</span></span>
-                          <span className="flex items-center gap-2">
-                            <input type="number" min={0.25} max={24} step={0.25} disabled={infoPanelLocked || formData.status === 'Proses'} value={formData.estimatedDurationMinutes === undefined ? '' : formData.estimatedDurationMinutes / 60} onChange={event => setFormData(previous => ({ ...previous, estimatedDurationMinutes: event.target.value === '' ? undefined : Math.round(Number(event.target.value) * 60) }))} placeholder="2" className="h-11 min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500 sm:h-10" />
-                            <span className="text-xs font-medium text-slate-500">Jam</span>
-                          </span>
                         </label>
                         <div className="order-2 min-w-0">
                           <span className="mb-1 block font-semibold text-slate-700">Teknisi 2</span>
@@ -4808,13 +4801,18 @@ export default function WorkOrders() {
                     <section data-wo-work-notes className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
                       <div className="space-y-2">
                         <div className="rounded-lg border border-cyan-100 bg-cyan-50/40 p-2" data-wo-measurements>
-                          <div className="space-y-2">
+                          <div className="grid items-stretch gap-2 sm:grid-cols-[minmax(0,1fr)_240px]">
+                            <div className="space-y-2">
                             {([
                               { label: 'Sebelum', values: { lp: formData.diagnosisLp, hp: formData.diagnosisHp, temperature: formData.diagnosisTemperature }, keys: { lp: 'diagnosisLp', hp: 'diagnosisHp', temperature: 'diagnosisTemperature' } },
                               { label: 'Setelah', values: { lp: formData.finalLp, hp: formData.finalHp, temperature: formData.finalTemperature }, keys: { lp: 'finalLp', hp: 'finalHp', temperature: 'finalTemperature' } },
-                            ] as const).map(group => <div key={group.label} className="grid min-w-0 grid-cols-[4.5rem_minmax(0,1fr)] items-center gap-2 rounded-lg border border-cyan-100 bg-white p-2"><span className="px-1 text-xs font-semibold text-slate-700">{group.label}</span><div className="grid min-w-0 grid-cols-3 gap-1.5">
-                              {([{ key: 'lp', label: 'LP (PSI)' }, { key: 'hp', label: 'HP (PSI)' }, { key: 'temperature', label: 'Suhu (°C)' }] as const).map(field => <label key={field.key} className="flex min-w-0 items-center gap-1.5 text-[10px] font-medium text-slate-500"><span className="whitespace-nowrap">{field.label}</span><input type="number" step="0.1" inputMode="decimal" disabled={infoPanelLocked} value={group.values[field.key] ?? ''} onChange={event => setFormData(previous => ({ ...previous, [group.keys[field.key]]: event.target.value === '' ? undefined : Number(event.target.value) }))} placeholder="—" className="h-9 min-w-0 flex-1 rounded-md border border-slate-300 px-2 text-sm text-slate-800 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:bg-slate-100" /></label>)}
+                            ] as const).map(group => <div key={group.label} className="grid min-w-0 grid-cols-[4.5rem_minmax(0,1fr)] items-center gap-2 rounded-lg border border-cyan-100 bg-white p-2"><span className="px-1 text-xs font-semibold text-slate-700">{group.label}</span><div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+                              {([{ key: 'lp', label: 'LP (PSI)' }, { key: 'hp', label: 'HP (PSI)' }, { key: 'temperature', label: 'Suhu (°C)' }] as const).map(field => <label key={field.key} className="flex min-w-0 items-center gap-1.5 text-[10px] font-medium text-slate-500"><span className="whitespace-nowrap">{field.label}</span><input type="number" step="0.1" inputMode="decimal" disabled={infoPanelLocked} value={group.values[field.key] ?? ''} onChange={event => setFormData(previous => ({ ...previous, [group.keys[field.key]]: event.target.value === '' ? undefined : Number(event.target.value) }))} placeholder="—" className={`h-9 min-w-0 flex-none rounded-md border border-slate-300 px-2 text-sm text-slate-800 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:bg-slate-100 ${field.key === 'hp' ? 'w-16 sm:w-20' : 'w-14 sm:w-16'}`} /></label>)}
                             </div></div>)}
+                            </div>
+                            <div className="flex min-h-12 items-center rounded-lg border border-slate-200 bg-white p-2.5">
+                              <label className="w-full text-xs font-semibold text-slate-700">Estimasi Lama Pekerjaan <span className="text-red-500">*</span><span className="mt-1 flex items-center gap-2"><input type="number" min={0.25} max={24} step={0.25} disabled={infoPanelLocked || formData.status === 'Proses'} value={formData.estimatedDurationMinutes === undefined ? '' : formData.estimatedDurationMinutes / 60} onChange={event => setFormData(previous => ({ ...previous, estimatedDurationMinutes: event.target.value === '' ? undefined : Math.round(Number(event.target.value) * 60) }))} placeholder="2" className="h-9 min-w-0 w-32 rounded-lg border border-slate-300 bg-white px-3 text-sm font-normal outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500" /><span className="font-medium text-slate-500">Jam</span></span></label>
+                            </div>
                           </div>
                         </div>
                         <div className="space-y-2" data-wo-progress-notes>
