@@ -867,7 +867,9 @@ export default function WorkOrders() {
   };
 
   const selectedCustomer = data.customers.find((customer) => customer.id === formData.customerRefId) || null;
+  const activeContactsById = useMemo(() => new Map(data.customerPeople.filter(person => person.isActive).map(person => [person.id, person])), [data.customerPeople]);
   const selectedCustomerPeople = data.customerPeople.filter(person => person.customerId === formData.customerRefId && person.isActive);
+  const primaryContact = selectedCustomerPeople.find(person => person.id === selectedCustomer?.primaryContactId);
   const customerVehicleReady = Boolean(formData.customerRefId && formData.vehicleRefId);
   const customerVehicleLocked = Boolean(isAutoRegistering || (editingWO && !customerVehicleCorrectionUnlocked));
   const infoBranchId = editingWO?.branchId || resolveBranchId();
@@ -893,8 +895,6 @@ export default function WorkOrders() {
       driverContactId: person?.id || '',
       driverName: person?.name || '',
       driverPhone: person?.phone || '',
-      approvalContactId: person?.id || selectedCustomer?.primaryContactId || '',
-      billingContactId: person?.id || selectedCustomer?.billingContactId || selectedCustomer?.primaryContactId || '',
     }));
   };
 
@@ -923,8 +923,6 @@ export default function WorkOrders() {
       driverContactId: person.id,
       driverName: person.name,
       driverPhone: person.phone || '',
-      approvalContactId: person.id,
-      billingContactId: person.id,
     }));
     setQuickContact({ name: '', phone: '', description: '' });
     setShowQuickContact(false);
@@ -967,7 +965,12 @@ export default function WorkOrders() {
       showAccurateNotice(result.message || 'Kontak gagal dihapus.');
       return;
     }
-    if (formData.driverContactId === person.id || formData.approvalContactId === person.id || formData.billingContactId === person.id) selectVisitContact('');
+    setFormData(previous => ({
+      ...previous,
+      ...(previous.driverContactId === person.id && { driverContactId: '', driverName: '', driverPhone: '' }),
+      ...(previous.approvalContactId === person.id && { approvalContactId: selectedCustomer?.primaryContactId || '' }),
+      ...(previous.billingContactId === person.id && { billingContactId: selectedCustomer?.primaryContactId || '' }),
+    }));
     await refreshData();
   };
 
@@ -1114,6 +1117,7 @@ export default function WorkOrders() {
         const customer = data.customers.find(item => item.id === wo.customerRefId);
         const normalizeSearch = (value: string) => value.toLocaleLowerCase('id-ID').replace(/[^a-z0-9]/g, '');
         const query = normalizeSearch(searchTerm.trim());
+        const primary = customer?.primaryContactId ? activeContactsById.get(customer.primaryContactId) : undefined;
         const searchValues = [
           wo.woNumber,
           wo.customerId,
@@ -1121,6 +1125,8 @@ export default function WorkOrders() {
           customer?.customerCode,
           customer?.name,
           customer?.companyName,
+          primary?.name,
+          primary?.phone,
           customer?.phone,
           customer?.email,
           wo.driverName,
@@ -1153,6 +1159,7 @@ export default function WorkOrders() {
   }, [
     branchScopedWorkOrders,
     data.customers,
+    activeContactsById,
     searchTerm,
     filterStatus,
     filterAttention,
@@ -2579,16 +2586,17 @@ export default function WorkOrders() {
     const customer = data.customers.find(item =>
       item.id === wo.customerRefId
     );
-    const picName = customer?.name || wo.customerName;
+    const primary = customer?.primaryContactId ? activeContactsById.get(customer.primaryContactId) : undefined;
+    const picName = primary?.name || '';
     const companyName = customer?.companyName?.trim() || '';
     const driverName = (wo.driverName || '').trim();
     return {
-      title: companyName || picName,
+      title: companyName || customer?.name || wo.customerName,
       picName,
-      phone: customerPhoneForWO(wo),
+      phone: primary?.phone || customerPhoneForWO(wo),
       driverName: driverName && driverName.toLowerCase() !== picName.toLowerCase() ? driverName : '',
       driverPhone: wo.driverPhone || '',
-      isCompany: Boolean(companyName),
+      showPic: Boolean(picName && picName !== (companyName || customer?.name)),
     };
   };
 
@@ -3178,7 +3186,7 @@ export default function WorkOrders() {
                       <WorkOrderCustomerVehicleIdentity
                         className="w-full"
                         customerName={customerIdentityForWO(wo).title}
-                        phone={`${customerIdentityForWO(wo).isCompany ? `PIC: ${customerIdentityForWO(wo).picName} · ` : ''}${customerIdentityForWO(wo).phone}`}
+                        phone={`${customerIdentityForWO(wo).showPic ? `PIC: ${customerIdentityForWO(wo).picName} · ` : ''}${customerIdentityForWO(wo).phone}`}
                         plateNumber={wo.plateNumber}
                         vehicleInfo={wo.vehicleInfo}
                         driverName={customerIdentityForWO(wo).driverName}
@@ -3277,7 +3285,7 @@ export default function WorkOrders() {
                 <WorkOrderCustomerVehicleIdentity
                   className="mt-1"
                   customerName={customerIdentityForWO(wo).title}
-                  phone={`${customerIdentityForWO(wo).isCompany ? `PIC: ${customerIdentityForWO(wo).picName} · ` : ''}${customerIdentityForWO(wo).phone}`}
+                  phone={`${customerIdentityForWO(wo).showPic ? `PIC: ${customerIdentityForWO(wo).picName} · ` : ''}${customerIdentityForWO(wo).phone}`}
                   plateNumber={wo.plateNumber}
                   vehicleInfo={wo.vehicleInfo}
                   driverName={customerIdentityForWO(wo).driverName}
@@ -4152,10 +4160,10 @@ export default function WorkOrders() {
                   }} className="h-10 rounded-lg border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-600 hover:bg-gray-50">Batal</button>
                 </div>
               )}
-              {customerVehicleReady && !customerVehicleLocked && (selectedCustomerPeople.length > 1 || showQuickContact) && (
+              {customerVehicleReady && !customerVehicleLocked && (selectedCustomerPeople.length > 0 || showQuickContact) && (
                 <div className="space-y-2 lg:ml-[89px] lg:max-w-[891px]">
-                  {selectedCustomerPeople.length > 1 && <div className="flex flex-wrap gap-2">
-                    <button type="button" onClick={() => selectVisitContact('')} className={`rounded-lg border px-3 py-2 text-xs ${!formData.driverContactId ? 'border-blue-500 bg-blue-50 font-semibold text-blue-700' : 'border-gray-200 bg-white text-gray-600'}`}>Kontak utama</button>
+                  {selectedCustomerPeople.length > 0 && <div className="flex flex-wrap gap-2">
+                    <button type="button" onClick={() => selectVisitContact('')} className={`rounded-lg border px-3 py-2 text-xs ${!formData.driverContactId ? 'border-blue-500 bg-blue-50 font-semibold text-blue-700' : 'border-gray-200 bg-white text-gray-600'}`}>{primaryContact ? `★ ${primaryContact.name}` : 'Tanpa kontak'}</button>
                     {selectedCustomerPeople.filter(person => person.id !== selectedCustomer?.primaryContactId).map(person => <div key={person.id} className={`relative rounded-lg border ${formData.driverContactId === person.id ? 'border-blue-500 bg-blue-50 text-blue-700' : 'border-gray-200 bg-white text-gray-600'}`}><button type="button" onClick={() => selectVisitContact(person.id)} className="min-w-24 px-3 py-2 pr-8 text-left text-xs"><strong className="block">{person.name}</strong><span>{person.relationshipLabel || person.phone || 'Kontak tambahan'}</span></button><button type="button" onClick={() => void deleteQuickContact(person.id)} disabled={quickContactDeletingId === person.id} title={`Hapus kontak ${person.name}`} aria-label={`Hapus kontak ${person.name}`} className="absolute right-1 top-1 grid h-6 w-6 place-items-center rounded-full text-red-500 hover:bg-red-50 hover:text-red-700 disabled:text-gray-300"><X className="h-3.5 w-3.5" /></button></div>)}
                   </div>}
                   {showQuickContact && <div className="grid gap-2 rounded-lg border border-blue-100 bg-blue-50/40 p-2 md:grid-cols-[1fr_1fr_1.4fr_auto_auto]">

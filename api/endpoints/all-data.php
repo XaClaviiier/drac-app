@@ -237,6 +237,7 @@ try {
         $r['categories'] = json_decode($r['categories'] ?? '[]', true) ?: [];
         $r['customerCode']      = $r['customer_code'];
         $r['companyName']       = $r['company_name'] ?? '';
+        if (trim((string)$r['companyName']) !== '') $r['name'] = $r['companyName'];
         $r['accountType']       = $r['account_type'] ?? 'Pribadi';
         $r['primaryContactId']  = $r['primary_contact_id'] ?? null;
         $r['billingContactId']  = $r['billing_contact_id'] ?? null;

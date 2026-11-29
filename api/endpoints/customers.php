@@ -19,6 +19,7 @@ switch ($method) {
             $r['categories'] = json_decode($r['categories'] ?? '[]', true) ?: [];
             $r['customerCode']       = $r['customer_code'];
             $r['companyName']        = $r['company_name'] ?? '';
+            if (trim((string)$r['companyName']) !== '') $r['name'] = $r['companyName'];
             $r['accountType']        = $r['account_type'] ?? 'Pribadi';
             $r['primaryContactId']   = $r['primary_contact_id'] ?? null;
             $r['billingContactId']   = $r['billing_contact_id'] ?? null;
@@ -35,7 +36,7 @@ switch ($method) {
         $name = $sanitizeCustomerName($d['name'] ?? '');
         if ($name === '' && $companyName !== '') $name = function_exists('mb_strtoupper') ? mb_strtoupper($companyName, 'UTF-8') : strtoupper($companyName);
         $phone = trim((string)($d['phone'] ?? ''));
-        if ($name === '' || ($companyName === '' && $phone === '')) respondError('Nama customer dan nomor HP wajib diisi. Untuk perusahaan, Nama Perusahaan wajib diisi.', 422);
+        if ($name === '') respondError('Nama pelanggan wajib diisi.', 422);
         $branchId = (string)($d['branchId'] ?? '');
         requireAccessibleBranch($pdo, $requestUser ?? requireAuthenticatedUser($pdo), $branchId);
         $firstSeenBranchId = (string)($d['firstSeenBranchId'] ?? $branchId);
@@ -60,10 +61,15 @@ switch ($method) {
         try {
             $stmt = $pdo->prepare("INSERT INTO customers (id, customer_code, name, company_name, account_type, phone, email, address, branch_id, first_seen_branch_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
             $stmt->execute([$customerId,$code,$name,$companyName,$accountType,$phone,$d['email'] ?? '',$d['address'] ?? '',$branchId,$firstSeenBranchId]);
-            $personId = 'CP-' . strtoupper(substr(hash('sha256', (string)$customerId), 0, 24));
-            $pdo->prepare("INSERT INTO customer_people(id,customer_id,name,phone,email,relationship_label,is_active) VALUES(?,?,?,?,?,'Pemilik akun',1)")->execute([$personId,$customerId,$name,$phone,$d['email'] ?? '']);
-            foreach (['Owner','PIC','Keuangan'] as $roleCode) $pdo->prepare("INSERT INTO customer_person_roles(person_id,role_code) VALUES(?,?)")->execute([$personId,$roleCode]);
-            $pdo->prepare("UPDATE customers SET primary_contact_id=?,billing_contact_id=? WHERE id=?")->execute([$personId,$personId,$customerId]);
+            // Older forms explicitly sent a different PIC name alongside the company.
+            if ($companyName !== '' && $name !== $sanitizeCustomerName($companyName)) {
+                $personId = generateId();
+                $pdo->prepare("INSERT INTO customer_people(id,customer_id,name,phone,email,relationship_label,is_active) VALUES(?,?,?,?,?,'Pemilik akun',1)")
+                    ->execute([$personId,$customerId,$name,$phone,$d['email'] ?? '']);
+                $role = $pdo->prepare("INSERT INTO customer_person_roles(person_id,role_code) VALUES(?,?)");
+                foreach (['Owner','PIC','Keuangan'] as $codeRole) $role->execute([$personId,$codeRole]);
+                $pdo->prepare('UPDATE customers SET primary_contact_id=?,billing_contact_id=? WHERE id=?')->execute([$personId,$personId,$customerId]);
+            }
             $pdo->prepare("INSERT INTO customer_master_audit_logs(entity_type,entity_id,action_type,after_json,user_id,user_name) VALUES('customer',?,'create',?,?,?)")->execute([$customerId,json_encode(['name'=>$name,'companyName'=>$companyName,'accountType'=>$accountType,'phone'=>$phone,'email'=>$d['email']??'','address'=>$d['address']??''],JSON_UNESCAPED_UNICODE),$requestUser['id']??null,$requestUser['name']??null]);
             $pdo->commit();
         } catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); throw $e; }
@@ -102,8 +108,6 @@ switch ($method) {
             $after = ['customerCode'=>$code,'name'=>$name,'companyName'=>$companyName,'accountType'=>$accountType,'phone'=>$d['phone']??'','email'=>$d['email']??'','address'=>$d['address']??'','branchId'=>$current['branch_id']];
             $stmt = $pdo->prepare("UPDATE customers SET customer_code=?,name=?,company_name=?,account_type=?,phone=?,email=?,address=? WHERE id=?");
             $stmt->execute([$code,$name,$companyName,$accountType,$after['phone'],$after['email'],$after['address'],$id]);
-            $pdo->prepare("UPDATE customer_people SET name=?,phone=?,email=? WHERE id=? AND relationship_label='Pemilik akun'")
-                ->execute([$name,$after['phone'],$after['email'],$current['primary_contact_id'] ?? '']);
             $pdo->prepare("INSERT INTO customer_master_audit_logs(entity_type,entity_id,action_type,before_json,after_json,user_id,user_name) VALUES('customer',?,'update',?,?,?,?)")->execute([$id,json_encode($current,JSON_UNESCAPED_UNICODE),json_encode($after,JSON_UNESCAPED_UNICODE),$requestUser['id']??null,$requestUser['name']??null]);
             $pdo->commit();
         } catch (Throwable $e) {

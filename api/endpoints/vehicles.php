@@ -111,7 +111,7 @@ switch ($method) {
         }
         try { [$brand, $model, $generation, $engineCc] = $resolveVehicleCatalog($pdo, $d); $technical = $resolveVehicleTechnicalProfile($d); $color = $resolveVehicleColor($pdo, $d); }
         catch (InvalidArgumentException $e) { respondError($e->getMessage(), 422); }
-        $customerStmt = $pdo->prepare("SELECT id, customer_code, name, phone, address FROM customers WHERE id = ?");
+        $customerStmt = $pdo->prepare("SELECT id, customer_code, COALESCE(NULLIF(TRIM(company_name),''),name) AS name, phone, address FROM customers WHERE id = ?");
         $customerStmt->execute([(string)($d['customerRefId'] ?? '')]);
         $customer = $customerStmt->fetch();
         if (!$customer) respondError('Pelanggan kendaraan tidak ditemukan.', 422);
@@ -157,7 +157,7 @@ switch ($method) {
         }
         try { [$brand, $model, $generation, $engineCc] = $resolveVehicleCatalog($pdo, $d); $technical = $resolveVehicleTechnicalProfile($d); $color = $resolveVehicleColor($pdo, $d); }
         catch (InvalidArgumentException $e) { respondError($e->getMessage(), 422); }
-        $customerStmt = $pdo->prepare("SELECT id, customer_code, name, phone, address FROM customers WHERE id = ?");
+        $customerStmt = $pdo->prepare("SELECT id, customer_code, COALESCE(NULLIF(TRIM(company_name),''),name) AS name, phone, address FROM customers WHERE id = ?");
         $customerStmt->execute([(string)($d['customerRefId'] ?? '')]);
         $customer = $customerStmt->fetch();
         if (!$customer) respondError('Pelanggan kendaraan tidak ditemukan.', 422);

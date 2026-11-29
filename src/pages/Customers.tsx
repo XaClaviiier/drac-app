@@ -58,7 +58,6 @@ export default function Customers() {
     accountType: 'Pribadi' as 'Pribadi' | 'Perusahaan',
     customerCode: '',
     name: '',
-    companyName: '',
     phone: '',
     address: '',
     email: '',
@@ -112,10 +111,11 @@ export default function Customers() {
 
   const filteredCustomers = useMemo(() => {
     const term = searchTerm.toLowerCase();
+    const matchingContactAccounts = new Set(data.customerPeople.filter(person => person.isActive && [person.name, person.phone].some(value => value?.toLowerCase().includes(term))).map(person => person.customerId));
     const rows = customerRows.filter(({ customer, plates }) => {
       const matches = [customer.customerCode, customer.name, customer.companyName, customer.phone, customer.email, plates, ...(customer.categories || [])]
         .some(value => value?.toLowerCase().includes(term));
-      return matches && (!categoryFilter || customer.categories?.includes(categoryFilter));
+      return (matches || matchingContactAccounts.has(customer.id)) && (!categoryFilter || customer.categories?.includes(categoryFilter));
     });
     if (!table.sort || table.sort.key === 'actions' || !visibleColumns.includes(table.sort.key)) return rows;
     const { key, direction } = table.sort;
@@ -126,7 +126,7 @@ export default function Customers() {
         ? left - right : customerCollator.compare(String(left ?? ''), String(right ?? ''));
       return comparison * multiplier;
     });
-  }, [customerRows, searchTerm, categoryFilter, table.sort, visibleColumns]);
+  }, [customerRows, data.customerPeople, searchTerm, categoryFilter, table.sort, visibleColumns]);
   const receivableLabel = (balance: number) => canViewReceivable ? `Rp ${balance.toLocaleString('id-ID')}` : '—';
 
   const setColumns = (columns: CustomerColumn[]) => {
@@ -138,7 +138,7 @@ export default function Customers() {
 
   const customerFieldValue = (row: typeof customerRows[number], column: CustomerColumn) => {
     const { customer } = row;
-    if (column === 'name') return `${customer.customerCode} - ${customer.companyName ? `${customer.companyName} / ` : ''}${customer.name}`;
+    if (column === 'name') return `${customer.customerCode} - ${customer.companyName || customer.name}`;
     if (column === 'receivable') return receivableLabel(row.receivable);
     if (column === 'actions') return '';
     return String(row[column] ?? '');
@@ -166,7 +166,7 @@ export default function Customers() {
   };
 
   const resetForm = () => {
-    setFormData({ customerCode: '', accountType: 'Pribadi', name: '', companyName: '', phone: '', address: '', email: '' });
+    setFormData({ customerCode: '', accountType: 'Pribadi', name: '', phone: '', address: '', email: '' });
     setEditingCustomer(null);
   };
 
@@ -175,10 +175,9 @@ export default function Customers() {
     if (customer) {
       setEditingCustomer(customer);
       setFormData({
-        accountType: customer.accountType || 'Pribadi',
+        accountType: customer.companyName ? 'Perusahaan' : (customer.accountType || 'Pribadi'),
         customerCode: customer.customerCode,
-        name: customer.name,
-        companyName: customer.companyName || '',
+        name: customer.companyName || customer.name,
         phone: customer.phone,
         address: customer.address,
         email: customer.email,
@@ -195,8 +194,8 @@ export default function Customers() {
   };
 
   const formIsDirty = () => {
-    if (editingCustomer) return formData.customerCode !== editingCustomer.customerCode || formData.accountType !== (editingCustomer.accountType || 'Pribadi') || formData.name !== editingCustomer.name || formData.companyName !== (editingCustomer.companyName || '') || formData.phone !== editingCustomer.phone || formData.address !== editingCustomer.address || formData.email !== editingCustomer.email;
-    return Object.values(formData).some(value => value.trim() !== '');
+    if (editingCustomer) return formData.customerCode !== editingCustomer.customerCode || formData.accountType !== (editingCustomer.companyName ? 'Perusahaan' : editingCustomer.accountType || 'Pribadi') || formData.name !== (editingCustomer.companyName || editingCustomer.name) || formData.phone !== editingCustomer.phone || formData.address !== editingCustomer.address || formData.email !== editingCustomer.email;
+    return formData.accountType !== 'Pribadi' || [formData.name, formData.phone, formData.email, formData.address].some(value => value.trim() !== '');
   };
 
   const handleCloseModal = (force = false) => {
@@ -212,7 +211,8 @@ export default function Customers() {
     const now = localDateKey();
     const payload = {
       ...formData,
-      name: formData.name.trim() || formData.companyName.trim(),
+      name: formData.name.trim(),
+      companyName: formData.accountType === 'Perusahaan' ? formData.name.trim() : '',
       phone: formData.phone.trim(),
     };
 
@@ -237,7 +237,7 @@ export default function Customers() {
     handleCloseModal(true);
   };
 
-  const canSaveCustomer = Boolean(formData.name.trim() && formData.phone.trim());
+  const canSaveCustomer = Boolean(formData.name.trim());
 
   const handleDelete = (id: string) => {
     if (window.confirm('Apakah Anda yakin ingin menghapus pelanggan ini?')) {
@@ -361,7 +361,6 @@ export default function Customers() {
                                 <div className="min-w-0">
                                   <button type="button" onClick={() => handleOpenModal(customer)} className="block max-w-full truncate text-left text-sm font-semibold text-blue-700 hover:underline">{customer.name}</button>
                                   {!!customer.categories?.length && <p className="text-xs text-gray-500">{customer.categories.join(', ')}</p>}
-                                  {customer.companyName && <p className="truncate text-xs text-gray-500">{customer.companyName}</p>}
                                   <p className="truncate font-mono text-xs font-medium text-blue-600">{customer.customerCode}</p>
                                 </div>
                               </div>
@@ -445,7 +444,6 @@ export default function Customers() {
                     <div>
                       <h3 className="font-semibold text-blue-700"><button type="button" onClick={() => handleOpenModal(customer)} className="text-left hover:underline">{customer.name}</button></h3>
                       {!!customer.categories?.length && <p className="text-xs text-gray-500">{customer.categories.join(', ')}</p>}
-                      {customer.companyName && <p className="text-xs text-gray-500">{customer.companyName}</p>}
                       <p className="text-xs text-blue-600 font-mono font-medium">{customer.customerCode}</p>
                       <p className="text-xs text-gray-500">Sejak {customer.createdAt}</p>
                     </div>
@@ -576,16 +574,18 @@ export default function Customers() {
                       ) : <div className="rounded-lg border border-blue-200 bg-blue-50 px-4 py-2.5 font-mono font-bold text-blue-700">{generateCustomerCode()}</div>}
                     </div>
                     <div className="order-1 grid items-center gap-2 sm:grid-cols-[150px_1fr]">
-                      <label className="text-sm font-medium text-gray-700">Nama Akun/PIC <span className="text-red-500">*</span></label>
-                      <input type="text" required value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value.toUpperCase() })} placeholder="Nama orang yang dapat dihubungi" className="w-full rounded-lg border border-gray-300 px-4 py-2.5 uppercase outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500" />
+                      <label className="text-sm font-medium text-gray-700">Nama <span className="text-red-500">*</span></label>
+                      <input aria-label="Nama" type="text" required value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value.toUpperCase() })} placeholder="Nama perusahaan atau pribadi" className="w-full rounded-lg border border-gray-300 px-4 py-2.5 uppercase outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500" />
                     </div>
                     <div className="order-2 grid items-center gap-2 sm:grid-cols-[150px_1fr]">
-                      <label className="text-sm font-medium text-gray-700">Nama Perusahaan <span className="block text-xs font-normal text-gray-400">Opsional</span></label>
-                      <input type="text" value={formData.companyName} onChange={(e) => setFormData({ ...formData, companyName: e.target.value.toUpperCase() })} placeholder="Perusahaan atau instansi" className="w-full rounded-lg border border-gray-300 px-4 py-2.5 uppercase outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500" />
+                      <label htmlFor="customer-account-type" className="text-sm font-medium text-gray-700">Jenis pelanggan</label>
+                      <select id="customer-account-type" value={formData.accountType} onChange={e => setFormData({ ...formData, accountType: e.target.value as 'Pribadi' | 'Perusahaan' })} className="w-full rounded-lg border border-gray-300 bg-white px-4 py-2.5">
+                        <option>Pribadi</option><option>Perusahaan</option>
+                      </select>
                     </div>
                     <div className="order-3 grid items-center gap-2 sm:grid-cols-[150px_1fr]">
-                      <label className="text-sm font-medium text-gray-700">No. Telepon <span className="text-red-500">*</span></label>
-                      <input type="tel" required value={formData.phone} onChange={(e) => setFormData({ ...formData, phone: e.target.value })} placeholder="08xxxxxxxxxx" className="w-full rounded-lg border border-gray-300 px-4 py-2.5 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500" />
+                      <label className="text-sm font-medium text-gray-700">No. Telepon</label>
+                      <input type="tel" value={formData.phone} onChange={(e) => setFormData({ ...formData, phone: e.target.value })} placeholder="08xxxxxxxxxx" className="w-full rounded-lg border border-gray-300 px-4 py-2.5 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500" />
                     </div>
                     <div className="order-4 grid items-start gap-2 sm:grid-cols-[150px_1fr]">
                       <label className="pt-2.5 text-sm font-medium text-gray-700">Alamat</label>
@@ -595,7 +595,7 @@ export default function Customers() {
                   <label className="mt-4 grid items-center gap-2 text-sm font-medium text-gray-700 sm:grid-cols-[150px_1fr]">
                     Email
                     <input type="email" value={formData.email} onChange={event => setFormData({ ...formData, email: event.target.value })}
-                      placeholder="Email PIC (opsional)" className="w-full rounded-lg border border-gray-300 px-4 py-2.5 font-normal outline-none focus:ring-2 focus:ring-blue-500" />
+                      placeholder="Email pelanggan (opsional)" className="w-full rounded-lg border border-gray-300 px-4 py-2.5 font-normal outline-none focus:ring-2 focus:ring-blue-500" />
                   </label>
                 </section>
               </fieldset>
@@ -620,7 +620,7 @@ export default function Customers() {
             </form>
             </div>
             <div id="customer-panel-Kontak" role="tabpanel" aria-labelledby="customer-tab-Kontak" hidden={customerTab !== 'Kontak'}>
-              {customerTab === 'Kontak' && <CustomerContactsTab customer={editingCustomer} openGeneral={() => setCustomerTab('Umum')} />}
+              {customerTab === 'Kontak' && <CustomerContactsTab customer={editingCustomer} />}
             </div>
           </div>
           {customerTab === 'Umum' && canWriteCustomer && <button type="submit" form="customer-data-form" disabled={!canSaveCustomer} title={editingCustomer ? 'Simpan Perubahan' : 'Simpan Akun'} className="sticky top-[60px] mt-[45px] hidden h-28 w-28 items-center justify-center rounded-xl bg-blue-600 text-white shadow-lg shadow-blue-600/25 transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-gray-200 disabled:text-gray-400 disabled:shadow-none lg:inline-flex">

@@ -225,7 +225,7 @@ switch ($method) {
                         wo_id, wo_number, branch_id
                     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)
                 ");
-                $identityStmt = $pdo->prepare('SELECT customer_code,name FROM customers WHERE id=?');
+                $identityStmt = $pdo->prepare("SELECT customer_code,COALESCE(NULLIF(TRIM(company_name),''),name) AS name FROM customers WHERE id=?");
                 $identityStmt->execute([$wo['customer_ref_id']]);
                 $customer = $identityStmt->fetch();
                 $insertInvoice->execute([
@@ -281,7 +281,7 @@ switch ($method) {
             $branchId = (string)($d['branchId'] ?? '');
             assertLockedInventoryBranchAccess($authorization,$branchId);assertActiveBranch($pdo,$branchId);
             if(!empty($d['woId']))throw new InvalidArgumentException('Gunakan proses Faktur dari WO agar pelanggan dan kendaraan terkunci dengan benar');
-            $customerStmt=$pdo->prepare("SELECT id,customer_code,name FROM customers WHERE id=?");$customerStmt->execute([(string)($d['customerRefId']??'')]);$customer=$customerStmt->fetch();
+            $customerStmt=$pdo->prepare("SELECT id,customer_code,COALESCE(NULLIF(TRIM(company_name),''),name) AS name FROM customers WHERE id=?");$customerStmt->execute([(string)($d['customerRefId']??'')]);$customer=$customerStmt->fetch();
             if(!$customer)throw new InvalidArgumentException('Pelanggan wajib dipilih dari data master');
             $invoiceNumber = nextDocumentNumber($pdo, 'sales_invoice', $branchId, $d['date'] ?? null);
             $manualReceiptNumber = $normalizeManualReceiptNumber($d['manualReceiptNumber'] ?? null);
@@ -459,7 +459,7 @@ switch ($method) {
             assertActiveBranch($pdo, (string)$branchId);
             if (empty($current['wo_id'])) {
                 if ($customerRefId === '') throw new InvalidArgumentException('Pelanggan wajib dipilih');
-                $customerStmt = $pdo->prepare("SELECT id,customer_code,name FROM customers WHERE id=? AND is_active=1");
+                $customerStmt = $pdo->prepare("SELECT id,customer_code,COALESCE(NULLIF(TRIM(company_name),''),name) AS name FROM customers WHERE id=? AND is_active=1");
                 $customerStmt->execute([$customerRefId]);
                 $customer = $customerStmt->fetch();
                 if (!$customer) throw new InvalidArgumentException('Pelanggan tidak ditemukan atau nonaktif');

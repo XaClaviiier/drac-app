@@ -492,15 +492,14 @@ export default function SalesInvoice() {
     const primaryContact = customer?.primaryContactId ? data.customerPeople.find(person =>
       person.customerId === customer.id && person.id === customer.primaryContactId && person.isActive !== false
     ) : undefined;
-    const contactName = primaryContact?.name.trim() || customer?.name;
-    const accountPhone = contactName?.trim().toLowerCase() === customer?.name.trim().toLowerCase() ? customer?.phone : undefined;
+    const contactName = primaryContact?.name.trim();
     popup.opener = null;
     popup.document.open();
     popup.document.write(buildSalesInvoicePrintHtml({
       company: data.settings.company, branch: data.branches.find(branch => branch.id === invoice.branchId),
       number: invoice.invoiceNumber, date: formatBusinessDate(invoice.date), draft,
       customer: invoice.customerName, customerCompany: customer?.companyName, customerAccountType: customer?.accountType,
-      customerContact: contactName, customerContactPhone: primaryContact?.phone?.trim() || accountPhone,
+      customerContact: contactName, customerContactPhone: primaryContact?.phone?.trim(),
       vehicle: invoice.vehicleInfo, workOrder: invoice.woNumber,
       receipt: invoice.manualReceiptNumber, description: invoice.description, printNote: invoice.printNote, lines,
       subtotal, discount, total: invoice.total, payment: invoice.payment,
@@ -1742,7 +1741,7 @@ export default function SalesInvoice() {
                       <div className="rounded border border-amber-300 bg-amber-50 p-3">
                         {!identityCorrection.open ? <button type="button" onClick={() => setIdentityCorrection(current => ({ ...current, open: true }))} className="rounded border border-amber-400 bg-white px-3 py-2 text-sm font-semibold text-amber-800">Koreksi Identitas WO & Faktur</button> : (
                           <div className="grid gap-2 md:grid-cols-2">
-                            <select aria-label="Customer tujuan koreksi" value={identityCorrection.customerRefId} onChange={event => setIdentityCorrection(current => ({ ...current, customerRefId: event.target.value, vehicleRefId: '', driverContactId: '' }))} className="h-10 rounded border bg-white px-3 text-sm"><option value="">Pilih customer/perusahaan</option>{data.customers.map(customer => <option key={customer.id} value={customer.id}>{customer.customerCode || customer.id} · {customer.companyName ? `${customer.companyName} / ` : ''}{customer.name}</option>)}</select>
+                            <select aria-label="Customer tujuan koreksi" value={identityCorrection.customerRefId} onChange={event => setIdentityCorrection(current => ({ ...current, customerRefId: event.target.value, vehicleRefId: '', driverContactId: '' }))} className="h-10 rounded border bg-white px-3 text-sm"><option value="">Pilih customer/perusahaan</option>{data.customers.map(customer => <option key={customer.id} value={customer.id}>{customer.customerCode || customer.id} · {customer.companyName || customer.name}</option>)}</select>
                             <select aria-label="Kendaraan tujuan koreksi" value={identityCorrection.vehicleRefId} disabled={!identityCorrection.customerRefId} onChange={event => setIdentityCorrection(current => ({ ...current, vehicleRefId: event.target.value }))} className="h-10 rounded border bg-white px-3 text-sm disabled:bg-gray-100"><option value="">Pilih kendaraan</option>{data.vehicles.filter(vehicle => vehicle.customerRefId === identityCorrection.customerRefId || vehicle.customerId === identityCorrection.customerRefId).map(vehicle => <option key={vehicle.id} value={vehicle.id}>{vehicle.plateNumber} · {vehicle.brand} {vehicle.model}</option>)}</select>
                             <select aria-label="Supir atau pembawa" value={identityCorrection.driverContactId} disabled={!identityCorrection.customerRefId} onChange={event => setIdentityCorrection(current => ({ ...current, driverContactId: event.target.value }))} className="h-10 rounded border bg-white px-3 text-sm disabled:bg-gray-100"><option value="">Kontak utama / tanpa supir</option>{data.customerPeople.filter(person => person.customerId === identityCorrection.customerRefId && person.isActive !== false).map(person => <option key={person.id} value={person.id}>{person.name} · {person.phone || '-'}</option>)}</select>
                             <input aria-label="Alasan koreksi terpadu" value={identityCorrection.reason} onChange={event => setIdentityCorrection(current => ({ ...current, reason: event.target.value }))} placeholder="Alasan koreksi *" className="h-10 rounded border bg-white px-3 text-sm" />

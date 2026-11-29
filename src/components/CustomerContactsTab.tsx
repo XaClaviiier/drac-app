@@ -4,7 +4,7 @@ import { useApp } from '../context/AppContext';
 import { api } from '../lib/apiClient';
 import type { Customer, CustomerPerson, CustomerPersonRole } from '../types';
 
-const contactRoles: CustomerPersonRole[] = ['Owner', 'PIC', 'Supir', 'Keuangan', 'Pengelola Kendaraan'];
+const contactRoles: CustomerPersonRole[] = ['Owner', 'Supir', 'Keuangan', 'Pengelola Kendaraan'];
 const fieldClass = 'mt-1 block h-10 w-full rounded-md border border-gray-300 bg-white px-3 font-normal text-gray-900 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500';
 
 function ContactEditor({ customerId, person, close }: { customerId: string; person: CustomerPerson | null; close: () => void }) {
@@ -13,7 +13,8 @@ function ContactEditor({ customerId, person, close }: { customerId: string; pers
   const [form, setForm] = useState(() => ({
     name: person?.name || '', relationshipLabel: person?.relationshipLabel || '',
     email: person?.email || '', phone: person?.phone || '',
-    roles: person?.roles || ['Supir' as CustomerPersonRole],
+    roles: [...new Set([...(person?.roles || []), ...(person?.vehicleAssignments || []).map(assignment => assignment.role)])],
+    isPrimaryPic: person?.isPrimaryPic ?? false,
     vehicleAssignments: person?.vehicleAssignments || [],
   }));
   const [saving, setSaving] = useState(false);
@@ -36,7 +37,7 @@ function ContactEditor({ customerId, person, close }: { customerId: string; pers
       const payload = {
         ...form, name: form.name.trim(), customerId,
         vehicleAssignments: form.vehicleAssignments.filter(assignment => form.roles.includes(assignment.role)),
-        isPrimaryPic: person?.isPrimaryPic ?? false, isBillingContact: person?.isBillingContact ?? false,
+        isBillingContact: person?.isBillingContact ?? false,
         isActive: person?.isActive ?? true,
       };
       const result = person ? await api.update('customer-people', person.id, payload) : await api.create('customer-people', payload);
@@ -68,12 +69,13 @@ function ContactEditor({ customerId, person, close }: { customerId: string; pers
           <label>Jabatan / hubungan<input value={form.relationshipLabel} onChange={e => setForm({ ...form, relationshipLabel: e.target.value })} className={fieldClass} /></label>
           <label>No. telepon<input type="tel" value={form.phone} onChange={e => setForm({ ...form, phone: e.target.value })} className={fieldClass} /></label>
           <label className="sm:col-span-2">Email<input type="email" value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} className={fieldClass} /></label>
+          <label className="flex items-center gap-2 sm:col-span-2"><input type="checkbox" disabled={person?.isActive === false && !form.isPrimaryPic} checked={form.isPrimaryPic} onChange={e => setForm({ ...form, isPrimaryPic: e.target.checked })} />★ PIC utama / owner</label>
         </fieldset>
         <fieldset disabled={saving}>
           <legend className="mb-2 text-sm font-medium">Peran</legend>
           <div className="flex flex-wrap gap-2">{contactRoles.map(role => (
             <label key={role} className="flex items-center gap-2 rounded border px-2 py-1.5 text-xs">
-              <input type="checkbox" checked={form.roles.includes(role)} onChange={e => setForm({ ...form, roles: e.target.checked ? [...form.roles, role] : form.roles.filter(item => item !== role) })} />{role}
+              <input type="checkbox" checked={form.roles.includes(role)} onChange={e => setForm({ ...form, roles: e.target.checked ? [...form.roles, role] : form.roles.filter(item => item !== role) })} />{role === 'Owner' ? 'Pemilik kendaraan' : role}
             </label>
           ))}</div>
         </fieldset>
@@ -101,10 +103,10 @@ function ContactEditor({ customerId, person, close }: { customerId: string; pers
   );
 }
 
-export default function CustomerContactsTab({ customer, openGeneral }: { customer: Customer | null; openGeneral: () => void }) {
+export default function CustomerContactsTab({ customer }: { customer: Customer | null }) {
   const { data, hasPermission } = useApp();
   const [editor, setEditor] = useState<{ person: CustomerPerson | null } | null>(null);
-  const contacts = customer ? data.customerPeople.filter(person => person.customerId === customer.id) : [];
+  const contacts = customer ? data.customerPeople.filter(person => person.customerId === customer.id).sort((a, b) => Number(b.isPrimaryPic) - Number(a.isPrimaryPic)) : [];
   const canEdit = hasPermission('customer:edit');
   return (
     <section className="min-w-0 p-4">
@@ -118,15 +120,12 @@ export default function CustomerContactsTab({ customer, openGeneral }: { custome
           <thead className="bg-slate-600 text-white"><tr>{['Nama lengkap', 'Jabatan / hubungan', 'Email', 'No. telepon'].map(label => <th key={label} className="whitespace-nowrap px-3 py-2 font-medium">{label}</th>)}</tr></thead>
           <tbody className="divide-y divide-gray-200">
             {contacts.map(person => <tr key={person.id}>
-              <td className="px-3 py-2">{canEdit ? <button type="button" onClick={() => {
-                if (person.isPrimaryPic && person.relationshipLabel === 'Pemilik akun') openGeneral();
-                else setEditor({ person });
-              }} className="inline-flex items-center gap-2 text-left font-semibold text-blue-700 hover:underline">{person.name}<Pencil className="h-3 w-3 shrink-0" /></button> : person.name}
-                {person.isPrimaryPic && <span className="block text-xs text-gray-500">PIC utama</span>}
+              <td className="px-3 py-2">{canEdit ? <button type="button" onClick={() => setEditor({ person })} className="inline-flex items-center gap-2 text-left font-semibold text-blue-700 hover:underline">{person.name}<Pencil className="h-3 w-3 shrink-0" /></button> : person.name}
+                {person.isPrimaryPic && <span className="block text-xs font-semibold text-amber-700">★ PIC utama / owner</span>}
                 {!person.isActive && <span className="block text-xs text-gray-500">Nonaktif</span>}
               </td>
-              <td className="px-3 py-2">{person.relationshipLabel || '—'}
-                {person.roles.length > 0 && <span className="block text-xs text-gray-500">{person.roles.join(', ')}</span>}
+              <td className="px-3 py-2">{person.relationshipLabel === 'Pemilik akun' && person.isPrimaryPic ? '—' : person.relationshipLabel || '—'}
+                {person.roles.length > 0 && <span className="block text-xs text-gray-500">{person.roles.filter(role => role !== 'PIC' || !person.isPrimaryPic).map(role => role === 'Owner' ? 'Pemilik kendaraan' : role).join(', ')}</span>}
               </td>
               <td className="px-3 py-2">{person.email || '—'}</td>
               <td className="whitespace-nowrap px-3 py-2">{person.phone || '—'}</td>

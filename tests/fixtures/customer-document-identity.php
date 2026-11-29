@@ -1,12 +1,12 @@
 <?php
 require_once __DIR__ . '/../../api/customer-document-identity.php';
 $pdo = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);
-$pdo->exec("CREATE TABLE customers (id TEXT PRIMARY KEY, name TEXT, customer_code TEXT UNIQUE);
+$pdo->exec("CREATE TABLE customers (id TEXT PRIMARY KEY, name TEXT, customer_code TEXT UNIQUE, company_name TEXT);
     CREATE TABLE vehicles (id TEXT, customer_id TEXT, customer_code TEXT, customer_name TEXT);
     CREATE TABLE work_orders (id TEXT PRIMARY KEY, branch_id TEXT, customer_ref_id TEXT, customer_id TEXT, customer_name TEXT);
     CREATE TABLE sales_invoices (id TEXT PRIMARY KEY, branch_id TEXT, wo_id TEXT, customer_ref_id TEXT, customer_id TEXT, customer_name TEXT, total INTEGER);
     CREATE TABLE customer_payments (invoice_id TEXT, amount INTEGER);
-    INSERT INTO customers VALUES ('C1','REZA','P1'),('C2','REZA B','P2');
+    INSERT INTO customers VALUES ('C1','REZA','P1',NULL),('C2','IMRAN','P2','AZKO');
     INSERT INTO vehicles VALUES ('V','C1','P1','REZA');
     INSERT INTO work_orders VALUES ('WO','A','C1','P1','REZA');
     INSERT INTO sales_invoices VALUES
@@ -25,7 +25,7 @@ function expectIdentity($row, $expected) {
 $latest = ['C1','P3','REZA BI'];
 expectIdentity($pdo->query(CUSTOMER_VEHICLE_SELECT)->fetch(), $latest);
 expectIdentity($pdo->query(CUSTOMER_WORK_ORDER_SELECT)->fetch(), $latest);
-$expected = ['direct'=>$latest,'legacy'=>$latest,'other'=>['C2','P2','REZA B'],
+$expected = ['direct'=>$latest,'legacy'=>$latest,'other'=>['C2','P2','AZKO'],
     'unlinked'=>[null,'P1','REZA'],'cross-branch'=>[null,'P1','REZA']];
 foreach ($pdo->query(CUSTOMER_INVOICE_SELECT) as $row) expectIdentity($row,$expected[$row['id']]);
 $payment = $pdo->query('SELECT p.amount,i.total,' . INVOICE_CUSTOMER_FIELDS .

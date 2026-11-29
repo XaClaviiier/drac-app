@@ -2,6 +2,7 @@ import { useState, useMemo, useRef, useEffect, useCallback, type ReactNode } fro
 import { Search, Plus, User, Check, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import type { Customer, Vehicle } from '../types';
+import { searchCustomerVehicles } from '../lib/customerSearch';
 import { localDateKey } from '../lib/date';
 
 interface CustomerPickerProps {
@@ -31,14 +32,14 @@ const getVehicleLabel = (vehicle: Vehicle) => {
 };
 
 const getSelectedCustomerLabel = (customer: Customer) =>
-  [customer.name.trim(), customer.phone?.trim()].filter(Boolean).join(' - ');
+  [(customer.companyName || customer.name).trim(), customer.phone?.trim()].filter(Boolean).join(' - ');
 
 export default function CustomerPicker({ value, onChange, onVehicleSelect, onNewCustomerCreated, disabled = false, savedName, selectedAction }: CustomerPickerProps) {
   const { data, addCustomer, generateCustomerCode, resolveBranchId } = useApp();
   const [inputText, setInputText] = useState('');
   const [open, setOpen] = useState(false);
   const [showNewForm, setShowNewForm] = useState(false);
-  const [newCustomer, setNewCustomer] = useState({ name: '', phone: '', address: '' });
+  const [newCustomer, setNewCustomer] = useState({ name: '', company: false, phone: '', address: '' });
   const inputRef = useRef<HTMLInputElement>(null);
   const wrapperRef = useRef<HTMLDivElement>(null);
 
@@ -66,24 +67,10 @@ export default function CustomerPicker({ value, onChange, onVehicleSelect, onNew
     return () => document.removeEventListener('mousedown', handler);
   }, [selectedCustomer]);
 
-  const filtered = useMemo(() => {
-    const q = inputText.trim().toLowerCase();
-    return data.customers.flatMap((customer) => {
-      const vehicles = data.vehicles.filter((vehicle) =>
-        vehicle.customerRefId === customer.id
-      );
-      const rows: Array<{ customer: Customer; vehicle: Vehicle | null }> = vehicles.length
-        ? vehicles.map((vehicle) => ({ customer, vehicle }))
-        : [{ customer, vehicle: null }];
-      if (!q) return rows;
-      return rows.filter(({ customer: rowCustomer, vehicle }) =>
-        rowCustomer.name.toLowerCase().includes(q) ||
-        rowCustomer.phone.toLowerCase().includes(q) ||
-        rowCustomer.customerCode.toLowerCase().includes(q) ||
-        vehicle?.plateNumber.toLowerCase().includes(q)
-      );
-    }).slice(0, 20);
-  }, [data.customers, data.vehicles, inputText]);
+  const filtered = useMemo(
+    () => searchCustomerVehicles(data.customers, data.customerPeople, data.vehicles, inputText),
+    [data.customers, data.customerPeople, data.vehicles, inputText],
+  );
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (disabled) return;
@@ -125,15 +112,15 @@ export default function CustomerPicker({ value, onChange, onVehicleSelect, onNew
     event?.stopPropagation();
     const name = newCustomer.name.trim().toUpperCase();
     const phone = newCustomer.phone.trim();
-    if (!name || !phone) {
-      window.alert('Nama dan nomor HP wajib diisi.');
+    if (!name) {
+      window.alert('Nama pelanggan wajib diisi.');
       return;
     }
     const normalizedPhone = phone.replace(/\D/g, '');
     const duplicatePhone = data.customers.find(
       (customer) => customer.phone.replace(/\D/g, '') === normalizedPhone
     );
-    if (duplicatePhone) {
+    if (normalizedPhone && duplicatePhone) {
       window.alert(`Nomor HP tersebut sudah terdaftar atas nama ${duplicatePhone.name} (${duplicatePhone.customerCode}).`);
       return;
     }
@@ -144,6 +131,8 @@ export default function CustomerPicker({ value, onChange, onVehicleSelect, onNew
       const created = await addCustomer({
         id: newId,
         name,
+        accountType: newCustomer.company ? 'Perusahaan' : 'Pribadi',
+        companyName: newCustomer.company ? name : '',
         phone,
         address: newCustomer.address.trim(),
         email: '',
@@ -157,7 +146,7 @@ export default function CustomerPicker({ value, onChange, onVehicleSelect, onNew
       onNewCustomerCreated?.(created);
       setShowNewForm(false);
       setOpen(false);
-      setNewCustomer({ name: '', phone: '', address: '' });
+      setNewCustomer({ name: '', company: false, phone: '', address: '' });
     } catch (error: any) {
       window.alert(`Gagal menyimpan pelanggan: ${error?.message || 'terjadi kesalahan'}`);
     }
@@ -165,9 +154,7 @@ export default function CustomerPicker({ value, onChange, onVehicleSelect, onNew
 
   const showSaveNew =
     inputText.trim().length >= 2 &&
-    !data.customers.some(
-      (c) => c.name.toLowerCase() === inputText.trim().toLowerCase()
-    );
+    filtered.length === 0;
 
   return (
     <div
@@ -242,7 +229,7 @@ export default function CustomerPicker({ value, onChange, onVehicleSelect, onNew
                     Tidak ditemukan data yang cocok
                   </div>
                 ) : (
-                  filtered.map(({ customer, vehicle }) => {
+                  filtered.map(({ customer, vehicle, contact }) => {
                     const vehicleLabel = vehicle ? getVehicleLabel(vehicle) : '';
                     return (
                       <button
@@ -254,7 +241,7 @@ export default function CustomerPicker({ value, onChange, onVehicleSelect, onNew
                         }`}
                       >
                         <span className="flex min-w-0 items-baseline gap-1.5">
-                          <span className="min-w-0 truncate font-semibold text-gray-900">{customer.name}</span>
+                          <span className="min-w-0 truncate font-semibold text-gray-900">{customer.companyName || customer.name}</span>
                           {vehicle && (
                             <span className="shrink-0 font-mono text-xs font-semibold text-blue-700">
                               — {formatPlateNumber(vehicle.plateNumber)}
@@ -262,7 +249,7 @@ export default function CustomerPicker({ value, onChange, onVehicleSelect, onNew
                           )}
                         </span>
                         <span className="mt-0.5 flex min-w-0 items-center gap-2 text-xs">
-                          <span className="shrink-0 text-gray-500">{customer.phone || '-'}</span>
+                          <span className="shrink-0 text-gray-500">{[customer.customerCode, contact && (contact.isPrimaryPic ? `★ ${contact.name}` : contact.name), contact?.phone || customer.phone].filter(Boolean).join(' · ')}</span>
                           {vehicleLabel && (
                             <span className="min-w-0 truncate text-gray-600">[{vehicleLabel}]</span>
                           )}
@@ -279,7 +266,7 @@ export default function CustomerPicker({ value, onChange, onVehicleSelect, onNew
                   type="button"
                   onClick={() => {
                     setShowNewForm(true);
-                    setNewCustomer({ name: inputText.trim().toUpperCase(), phone: '', address: '' });
+                    setNewCustomer({ name: inputText.trim().toUpperCase(), company: false, phone: '', address: '' });
                   }}
                   className="flex h-10 w-full items-center justify-center gap-2 border-t border-gray-200 bg-blue-600 px-3 text-sm font-semibold text-white transition-colors hover:bg-blue-700"
                 >
@@ -292,7 +279,7 @@ export default function CustomerPicker({ value, onChange, onVehicleSelect, onNew
               {!showSaveNew && (
                 <button
                   type="button"
-                  onClick={() => { setShowNewForm(true); setNewCustomer({ name: '', phone: '', address: '' }); }}
+                  onClick={() => { setShowNewForm(true); setNewCustomer({ name: '', company: false, phone: '', address: '' }); }}
                   className="flex h-10 w-full items-center justify-center gap-2 border-t border-gray-200 bg-green-50 px-3 text-sm font-medium text-green-700 transition-colors hover:bg-green-100"
                 >
                   <Plus className="w-4 h-4" />
@@ -331,9 +318,10 @@ export default function CustomerPicker({ value, onChange, onVehicleSelect, onNew
                 onChange={(e) => setNewCustomer({ ...newCustomer, name: e.target.value.toUpperCase() })}
                 className="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none uppercase font-medium"
               />
+              <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={newCustomer.company} onChange={e => setNewCustomer({ ...newCustomer, company: e.target.checked })} />Pelanggan perusahaan</label>
               <input
                 type="tel"
-                placeholder="No. Telepon / HP *"
+                placeholder="No. Telepon / HP (opsional)"
                 value={newCustomer.phone}
                 onChange={(e) => setNewCustomer({ ...newCustomer, phone: e.target.value })}
                 className="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
@@ -357,7 +345,7 @@ export default function CustomerPicker({ value, onChange, onVehicleSelect, onNew
                 <button
                   type="button"
                   onClick={handleCreateNew}
-                  disabled={!newCustomer.name.trim() || !newCustomer.phone.trim()}
+                  disabled={!newCustomer.name.trim()}
                   className="flex-1 rounded-lg bg-blue-600 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-1.5"
                 >
                   <Check className="w-4 h-4" />

@@ -155,7 +155,7 @@ function resolveCustomerVehicle(
         throw new InvalidArgumentException('Pelanggan dan kendaraan wajib dipilih dari data master.');
     }
     $lock = $forUpdate ? ' FOR UPDATE' : '';
-    $customerStmt = $pdo->prepare("SELECT id, customer_code, name FROM customers WHERE id = ?" . $lock);
+    $customerStmt = $pdo->prepare("SELECT id, customer_code, COALESCE(NULLIF(TRIM(company_name),''),name) AS name FROM customers WHERE id = ?" . $lock);
     $customerStmt->execute([$customerRefId]);
     $customer = $customerStmt->fetch();
     if (!$customer) throw new InvalidArgumentException('Data pelanggan tidak ditemukan.');
