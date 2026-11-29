@@ -389,6 +389,23 @@ switch ($method) {
             }
             respondSuccess($payload);
         }
+        if ($id && $action === 'notes') {
+            $woStmt = $pdo->prepare("SELECT id,branch_id FROM work_orders WHERE id=? LIMIT 1");
+            $woStmt->execute([$id]);
+            $noteWo = $woStmt->fetch();
+            if (!$noteWo) throw new InvalidArgumentException('WO tidak ditemukan.');
+            requireAccessibleBranch($pdo, $actor, (string)$noteWo['branch_id']);
+            $notesStmt = $pdo->prepare("SELECT id,technician_id,technician_name,note,created_at FROM work_order_notes WHERE wo_id=? ORDER BY created_at DESC,id DESC");
+            $notesStmt->execute([$id]);
+            $notes = array_map(static fn($row) => [
+                'id' => (string)$row['id'],
+                'technicianId' => $row['technician_id'] !== null ? (string)$row['technician_id'] : null,
+                'author' => (string)$row['technician_name'],
+                'text' => (string)$row['note'],
+                'at' => $formatAuditTimestamp($row['created_at']),
+            ], $notesStmt->fetchAll());
+            respondSuccess($notes);
+        }
         $allowedBranchMap = array_fill_keys(getAccessibleBranchIds($pdo, $actor), true);
         $rows = array_values(array_filter(
             $pdo->query(CUSTOMER_WORK_ORDER_SELECT . " ORDER BY w.date DESC, w.wo_number DESC")->fetchAll(),
@@ -480,6 +497,43 @@ switch ($method) {
         break;
 
     case 'POST':
+        if ($id && $action === 'notes') {
+            $actor = $requestUser ?? requireAuthenticatedUser($pdo);
+            $d = getInput();
+            $noteText = trim((string)($d['note'] ?? ''));
+            if ($noteText === '') respondError('Isi analisa atau catatan teknisi terlebih dahulu.', 422);
+            if (mb_strlen($noteText, 'UTF-8') > 5000) respondError('Catatan teknisi maksimal 5.000 karakter.', 422);
+            $pdo->beginTransaction();
+            try {
+                $woStmt = $pdo->prepare("SELECT id,branch_id,status,invoice_id FROM work_orders WHERE id=? LIMIT 1 FOR UPDATE");
+                $woStmt->execute([$id]);
+                $noteWo = $woStmt->fetch();
+                if (!$noteWo) throw new InvalidArgumentException('WO tidak ditemukan.');
+                requireAccessibleBranch($pdo, $actor, (string)$noteWo['branch_id']);
+                if ((string)$noteWo['status'] === 'Closed' || !empty($noteWo['invoice_id'])) {
+                    throw new DomainException('Catatan tidak dapat ditambahkan setelah WO ditutup atau difakturkan.');
+                }
+                $noteId = 'WON-' . bin2hex(random_bytes(12));
+                $technicianId = (string)($actor['id'] ?? '');
+                $technicianName = trim((string)($actor['name'] ?? '')) ?: 'Teknisi';
+                $insert = $pdo->prepare("INSERT INTO work_order_notes(id,wo_id,technician_id,technician_name,note) VALUES(?,?,?,?,?)");
+                $insert->execute([$noteId, (string)$noteWo['id'], $technicianId !== '' ? $technicianId : null, $technicianName, $noteText]);
+                $createdStmt = $pdo->prepare("SELECT created_at FROM work_order_notes WHERE id=?");
+                $createdStmt->execute([$noteId]);
+                $createdAt = $createdStmt->fetchColumn();
+                $pdo->commit();
+                respondSuccess([
+                    'id' => $noteId,
+                    'technicianId' => $technicianId !== '' ? $technicianId : null,
+                    'author' => $technicianName,
+                    'text' => $noteText,
+                    'at' => $formatAuditTimestamp($createdAt),
+                ], 'Catatan teknisi tersimpan.');
+            } catch (Throwable $error) {
+                if ($pdo->inTransaction()) $pdo->rollBack();
+                throw $error;
+            }
+        }
         $d = getInput();
         $actor = requireUserPermission($pdo, 'wo:create');
         $branchId = (string)($d['branchId'] ?? '');
@@ -1213,6 +1267,7 @@ switch ($method) {
 
             $pdo->prepare("DELETE FROM work_order_services WHERE wo_id=?")->execute([$id]);
             $pdo->prepare("DELETE FROM work_order_technicians WHERE wo_id=?")->execute([$id]);
+            $pdo->prepare("DELETE FROM work_order_notes WHERE wo_id=?")->execute([$id]);
             $pdo->prepare("DELETE FROM work_orders WHERE id=?")->execute([$id]);
             $pdo->commit();
             respondSuccess(null, 'WO dihapus');

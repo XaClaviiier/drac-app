@@ -117,11 +117,13 @@ if ($requestUser && isset($permissionByResource[$resource])) {
     $operationByMethod = ['GET' => 'view', 'POST' => 'create', 'PUT' => 'edit', 'PATCH' => 'edit', 'DELETE' => 'delete'];
     $operation = $operationByMethod[$method] ?? null;
     if ($operation !== null) {
-        $permission = ($resource === 'purchase-invoices' && $action === 'payments')
+        $permission = ($resource === 'work-orders' && $action === 'notes' && $method === 'POST')
+            ? 'wo:edit'
+            : (($resource === 'purchase-invoices' && $action === 'payments')
             ? 'purchase:pay'
             : (($resource === 'customer-people' && $method !== 'GET')
                 ? 'customer:edit'
-                : $permissionByResource[$resource] . ':' . $operation);
+                : $permissionByResource[$resource] . ':' . $operation));
         // Petugas penerimaan boleh membuat master barang sementara. Barang ini
         // tetap Pending sampai diverifikasi Administrator/Owner.
         if ($resource === 'items' && $method === 'POST' && !authenticatedUserHasPermission($pdo, $requestUser, $permission)) {

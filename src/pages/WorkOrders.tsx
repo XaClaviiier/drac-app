@@ -208,7 +208,7 @@ export default function WorkOrders() {
     addWorkOrder, updateWorkOrder, deleteWorkOrder,
     continueWorkOrder, findActiveWoByPlate, changeWorkOrderStatus,
     createInvoiceFromWO, addItem,
-    currentUser, currentBranchId, resolveBranchId, hasPermission, generateDocumentNumber, updateSettings, refreshData, isLoading,
+    currentUser, currentBranchId, resolveBranchId, hasPermission, generateDocumentNumber, updateSettings, refreshData, isLoading, isDemoMode,
   } = useApp();
   const [showModal, setShowModal] = useState(false);
   useAccurateDocumentCanvas(showModal);
@@ -398,6 +398,27 @@ export default function WorkOrders() {
   const [infoMobilePane, setInfoMobilePane] = useState<'notes' | 'timeline'>('notes');
   const [workNoteDraft, setWorkNoteDraft] = useState('');
   const [workNoteEntries, setWorkNoteEntries] = useState<Array<{ id: string; at: string; author: string; text: string }>>([]);
+  const [isAddingWorkNote, setIsAddingWorkNote] = useState(false);
+  const [workNoteError, setWorkNoteError] = useState('');
+  useEffect(() => {
+    if (!editingWO?.id || isDemoMode) return;
+    let active = true;
+    void api.get<Array<{ id: string; at: string; author: string; text: string }>>(`work-orders/${encodeURIComponent(editingWO.id)}/notes`)
+      .then(result => {
+        if (!active) return;
+        if (!result?.success) throw new Error(result?.message || 'Riwayat catatan gagal dimuat.');
+        const savedNotes = Array.isArray(result.data) ? result.data : [];
+        setWorkNoteEntries(previous => [
+          ...savedNotes,
+          ...previous.filter(entry => !entry.id.startsWith('legacy-')),
+          ...previous.filter(entry => entry.id.startsWith('legacy-')),
+        ]);
+      })
+      .catch((error: any) => {
+        if (active) setWorkNoteError(error?.message || 'Riwayat catatan gagal dimuat.');
+      });
+    return () => { active = false; };
+  }, [editingWO?.id, isDemoMode]);
   const [selectedServiceId, setSelectedServiceId] = useState('');
   const [serviceEditor, setServiceEditor] = useState<{
     id: string;
@@ -471,16 +492,32 @@ export default function WorkOrders() {
       && canAccessBranch;
   };
 
-  const addWorkNotePreview = () => {
+  const addWorkNote = async () => {
     const note = workNoteDraft.trim();
-    if (!note) return;
-    setWorkNoteEntries(previous => [{
-      id: crypto.randomUUID(),
-      at: new Date().toISOString(),
-      author: currentUser?.name || formData.technicianName || 'Teknisi',
-      text: note,
-    }, ...previous]);
-    setWorkNoteDraft('');
+    if (!note || !editingWO || isAddingWorkNote) return;
+    setIsAddingWorkNote(true);
+    setWorkNoteError('');
+    try {
+      let entry: { id: string; at: string; author: string; text: string };
+      if (isDemoMode) {
+        entry = {
+          id: crypto.randomUUID(),
+          at: new Date().toISOString(),
+          author: currentUser?.name || formData.technicianName || 'Teknisi',
+          text: note,
+        };
+      } else {
+        const result = await api.create(`work-orders/${encodeURIComponent(editingWO.id)}/notes`, { note });
+        if (!result?.success || !result.data) throw new Error(result?.message || result?.error || 'Catatan gagal disimpan.');
+        entry = result.data;
+      }
+      setWorkNoteEntries(previous => [entry, ...previous]);
+      setWorkNoteDraft('');
+    } catch (error: any) {
+      setWorkNoteError(error?.message || 'Catatan teknisi gagal disimpan. Silakan coba lagi.');
+    } finally {
+      setIsAddingWorkNote(false);
+    }
   };
 
   const requireEditableWorkOrder = (wo: WorkOrder) => {
@@ -1344,6 +1381,7 @@ export default function WorkOrders() {
         ...(wo.complaintComment?.trim() ? [{ id: `legacy-comment-${wo.id}`, at: legacyNoteAt, author: legacyNoteAuthor, text: wo.complaintComment.trim() }] : []),
       ]);
       setWorkNoteDraft('');
+      setWorkNoteError('');
       const matchedVehicle = data.vehicles.find(v => v.id === wo.vehicleRefId)
         || data.vehicles.find(v => v.plateNumber === wo.plateNumber && v.customerName === wo.customerName);
       const nextFormData = {
@@ -1386,6 +1424,7 @@ export default function WorkOrders() {
     } else {
       setWorkNoteEntries([]);
       setWorkNoteDraft('');
+      setWorkNoteError('');
       resetForm();
     }
     setShowModal(true);
@@ -4798,9 +4837,10 @@ export default function WorkOrders() {
                           </div>
                           {!infoPanelLocked && <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
                             <label className="min-w-0 flex-1 text-xs font-medium text-slate-600"><span className="mb-1 block">Analisa / catatan baru</span><textarea value={workNoteDraft} onChange={event => setWorkNoteDraft(event.target.value)} rows={2} placeholder="Contoh: fan kondensor normal; lanjut pemeriksaan..." className="w-full resize-y rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100" /></label>
-                            <button type="button" onClick={addWorkNotePreview} disabled={!workNoteDraft.trim()} className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-blue-700 px-3 text-sm font-semibold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:bg-slate-300"><Plus className="h-4 w-4" />Catatan</button>
+                            <button type="button" onClick={() => void addWorkNote()} disabled={!workNoteDraft.trim() || !editingWO || isAddingWorkNote || infoPanelLocked} className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-blue-700 px-3 text-sm font-semibold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:bg-slate-300">{isAddingWorkNote ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}{isAddingWorkNote ? 'Menyimpan...' : 'Catatan'}</button>
                           </div>}
-                          <p className="text-[10px] text-slate-400">Catatan lama dari diagnosis dan catatan WO ditampilkan di sini. Catatan baru pada pratinjau lokal belum tersimpan ke server.</p>
+                          {workNoteError && <p role="alert" className="rounded-md border border-red-200 bg-red-50 px-2.5 py-2 text-xs text-red-700">{workNoteError}</p>}
+                          <p className="text-[10px] text-slate-400">Catatan lama dari diagnosis dan catatan WO tetap ditampilkan. Catatan baru disimpan sebagai baris terpisah.</p>
                         </div>
                       </div>
                     </section>

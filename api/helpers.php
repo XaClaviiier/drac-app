@@ -508,6 +508,16 @@ function ensureApiSupportTables(PDO $pdo): void {
         KEY idx_work_order_technicians_user (user_id),
         KEY idx_work_order_technicians_role (wo_id,assignment_role,sort_order)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS work_order_notes (
+        id VARCHAR(64) NOT NULL PRIMARY KEY,
+        wo_id VARCHAR(64) NOT NULL,
+        technician_id VARCHAR(64) NULL,
+        technician_name VARCHAR(150) NOT NULL,
+        note TEXT NOT NULL,
+        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        KEY idx_work_order_notes_wo_created (wo_id,created_at,id),
+        KEY idx_work_order_notes_technician (technician_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
     if (!in_array('continued_at', $workOrderColumns, true)) $pdo->exec("ALTER TABLE work_orders ADD continued_at DATETIME NULL AFTER continued_to_branch_name");
     if (!in_array('continued_by', $workOrderColumns, true)) $pdo->exec("ALTER TABLE work_orders ADD continued_by VARCHAR(64) NULL AFTER continued_at");
     if (!in_array('continued_by_name', $workOrderColumns, true)) $pdo->exec("ALTER TABLE work_orders ADD continued_by_name VARCHAR(150) NULL AFTER continued_by");

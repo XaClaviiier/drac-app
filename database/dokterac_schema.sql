@@ -406,6 +406,17 @@ CREATE TABLE IF NOT EXISTS `work_order_technicians` (
   KEY `idx_work_order_technicians_role` (`wo_id`, `assignment_role`, `sort_order`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS `work_order_notes` (
+  `id` VARCHAR(64) NOT NULL PRIMARY KEY,
+  `wo_id` VARCHAR(64) NOT NULL,
+  `technician_id` VARCHAR(64) DEFAULT NULL,
+  `technician_name` VARCHAR(150) NOT NULL,
+  `note` TEXT NOT NULL,
+  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY `idx_work_order_notes_wo_created` (`wo_id`, `created_at`, `id`),
+  KEY `idx_work_order_notes_technician` (`technician_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- ==========================================================
 -- 11. TABEL WO SERVICES (RINCIAN LAYANAN WO)
 -- ==========================================================
