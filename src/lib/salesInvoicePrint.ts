@@ -17,7 +17,7 @@ export interface SalesInvoicePrintData {
   description?: string;
   printNote?: string;
   draft?: boolean;
-  company: Pick<CompanyProfile, 'name' | 'address' | 'invoiceFooter'> & Partial<Pick<CompanyProfile, 'phone'>>;
+  company: Pick<CompanyProfile, 'name' | 'address' | 'invoiceFooter' | 'city' | 'province'> & Partial<Pick<CompanyProfile, 'phone'>>;
   branch?: Pick<Branch, 'name' | 'address' | 'phone'>;
   status: string;
   lines: { name: string; qty: number; price: number; members: { name: string; qty: number }[] }[];
@@ -44,6 +44,11 @@ export function buildSalesInvoicePrintHtml(data: SalesInvoicePrintData, format: 
   const address = thermal ? data.branch?.address : data.company.address;
   const title = data.documentTitle ?? (data.draft ? 'Pratinjau Faktur' : 'Faktur Penjualan');
   const workOrderHeader = data.documentTitle === 'Order Kerja' && !thermal;
+  // Alamat lama bisa sudah memuat kota dan provinsi pada satu baris.
+  const placeKey = (value: string) => value.trim().toLocaleLowerCase('id-ID').replace(/^(?:kota|provinsi)\s+/, '');
+  const addressParts = clean(address).split(/[,;\n]/).map(placeKey);
+  const locality = workOrderHeader ? [data.company.city, data.company.province].map(clean)
+    .filter(place => place && !addressParts.includes(placeKey(place))).join(', ') : '';
   const branchName = clean(data.branch?.name);
   const branchLine = branchName ? `<div class="branch">${escape(branchName)}</div>` : '';
   const phone = workOrderHeader ? data.company.phone : data.branch?.phone;
@@ -146,7 +151,7 @@ footer { margin-top:2mm; font-size:8pt; color:#000; border-top:1px dashed black;
 ` : ''}
 </style></head><body>
 <header><div class="brand"><strong>${escape(company)}</strong>${workOrderHeader ? '' : branchLine}
-${[address, phone].map(clean).filter(Boolean).map(value => `<div class="contact">${escape(value)}</div>`).join('')}</div>
+${[address, locality, phone].map(clean).filter(Boolean).map(value => `<div class="contact">${escape(value)}</div>`).join('')}</div>
 <div class="heading"><h1>${title}</h1>${data.number ? `<div class="ref">${escape(data.number)}</div>` : ''}${workOrderHeader ? branchLine : ''}<div class="date">${escape(data.date)}</div></div></header>
 <dl class="identity">${customerIdentity}${field('Kendaraan', data.vehicle)}
 <div>${field('Work order', data.workOrder)}${field('Nota fisik', data.receipt)}</div></dl>

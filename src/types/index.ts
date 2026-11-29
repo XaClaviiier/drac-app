@@ -313,6 +313,8 @@ export interface CompanyProfile {
   email: string;
   taxNumber: string;
   address: string;
+  city?: string;
+  province?: string;
   timezone: string;
   invoiceFooter: string;
 }
