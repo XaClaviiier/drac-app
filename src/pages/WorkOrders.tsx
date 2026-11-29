@@ -735,10 +735,9 @@ export default function WorkOrders() {
   const masterItemForService = (service: WorkOrderService) => data.items.find(item => item.id === service.itemId);
   const serviceReceiptName = (service: WorkOrderService) => {
     const master = masterItemForService(service);
-    const description = master?.receiptDescription?.trim();
-    const storedReceiptName = !/^Isi dari paket:/i.test(service.description || '') ? service.description?.trim() : '';
-    const fallback = storedReceiptName || master?.name?.trim() || service.name.replace(/^\s*-\s*/, '').trim();
-    return cleanPackageLabel(description || fallback);
+    const lineDescription = service.description?.trim() || '';
+    if (lineDescription && !/^Isi dari paket:/i.test(lineDescription)) return cleanPackageLabel(lineDescription);
+    return cleanPackageLabel(master?.receiptDescription?.trim() || master?.name?.trim() || service.name.replace(/^\s*-\s*/, '').trim());
   };
   const serviceBarcodeOrCode = (service: WorkOrderService) => {
     const master = masterItemForService(service);
