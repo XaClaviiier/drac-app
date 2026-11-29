@@ -5,6 +5,7 @@ import { useApp } from '../context/AppContext';
 import type { BillingTreatment, Customer, Vehicle, WorkOrder, WorkOrderService } from '../types';
 import BillingTreatmentSelect from '../components/BillingTreatmentSelect';
 import { isGoodwill, validBillingTotal, invoiceStatusLabel } from '../lib/billingTreatment';
+import { printSalesDocument } from '../lib/salesInvoicePrint';
 import CustomerPicker from '../components/CustomerPicker';
 import VehiclePicker from '../components/VehiclePicker';
 import WorkOrderPaidStamp from '../components/WorkOrderPaidStamp';
@@ -1218,6 +1219,32 @@ export default function WorkOrders() {
   };
 
   const totalServices = formData.services.reduce((sum, s) => sum + s.price * s.qty, 0);
+  const printWorkOrder = (wo: Pick<WorkOrder, 'date' | 'branchId' | 'customerRefId' | 'customerName' | 'plateNumber' | 'vehicleInfo' | 'services' | 'description' | 'total'>
+    & Partial<Pick<WorkOrder, 'id' | 'woNumber' | 'invoiceId' | 'invoiceNumber'>>) => {
+    const customer = data.customers.find(item => item.id === wo.customerRefId);
+    const pic = customer?.primaryContactId ? activeContactsById.get(customer.primaryContactId) : undefined;
+    const invoice = wo.id && hasPermission('invoice:view') ? data.invoices.find(item =>
+      item.branchId === wo.branchId && (item.woId === wo.id || item.id === wo.invoiceId || item.invoiceNumber === wo.invoiceNumber)
+    ) : undefined;
+    const lines = wo.services.flatMap((service, index) => isPackageMemberService(service) ? [] : [{
+      name: serviceReceiptName(service), qty: service.qty, price: service.price,
+      members: packageMembersAfterService(wo.services, index).map(member => ({ name: serviceReceiptName(member), qty: member.qty })),
+    }]);
+    printSalesDocument({
+      documentTitle: 'Order Kerja', number: wo.woNumber || '', date: formatBusinessDate(wo.date),
+      company: data.settings.company, branch: data.branches.find(branch => branch.id === wo.branchId),
+      customer: customer?.name || wo.customerName, customerCompany: customer?.companyName, customerAccountType: customer?.accountType,
+      customerContact: pic?.name, customerContactPhone: pic?.phone,
+      vehicle: [wo.plateNumber, wo.vehicleInfo].filter(Boolean).join(' · '), workOrder: wo.woNumber,
+      receipt: invoice?.manualReceiptNumber, printNote: wo.description, lines,
+      subtotal: wo.total, discount: 0, total: wo.total, payment: invoice?.payment ?? null,
+      remainingBalance: invoice ? invoice.total - invoice.payment : undefined, status: invoice ? invoiceStatusLabel(invoice) : '',
+    }, 'a4');
+  };
+  const printEditorWorkOrder = () => {
+    setOpenActionRailMenu('');
+    printWorkOrder({ ...editingWO, ...formData, branchId: infoBranchId, total: totalServices });
+  };
   const canDeleteEditingWorkOrder = Boolean(
     canShowAdminRowActions
     && hasPermission('wo:delete')
@@ -2951,7 +2978,13 @@ export default function WorkOrders() {
           <div className="order-2 hidden h-0 basis-full lg:block" />
           <div className="order-6 hidden flex-wrap items-center gap-2 lg:flex xl:flex-nowrap">
           <button type="button" className="inline-flex h-9 w-9 flex-shrink-0 items-center justify-center rounded border border-gray-300 bg-white text-gray-600 hover:bg-gray-50" title="Download"><Download className="h-4 w-4" /></button>
-          <button type="button" className="inline-flex h-9 w-9 flex-shrink-0 items-center justify-center rounded border border-gray-300 bg-white text-gray-600 hover:bg-gray-50" title="Print"><Printer className="h-4 w-4" /></button>
+          <details data-wo-action-menu className="relative" onToggle={handleActionMenuToggle} onBlur={handleActionMenuBlur} onKeyDown={handleActionMenuKeyDown}>
+            <summary aria-label="Cetak Order Kerja" title="Cetak Order Kerja" className="inline-flex h-9 w-9 cursor-pointer list-none items-center justify-center rounded border border-gray-300 bg-white text-gray-600 hover:bg-gray-50"><Printer className="h-4 w-4" /></summary>
+            <div onClick={closeActionMenuAfterChoice} className="absolute right-0 z-50 max-h-64 w-72 overflow-auto rounded border bg-white py-1 text-sm shadow-lg">
+              {desktopWOs.map(wo => <button type="button" key={wo.id} onClick={() => printWorkOrder(wo)} className="block w-full px-3 py-2 text-left hover:bg-blue-50">{wo.woNumber} · {wo.customerName}</button>)}
+              {!desktopWOs.length && <p className="px-3 py-2 text-gray-500">Tidak ada WO untuk dicetak.</p>}
+            </div>
+          </details>
           <div className="relative flex-shrink-0" tabIndex={-1} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setShowColumnPicker(false); }}>
             <button type="button" onClick={() => setShowColumnPicker(value => !value)} className={`inline-flex h-9 w-9 items-center justify-center rounded border ${showColumnPicker ? 'border-blue-500 bg-blue-50 text-blue-700' : 'border-gray-300 bg-white text-gray-600 hover:bg-gray-50'}`} title="Pilih kolom">
               <Settings2 className="h-4 w-4" />
@@ -3592,6 +3625,7 @@ export default function WorkOrders() {
             <div className="flex flex-shrink-0 items-center justify-between gap-3 border-b border-gray-200 px-4 py-3 sm:px-6 lg:px-3 lg:py-2.5">
               <div className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-1">
                 <span className="text-xs text-gray-500">Nomor: <strong className="font-mono text-gray-900">{detailWO.woNumber}</strong></span>
+                <button type="button" title="Cetak Order Kerja" aria-label="Cetak Order Kerja" onClick={() => printWorkOrder(detailWO)} className="rounded p-2 text-gray-600 hover:bg-blue-50"><Printer className="h-4 w-4" /></button>
                 <span className="text-xs text-gray-500">Cabang: <strong className="text-gray-900">{data.branches.find(b => b.id === detailWO.branchId)?.name}</strong></span>
                 <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${isTransferredWorkOrder(detailWO) ? 'bg-violet-100 text-violet-800' : statusColors[detailWO.status] || 'bg-gray-100 text-gray-700'}`}>{workOrderDocumentStatus(detailWO)}</span>
                 {(detailWO.invoiceId || detailWO.invoiceNumber) && hasPermission('invoice:view') && (
@@ -3915,6 +3949,7 @@ export default function WorkOrders() {
                 <X className="ml-1 h-4 w-4 flex-shrink-0" onClick={(event) => { event.stopPropagation(); requestCloseEditor(); }} />
               </button>
               <div className="ml-auto flex h-10 items-center border-b-0 px-2">
+                <button type="button" title="Cetak Order Kerja" aria-label="Cetak Order Kerja" onClick={printEditorWorkOrder} className="mr-2 grid h-8 w-10 place-items-center rounded border bg-white text-gray-700"><Printer className="h-4 w-4" /></button>
                 <button type="button" onClick={() => window.open('/help?article=alur-order-kerja', '_blank')} className="flex h-8 w-10 items-center justify-center rounded bg-amber-500 text-white" title="Panduan Work Order" aria-label="Panduan Work Order"><Lightbulb className="h-4 w-4" /></button>
               </div>
             </div>
@@ -3962,8 +3997,8 @@ export default function WorkOrders() {
               {openActionRailMenu && <button type="button" aria-label="Tutup menu aksi" onClick={() => setOpenActionRailMenu('')} className="fixed inset-0 z-[55] cursor-default" />}
               {openActionRailMenu === 'print' && (
                 <div className="absolute right-[104px] top-[74px] z-[60] w-56 rounded border border-slate-300 bg-white py-1 text-sm shadow-xl">
-                  <button type="button" onClick={() => { setOpenActionRailMenu(''); window.print(); }} className="block w-full px-3 py-2 text-left hover:bg-blue-50">Cetak Work Order</button>
-                  <button type="button" onClick={() => { setOpenActionRailMenu(''); window.print(); }} className="block w-full px-3 py-2 text-left hover:bg-blue-50">Simpan sebagai PDF</button>
+                  <button type="button" onClick={printEditorWorkOrder} className="block w-full px-3 py-2 text-left hover:bg-blue-50">Cetak Work Order (A4)</button>
+                  <button type="button" onClick={printEditorWorkOrder} className="block w-full px-3 py-2 text-left hover:bg-blue-50">Simpan sebagai PDF</button>
                   {editingWO && <button type="button" onClick={() => { setOpenActionRailMenu(''); shareWorkOrderToWhatsApp(editingWO); }} className="block w-full px-3 py-2 text-left hover:bg-blue-50">Bagikan Work Order</button>}
                 </div>
               )}

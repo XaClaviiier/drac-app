@@ -4,7 +4,7 @@ import { Plus, Search, Edit, Trash2, FileText, X, Save, Filter, Download, Printe
 import { useApp } from '../context/AppContext';
 import BillingTreatmentSelect from '../components/BillingTreatmentSelect';
 import { isGoodwill, validBillingTotal, invoiceStatusLabel } from '../lib/billingTreatment';
-import { buildSalesInvoicePrintHtml, type SalesInvoicePrintFormat } from '../lib/salesInvoicePrint';
+import { printSalesDocument, type SalesInvoicePrintFormat } from '../lib/salesInvoicePrint';
 import type { BillingTreatment, SalesInvoice } from '../types';
 import CustomerPicker from '../components/CustomerPicker';
 import VehiclePicker from '../components/VehiclePicker';
@@ -479,11 +479,6 @@ export default function SalesInvoice() {
     format: SalesInvoicePrintFormat, invoice: PrintableInvoice,
     items: InvoiceItem[], subtotal: number, discount: number, draft = false,
   ) => {
-    const popup = window.open('', '_blank', 'width=900,height=750');
-    if (!popup) {
-      window.alert('Izinkan pop-up untuk mencetak faktur.');
-      return;
-    }
     const lines = items.flatMap((item, index) => isPackageMemberItem(item) ? [] : [{
       name: invoiceItemReceiptName(item), qty: item.qty, price: item.price,
       members: packageMembersAfter(items, index).map(member => ({ name: invoiceItemReceiptName(member), qty: member.qty })),
@@ -493,9 +488,7 @@ export default function SalesInvoice() {
       person.customerId === customer.id && person.id === customer.primaryContactId && person.isActive !== false
     ) : undefined;
     const contactName = primaryContact?.name.trim();
-    popup.opener = null;
-    popup.document.open();
-    popup.document.write(buildSalesInvoicePrintHtml({
+    printSalesDocument({
       company: data.settings.company, branch: data.branches.find(branch => branch.id === invoice.branchId),
       number: invoice.invoiceNumber, date: formatBusinessDate(invoice.date), draft,
       customer: invoice.customerName, customerCompany: customer?.companyName, customerAccountType: customer?.accountType,
@@ -504,17 +497,7 @@ export default function SalesInvoice() {
       receipt: invoice.manualReceiptNumber, description: invoice.description, printNote: invoice.printNote, lines,
       subtotal, discount, total: invoice.total, payment: invoice.payment,
       status: invoiceStatusLabel({ ...invoice, status: invoice.status ?? (invoice.total > 0 && invoice.payment >= invoice.total ? 'Lunas' : 'Belum Lunas') }),
-    }, format));
-    popup.document.close();
-    if (format === 'thermal80') {
-      // Set an explicit roll length so Save as PDF also uses the 80 mm paper size.
-      const heightMm = Math.ceil(popup.document.body.getBoundingClientRect().height * 25.4 / 96) + 1;
-      const paper = popup.document.createElement('style');
-      paper.textContent = `@page { size:80mm ${heightMm}mm; margin:0 }`;
-      popup.document.head.append(paper);
-    }
-    popup.focus();
-    popup.print();
+    }, format);
   };
 
   const copyInvoice = async (invoice: SalesInvoice) => {

@@ -3,6 +3,7 @@ import type { CompanyProfile, Branch } from '../types';
 export type SalesInvoicePrintFormat = 'a4' | 'thermal80';
 
 export interface SalesInvoicePrintData {
+  documentTitle?: 'Order Kerja';
   number: string;
   date: string;
   customer: string;
@@ -23,7 +24,8 @@ export interface SalesInvoicePrintData {
   subtotal: number;
   discount: number;
   total: number;
-  payment: number;
+  payment: number | null;
+  remainingBalance?: number;
 }
 
 const clean = (value?: string | null) => value?.trim() || '';
@@ -37,10 +39,10 @@ export function buildSalesInvoicePrintHtml(data: SalesInvoicePrintData, format: 
   const thermal = format === 'thermal80';
   const customerCompany = clean(data.customerCompany);
   const corporateA4 = !thermal && Boolean(customerCompany || data.customerAccountType === 'Perusahaan');
-  const showPaymentStatus = !corporateA4 && (thermal || data.status !== 'Belum Lunas');
   const company = data.company.name.trim() || 'DOKTER AC MOBIL';
+  const showPaymentStatus = data.status && !corporateA4 && (thermal || data.status !== 'Belum Lunas');
   const address = thermal ? data.branch?.address : data.company.address;
-  const title = data.draft ? 'Pratinjau Faktur' : 'Faktur Penjualan';
+  const title = data.documentTitle ?? (data.draft ? 'Pratinjau Faktur' : 'Faktur Penjualan');
   const field = (label: string, value?: string) => value?.trim()
     ? `<div><dt>${label}</dt><dd>${escape(value)}</dd></div>` : '';
   const contact = clean(data.customerContact) || clean(data.customer);
@@ -62,7 +64,7 @@ export function buildSalesInvoicePrintHtml(data: SalesInvoicePrintData, format: 
       <td class="qty">${number.format(line.qty)}</td><td class="num">${number.format(line.price)}</td><td class="num amount">${amount}</td></tr>`;
   }).join('');
   const fallback = escape(data.description?.trim() || 'Rincian barang/jasa tidak tersedia.');
-  const remaining = Math.max(0, data.total - data.payment);
+  const remaining = data.payment === null ? null : Math.max(0, data.remainingBalance ?? (data.total - data.payment));
   return `<!doctype html><html lang="id"><head><meta charset="utf-8"><title>${escape(`${title} ${data.number}`.trim())}</title><style>
 ${thermal ? '@page { size:auto; margin:0 }' : `@page { size:A4 portrait; margin:15mm 15mm 18mm;
   @top-left { content:""; } @top-center { content:""; } @top-right { content:""; }
@@ -154,7 +156,28 @@ ${!thermal && data.printNote?.trim() ? `<div class="print-note"><h2>Catatan</h2>
 ${thermal ? '' : '<div class="signatures"><div>Dibuat oleh<span>Nama petugas</span></div><div>Diterima oleh<span>Nama penerima</span></div></div>'}</div>
 <dl class="totals">${field('Subtotal', money(data.subtotal))}${field('Diskon', money(data.discount))}
 <div class="total${corporateA4 ? ' balance' : ''}"><dt>Total faktur</dt><dd>${money(data.total)}</dd></div>
-${corporateA4 ? '' : `${field('Pembayaran', money(data.payment))}<div class="balance"><dt>Sisa tagihan</dt><dd>${money(remaining)}</dd></div>`}</dl></section>
+${corporateA4 ? '' : `${field('Pembayaran', data.payment === null ? '—' : money(data.payment))}<div class="balance"><dt>Sisa tagihan</dt><dd>${remaining === null ? '—' : money(remaining)}</dd></div>`}</dl></section>
 ${data.company.invoiceFooter?.trim() ? `<footer>${escape(data.company.invoiceFooter)}</footer>` : ''}
 </body></html>`;
+}
+
+export function printSalesDocument(data: SalesInvoicePrintData, format: SalesInvoicePrintFormat) {
+  const popup = window.open('', '_blank', 'width=900,height=750');
+  if (!popup) {
+    window.alert('Izinkan pop-up untuk mencetak dokumen.');
+    return;
+  }
+  popup.opener = null;
+  popup.document.open();
+  popup.document.write(buildSalesInvoicePrintHtml(data, format));
+  popup.document.close();
+  if (format === 'thermal80') {
+    // Set an explicit roll length so Save as PDF also uses the 80 mm paper size.
+    const heightMm = Math.ceil(popup.document.body.getBoundingClientRect().height * 25.4 / 96) + 1;
+    const paper = popup.document.createElement('style');
+    paper.textContent = `@page { size:80mm ${heightMm}mm; margin:0 }`;
+    popup.document.head.append(paper);
+  }
+  popup.focus();
+  popup.print();
 }
