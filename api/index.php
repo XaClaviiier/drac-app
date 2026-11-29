@@ -29,6 +29,18 @@ try {
     runVersionedApiBootstrap($pdo, 'api_support_20261116_inventory_revaluation_v1', 'ensureInventoryRevaluationSchema');
     runVersionedApiBootstrap($pdo, 'api_support_20261117_billing_treatment_v1', 'ensureBillingTreatmentSchema');
     runVersionedApiBootstrap($pdo, 'api_support_20261124_report_permissions_v1', 'grantInitialReportPermissions');
+    runVersionedApiBootstrap($pdo, 'api_support_20261129_work_order_notes_v1', static function(PDO $pdo): void {
+        $pdo->exec("CREATE TABLE IF NOT EXISTS work_order_notes (
+            id VARCHAR(64) NOT NULL PRIMARY KEY,
+            wo_id VARCHAR(64) NOT NULL,
+            technician_id VARCHAR(64) NULL,
+            technician_name VARCHAR(150) NOT NULL,
+            note TEXT NOT NULL,
+            created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            KEY idx_work_order_notes_wo_created (wo_id,created_at,id),
+            KEY idx_work_order_notes_technician (technician_id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    });
     runVersionedApiBootstrap($pdo, 'api_support_20260915_customer_import_v1', static function(PDO $pdo): void {
         ensureCustomerImportSchema($pdo);
     });
