@@ -166,6 +166,7 @@ export default function ItemsAndServices() {
   const [filterStock, setFilterStock] = useState('');
   const [compactMobile, setCompactMobile] = useState(true);
   const [showPrintOptions, setShowPrintOptions] = useState(false);
+  const [printOrientation, setPrintOrientation] = useState<'portrait' | 'landscape'>('landscape');
   const [printGroupByCategory, setPrintGroupByCategory] = useState(false);
   const activeFilterCount = [filterActive !== 'all', categoryIds.length > 0, filterType, filterBrand, filterStock, search.trim()].filter(Boolean).length;
   const resetItemFilters = () => {
@@ -801,7 +802,7 @@ export default function ItemsAndServices() {
     popup.document.write(`<!doctype html>
       <html lang="id"><head><meta charset="utf-8"><title>Daftar Barang dan Jasa</title>
       <style>
-        @page{size:landscape;margin:10mm}
+        @page{size:${printOrientation};margin:10mm}
         *{box-sizing:border-box}body{font-family:Arial,sans-serif;margin:0;color:#172033}
         h1{margin:0 0 4px;font-size:20px}.meta{color:#667085;font-size:11px;line-height:1.5;margin-bottom:14px}
         table{width:100%;border-collapse:collapse;font-size:10px;table-layout:auto}
@@ -811,6 +812,7 @@ export default function ItemsAndServices() {
         .category-group{break-after:avoid}.category-group td{background:#dbe8f3!important;color:#29455f;font-size:11px;font-weight:700;padding:7px 9px;border-color:#9fb5c8}
         .category-group span{float:right;font-size:9px;font-weight:600;color:#526b82}
         .numeric{text-align:right;white-space:nowrap}.empty{text-align:center;padding:24px;color:#667085}
+        ${printOrientation === 'portrait' ? 'th,td,.numeric{white-space:normal;overflow-wrap:anywhere;padding:5px 3px}' : ''}
         .stock-low{color:#dc2626;font-weight:700}.stock-normal{color:#000}
         @media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
       </style></head><body>
@@ -1936,12 +1938,25 @@ export default function ItemsAndServices() {
       {/* ============================================================ */}
       {showPrintOptions && (
         <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/45 p-4">
-          <div className="w-full max-w-lg overflow-hidden rounded-xl bg-white shadow-2xl">
+          <div className="max-h-full w-full max-w-lg overflow-y-auto rounded-xl bg-white shadow-2xl">
             <header className="flex items-center justify-between border-b px-5 py-4">
               <div><h3 className="text-lg font-bold text-slate-900">Opsi Cetak Barang &amp; Jasa</h3><p className="text-sm text-slate-500">{filteredItems.length} item sesuai filter aktif</p></div>
               <button type="button" onClick={() => setShowPrintOptions(false)} className="rounded p-2 hover:bg-slate-100" aria-label="Tutup opsi cetak"><X className="h-5 w-5" /></button>
             </header>
             <div className="space-y-3 p-5">
+              <fieldset>
+                <legend className="mb-2 font-semibold text-slate-900">Orientasi kertas</legend>
+                <div className="flex flex-wrap gap-4">
+                  <label className="flex cursor-pointer items-center gap-2">
+                    <input type="radio" name="print-orientation" checked={printOrientation === 'portrait'} onChange={() => setPrintOrientation('portrait')} />
+                    Portrait (tegak)
+                  </label>
+                  <label className="flex cursor-pointer items-center gap-2">
+                    <input type="radio" name="print-orientation" checked={printOrientation === 'landscape'} onChange={() => setPrintOrientation('landscape')} />
+                    Landscape (mendatar)
+                  </label>
+                </div>
+              </fieldset>
               <label className={`flex cursor-pointer items-start gap-3 rounded-lg border p-4 ${!printGroupByCategory ? 'border-blue-600 bg-blue-50' : 'border-slate-200'}`}>
                 <input type="radio" name="print-layout" checked={!printGroupByCategory} onChange={() => setPrintGroupByCategory(false)} className="mt-1" />
                 <span><strong className="block text-slate-900">Daftar biasa</strong><span className="text-sm text-slate-500">Urutan mengikuti tabel yang sedang ditampilkan.</span></span>
