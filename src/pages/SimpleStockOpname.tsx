@@ -2,7 +2,7 @@ import { alignRailTable } from '../lib/alignRailTable';
 import { childTabClass, ui } from '../components/ui/interfaceStandards';
 import DocumentTabBar from '../components/DocumentTabBar';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ChevronDown, CircleEllipsis, FileText, Info, List, Paperclip, Plus, Printer, RefreshCw, Save, Search, Trash2, X } from 'lucide-react';
+import { ChevronDown, CircleEllipsis, FileText, Info, List, Paperclip, Pencil, Plus, Printer, RefreshCw, Save, Search, Trash2, X } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import { api } from '../lib/apiClient';
@@ -22,6 +22,7 @@ type WorkspaceSnapshot = {
   tab:boolean; list:boolean; info:boolean; document:Document|null; rows:Row[]; catalog:Row[];
   date:string; warehouse:string; notes:string; requestKey:string; dirty:boolean;
 };
+const detailTabs = ['Rincian Barang', 'Info Lainnya', 'Gambar'] as const;
 const columns:Column[]=['name','code','systemQuantity','count','variance','unit'];
 const labels:Record<Column,string>={name:'Nama Barang',code:'Kode Barang',systemQuantity:'Stok Sistem',count:'Hitung Fisik',variance:'Selisih',unit:'Satuan'};
 const widths:Record<Column,number>={name:360,code:180,systemQuantity:130,count:140,variance:120,unit:85};
@@ -69,8 +70,16 @@ export default function SimpleStockOpname({legacy}:{legacy:ReactNode}) {
   const [importOpen,setImportOpen]=useState(false),[linked,setLinked]=useState<Adjustment|null>(null);
   const [catalog,setCatalog]=useState<Row[]>(snapshot?.catalog||[]),[addSearch,setAddSearch]=useState(''),[addOpen,setAddOpen]=useState(false),[tableSearchOpen,setTableSearchOpen]=useState(false);
   const [detailItemId,setDetailItemId]=useState('');
+  const [detailTab,setDetailTab]=useState<typeof detailTabs[number]>('Rincian Barang');
   const detailRow=rows.find(row=>row.itemId===detailItemId);
   const detailDialog=useRef<HTMLDialogElement>(null);
+  const detailPrice = detailRow ? data.items.find(item => item.id === detailRow.itemId)?.sellingPrice : undefined;
+  const detailCount = detailRow ? countValue(detailRow.count) : null;
+  const detailVariance = detailRow && detailCount !== null ? detailCount - detailRow.systemQuantity : null;
+  const stockBeforeText = detailRow && `${detailRow.systemQuantity.toLocaleString('id-ID')} ${detailRow.unit}`;
+  const varianceText = detailVariance === null ? '—' : Number.isNaN(detailVariance) ? 'Tidak valid'
+    : `${detailVariance > 0 ? '+' : ''}${detailVariance.toLocaleString('id-ID')} ${detailRow?.unit}`;
+  const varianceClass = detailVariance !== null && detailVariance < 0 ? 'usage-stock-short' : undefined;
   useEffect(()=>{if(detailRow&&!detailDialog.current?.open)detailDialog.current?.showModal();},[detailRow]);
   const [selectedCategories,setSelectedCategories]=useState<string[]>([]);
   const [categoryOpen,setCategoryOpen]=useState(false),[scope,setScope]=useState('activity'),[categorySearch,setCategorySearch]=useState('');
@@ -138,9 +147,13 @@ export default function SimpleStockOpname({legacy}:{legacy:ReactNode}) {
   });
   const candidates=catalog.filter(item=>!rows.some(row=>row.itemId===item.itemId)&&`${item.code} ${item.name}`.toLowerCase().includes(addSearch.toLowerCase())).slice(0,30);
   const addItem=(item:Row)=>{if(busy||!canSave)return;setRows(current=>current.some(row=>row.itemId===item.itemId)?current:[...current,{...item,count:''}]);setDirty(true);setAddSearch('');setAddOpen(false);setSearch('');setFilter('all');};
-  const removeItem=()=>{
-    if(!detailRow||busy||!canSave)return;
-    setRows(current=>current.filter(row=>row.itemId!==detailRow.itemId));
+  const updateCount = (itemId:string, count:string) => {
+    setRows(current=>current.map(item=>item.itemId===itemId?{...item,count}:item));
+    setDirty(true);
+  };
+  const removeItem=(itemId:string)=>{
+    if(busy||!canSave)return;
+    setRows(current=>current.filter(row=>row.itemId!==itemId));
     setDetailItemId('');setDirty(true);
   };
   const save=(mode:'draft'|'apply'='apply')=>void run(async()=>{
@@ -266,26 +279,62 @@ export default function SimpleStockOpname({legacy}:{legacy:ReactNode}) {
         </div>
         {(tableSearchOpen||rows.length>0)&&<div className="opname-table-filters">{tableSearchOpen&&<div className="opname-search"><input autoFocus placeholder="Cari barang di tabel…" aria-label="Pencarian Barang" value={search} onChange={e=>setSearch(e.target.value)}/><button aria-label="Tutup pencarian tabel" onClick={()=>{setSearch('');setTableSearchOpen(false);}}><X size={16}/></button></div>}<span>{rows.length} Barang</span><button className="adjustment-outline" onClick={table.resetLayout}>Reset Kolom</button><select aria-label="Filter hasil hitung" value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">Semua Barang</option><option value="blank">Belum Dihitung</option><option value="match">Cocok</option><option value="difference">Berselisih</option></select></div>}
         <input ref={file} type="file" hidden accept=".xlsx" onChange={e=>{const selected=e.target.files?.[0];e.target.value='';if(selected)void importFile(selected);}}/>
-        <div className="app-table-scroll adjustment-table-scroll opname-items app-rail-table" ref={alignRailTable}><table style={table.isDesktop?{minWidth:orderedColumns.reduce((sum,col)=>sum+table.widths[col],0)}:undefined}><colgroup>{orderedColumns.map(col=><col key={col} style={{width:table.isDesktop?table.widths[col]:widths[col]}}/>)}</colgroup><thead><tr>{orderedColumns.map(col=><ConfigurableTableHeaderCell key={col} columnKey={col} label={labels[col]} sortable movable={table.isDesktop} sort={table.sort} onMove={table.moveColumn} onSort={table.toggleSort} onResize={table.beginResize} onResetWidth={table.resetWidth}/>)}</tr></thead><tbody>{visible.map(row=>{const value=countValue(row.count),variance=value===null?null:value-row.systemQuantity;
-          const cells:Record<Column,ReactNode>={name:row.name,code:row.code,systemQuantity:row.systemQuantity,unit:row.unit,count:<input aria-label={`Hitung ${row.code}`} inputMode="numeric" placeholder="—" value={row.count} disabled={busy||!canSave} className={Number.isNaN(value)?'invalid':''} onChange={e=>{setRows(current=>current.map(item=>item.itemId===row.itemId?{...item,count:e.target.value}:item));setDirty(true);}}/>,variance:variance===null?'—':Number.isNaN(variance)?'Tidak valid':variance>0?`+${variance}`:variance===0?'0 · Cocok':variance};
-          return <tr key={row.itemId} className="opname-detail-row" tabIndex={0} aria-label={`Rincian barang ${row.name}`} onClick={event=>{if(!(event.target as HTMLElement).closest('input,button,a,select,textarea'))setDetailItemId(row.itemId);}} onKeyDown={event=>{if(event.target===event.currentTarget&&(event.key==='Enter'||event.key===' ')){event.preventDefault();setDetailItemId(row.itemId);}}}>{orderedColumns.map(col=><td key={col} title={col==='name'?row.name:undefined} className={`${col==='systemQuantity'||col==='variance'?'opname-numeric':''} ${col==='variance'&&variance!==null?(variance<0?'opname-negative':variance>0?'opname-positive':'opname-match'):''}`}>{cells[col]}</td>)}</tr>;})}</tbody></table>{!visible.length&&<div className="adjustment-empty">{!warehouse?'Pilih gudang untuk menampilkan barang.':busy?'Memuat barang…':!rows.length?'Belum ada data. Tambahkan barang melalui kolom di sebelah kiri.':'Tidak ada barang yang sesuai.'}</div>}</div>
+        <div className="app-table-scroll adjustment-table-scroll opname-items app-rail-table" ref={alignRailTable}><table style={table.isDesktop?{minWidth:orderedColumns.reduce((sum,col)=>sum+table.widths[col],56)}:undefined}><colgroup>{orderedColumns.map(col=><col key={col} style={{width:table.isDesktop?table.widths[col]:widths[col]}}/>)}<col style={{width:56}}/></colgroup><thead><tr>{orderedColumns.map(col=><ConfigurableTableHeaderCell key={col} columnKey={col} label={labels[col]} sortable movable={table.isDesktop} sort={table.sort} onMove={table.moveColumn} onSort={table.toggleSort} onResize={table.beginResize} onResetWidth={table.resetWidth}/>)}<th scope="col" className="opname-action-cell">Aksi</th></tr></thead><tbody>{visible.map(row=>{const value=countValue(row.count),variance=value===null?null:value-row.systemQuantity;
+          const cells:Record<Column,ReactNode>={name:row.name,code:row.code,systemQuantity:row.systemQuantity,unit:row.unit,count:<input aria-label={`Hitung ${row.code}`} inputMode="numeric" placeholder="—" value={row.count} disabled={busy||!canSave} className={Number.isNaN(value)?'invalid':''} onChange={e=>updateCount(row.itemId,e.target.value)}/>,variance:variance===null?'—':Number.isNaN(variance)?'Tidak valid':variance>0?`+${variance}`:variance===0?'0 · Cocok':variance};
+          return <tr key={row.itemId} className="opname-detail-row" tabIndex={0} aria-label={`Rincian barang ${row.name}`} onClick={event=>{if(!(event.target as HTMLElement).closest('input,button,a,select,textarea'))setDetailItemId(row.itemId);}} onKeyDown={event=>{if(event.target===event.currentTarget&&(event.key==='Enter'||event.key===' ')){event.preventDefault();setDetailItemId(row.itemId);}}}>{orderedColumns.map(col=><td key={col} title={col==='name'?row.name:undefined} className={`${col==='systemQuantity'||col==='variance'?'opname-numeric':''} ${col==='variance'&&variance!==null?(variance<0?'opname-negative':variance>0?'opname-positive':'opname-match'):''}`}>{cells[col]}</td>)}
+            <td className="opname-action-cell"><button type="button" className="opname-row-delete" disabled={busy||!canSave} title="Hapus dari opname" aria-label={`Hapus ${row.name} dari opname`} onClick={()=>removeItem(row.itemId)}><Trash2 size={16}/></button></td>
+          </tr>;})}</tbody></table>{!visible.length&&<div className="adjustment-empty">{!warehouse?'Pilih gudang untuk menampilkan barang.':busy?'Memuat barang…':!rows.length?'Belum ada data. Tambahkan barang melalui kolom di sebelah kiri.':'Tidak ada barang yang sesuai.'}</div>}</div>
         <footer className="opname-summary"><span>{checked} dihitung · {checked-differences} cocok · {differences} berselisih</span><span>Kosong = belum diperiksa · 0 = barang habis</span></footer></>}
       </section></div></main>
       <aside className="opname-rail"><div className="opname-save-split" ref={saveMenuRef}><button className="save" aria-label="Simpan" title="Simpan dan terapkan hasil opname" disabled={busy||!canApply||(!document&&!canCreate)||(!checked&&!applied)||(!dirty&&applied)} onClick={()=>save('apply')}><Save/><span>Simpan</span></button><button className="opname-save-arrow" aria-label="Pilihan simpan" aria-haspopup="menu" aria-expanded={saveMenuOpen} disabled={busy||applied||!canSave||(!document&&!canCreate)} onClick={()=>setSaveMenuOpen(!saveMenuOpen)}><ChevronDown size={15}/></button>{saveMenuOpen&&<div className="opname-save-menu" role="menu"><button role="menuitem" disabled={!warehouse||(!dirty&&!!document)} onClick={()=>save('draft')}>Simpan Draf</button></div>}</div><button title="Cetak" aria-label="Cetak" disabled={!rows.length||busy} onClick={print}><Printer/></button><button title="Lampiran belum diaktifkan" aria-label="Lampiran" disabled><Paperclip/></button><button title="Menu lainnya belum diaktifkan" aria-label="Menu lainnya" disabled><CircleEllipsis/></button>{document&&<button className="delete" title="Hapus Opname" aria-label="Hapus Opname" disabled={busy||!hasPermission('stock_opname:delete')} onClick={remove}><Trash2/></button>}</aside>
       </div>
     </div>}
-    {detailRow&&<dialog ref={detailDialog} className="opname-detail-dialog" aria-labelledby="opname-detail-title" onClose={()=>setDetailItemId('')} onClick={event=>{if(event.target===event.currentTarget){const rect=event.currentTarget.getBoundingClientRect();if(event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom)event.currentTarget.close();}}}>
-      <header><h2 id="opname-detail-title">Rincian Barang</h2><button type="button" autoFocus aria-label="Tutup rincian barang" onClick={()=>detailDialog.current?.close()}><X size={20}/></button></header>
-      <dl>
-        <dt>Kode Barang</dt><dd><button type="button" className="opname-link" onClick={()=>navigate(`/items?view=${encodeURIComponent(detailRow.itemId)}`)}>{detailRow.code}</button></dd>
-        <dt>Nama Barang</dt><dd>{detailRow.name}</dd>
-        <dt>Kategori</dt><dd>{detailRow.categoryName||'-'}</dd>
-        <dt>Gudang</dt><dd>{data.warehouses.find(item=>item.id===warehouse)?.name||document?.warehouseName||warehouse}</dd>
-        <dt>Stok Sistem</dt><dd>{detailRow.systemQuantity.toLocaleString('id-ID')} {detailRow.unit}</dd>
-        <dt>Hitung Fisik</dt><dd>{detailRow.count===''?'Belum dihitung':Number.isNaN(countValue(detailRow.count))?'Tidak valid':`${Number(detailRow.count).toLocaleString('id-ID')} ${detailRow.unit}`}</dd>
-        <dt>Selisih</dt><dd>{detailRow.count===''?'-':Number.isNaN(countValue(detailRow.count))?'Tidak valid':`${Number(detailRow.count)-detailRow.systemQuantity>0?'+':''}${(Number(detailRow.count)-detailRow.systemQuantity).toLocaleString('id-ID')} ${detailRow.unit}${Number(detailRow.count)===detailRow.systemQuantity?'  /  Cocok':''}`}</dd>
-      </dl>
-      <footer><button type="button" className="adjustment-outline opname-detail-delete" disabled={busy||!canSave} onClick={removeItem}><Trash2 size={16}/>Hapus</button><button type="button" className="adjustment-outline" onClick={()=>detailDialog.current?.close()}>Tutup</button></footer>
+    {detailRow&&<dialog ref={detailDialog} className="adjustment-modal opname-detail-dialog" aria-labelledby="opname-detail-title" onClose={()=>{setDetailItemId('');setDetailTab('Rincian Barang');}} onClick={event=>{if(event.target===event.currentTarget){const rect=event.currentTarget.getBoundingClientRect();if(event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom)event.currentTarget.close();}}}>
+      <header>
+        <h2 id="opname-detail-title"><Pencil size={16}/> Rincian Stok Opname</h2>
+        <button type="button" aria-label="Tutup rincian stok opname" onClick={()=>detailDialog.current?.close()}><X size={18}/></button>
+      </header>
+      <div className="adjustment-modal-content">
+        <div className="adjustment-modal-tabs" role="tablist" aria-label="Rincian stok opname">
+          {detailTabs.map((tab,index)=><button type="button" key={tab} id={`opname-detail-tab-${index}`} role="tab"
+            aria-selected={detailTab===tab} aria-controls="opname-detail-panel" tabIndex={detailTab===tab?0:-1}
+            className={detailTab===tab?'active':''} onClick={()=>setDetailTab(tab)}
+            onKeyDown={event=>{
+              const next = {ArrowRight:(index+1)%detailTabs.length,ArrowLeft:(index+detailTabs.length-1)%detailTabs.length,Home:0,End:detailTabs.length-1}[event.key];
+              if(next===undefined)return;
+              event.preventDefault();
+              setDetailTab(detailTabs[next]);
+              event.currentTarget.parentElement?.querySelectorAll('button')[next]?.focus();
+            }}>{tab}</button>)}
+        </div>
+        <div role="tabpanel" id="opname-detail-panel" aria-labelledby={`opname-detail-tab-${detailTabs.indexOf(detailTab)}`}>
+          {detailTab==='Rincian Barang' && <>
+            <div className="opname-code-field">Kode #<button type="button" className="adjustment-item-link" disabled={!hasPermission('item:view')} onClick={()=>navigate(`/items?view=${encodeURIComponent(detailRow.itemId)}`)}>{detailRow.code}</button></div>
+            <label>Nama Barang<input readOnly value={detailRow.name}/></label>
+            <div className="opname-quantity-pair">
+              <label htmlFor="opname-detail-count">Hitung Fisik</label>
+              <input id="opname-detail-count" inputMode="numeric" value={detailRow.count} placeholder="—" readOnly={busy||!canSave} aria-invalid={Number.isNaN(detailCount)} onChange={event=>updateCount(detailRow.itemId,event.target.value)}/>
+              <div className="usage-stock-preview opname-count-summary">
+                <span>Stok System: <strong>{stockBeforeText}</strong></span>
+                <span>Selisih: <strong className={varianceClass}>{varianceText}</strong></span>
+              </div>
+            </div>
+            <label>Gudang<input readOnly value={data.warehouses.find(item=>item.id===warehouse)?.name||document?.warehouseName||warehouse}/></label>
+          </>}
+          {detailTab==='Info Lainnya' && <>
+            <label>Kategori<input readOnly value={detailRow.categoryName||'—'}/></label>
+            <label>Harga Jual<input readOnly value={detailPrice == null ? '—' : `Rp ${detailPrice.toLocaleString('id-ID')}`}/></label>
+            <label>Satuan<input readOnly value={detailRow.unit}/></label>
+          </>}
+          {detailTab==='Gambar' && <p className="adjustment-empty-image">Gambar barang belum tersedia.</p>}
+        </div>
+        <div className="usage-stock-preview" aria-live="polite">
+          <span>Stok Sebelum<strong>{stockBeforeText}</strong></span>
+          <span>Hitung Fisik<strong>{detailCount === null ? 'Belum dihitung' : Number.isNaN(detailCount) ? 'Tidak valid' : `${detailCount.toLocaleString('id-ID')} ${detailRow.unit}`}</strong></span>
+          <span>Selisih<strong className={varianceClass}>{varianceText}</strong></span>
+        </div>
+      </div>
+      <footer><button type="button" className="adjustment-primary" onClick={()=>detailDialog.current?.close()}>Tutup</button></footer>
     </dialog>}
     {categoryOpen&&<div className="adjustment-modal-overlay"><section className="adjustment-modal"><header><h2>Ambil Per Kategori</h2><button aria-label="Tutup kategori" onClick={()=>setCategoryOpen(false)}><X size={18}/></button></header><div className="opname-category"><label>Cakupan barang<select aria-label="Cakupan barang" value={scope} onChange={e=>setScope(e.target.value)}><option value="activity">Stok ≠ 0 atau ada mutasi bulan ini</option><option value="stock">Stok ≠ 0</option><option value="all">Semua barang kategori</option></select></label><p>Gudang terpilih · Mutasi {date.slice(0,7)}-01 s.d. {date}. Hitung fisik tetap kosong.</p><input aria-label="Cari kategori" placeholder="Cari kategori…" value={categorySearch} onChange={e=>setCategorySearch(e.target.value)}/><div className="opname-category-list">{categories.map(name=>{const total=catalog.filter(row=>row.categoryName===name).length;const added=catalog.filter(row=>row.categoryName===name&&rows.some(old=>old.itemId===row.itemId)).length;const count=categoryRows.filter(row=>row.categoryName===name&&!rows.some(old=>old.itemId===row.itemId)).length;return <label className="opname-category-choice" key={name}><input type="checkbox" aria-label={name} checked={selectedCategories.includes(name)} onChange={e=>setSelectedCategories(current=>e.target.checked?[...current,name]:current.filter(category=>category!==name))}/><span>{name}<small className="opname-category-detail">{total} barang total{added>0?` · ${added} sudah di tabel`:""}{total-added-count>0?` · ${total-added-count} di luar cakupan`:""}</small></span><small>{count} barang baru</small></label>;})}{!categories.length&&<p>Kategori tidak ditemukan.</p>}</div>{selectedCategories.length>0&&selectedCategoryAvailable.length>selectedCategoryRows.length&&<div className="opname-category-hint" role="status"><p>{selectedCategoryAvailable.length-selectedCategoryRows.length} barang dari kategori terpilih tidak masuk cakupan stok/mutasi. Pilih semua barang kategori untuk menyertakannya.</p><button type="button" className="adjustment-outline" onClick={()=>setScope("all")}>Pakai semua barang kategori</button></div>}{selectedCategories.length>0&&!selectedCategoryAvailable.length&&<p role="status">Semua barang dari kategori terpilih sudah ada di tabel.</p>}<footer className="opname-category-footer"><span>{selectedCategories.length} kategori dipilih · {selectedCategoryRows.length} barang baru</span><button className="adjustment-outline" disabled={!selectedCategoryRows.length} onClick={takeCategories}>Tambahkan Barang</button></footer></div></section></div>}
     {linked&&<div className="adjustment-modal-overlay"><section className="adjustment-modal"><header><h2>Penyesuaian {linked.adjustmentNumber}</h2><button aria-label="Tutup penyesuaian" onClick={()=>setLinked(null)}><X size={18}/></button></header><div className="app-table-scroll opname-linked"><p>Perubahan dilakukan melalui opname asal.</p><table><thead><tr><th>Barang</th><th>Selisih</th></tr></thead><tbody>{linked.rows.map((row,index)=><tr key={index}><td>{row.itemCode}<br/>{row.itemName}</td><td>{row.quantity>0?'+':''}{row.quantity} {row.unit}</td></tr>)}</tbody></table></div></section></div>}
