@@ -56,6 +56,7 @@ export default function Customers() {
 
   const [formData, setFormData] = useState({
     accountType: 'Pribadi' as 'Pribadi' | 'Perusahaan',
+    paymentTermDays: '',
     customerCode: '',
     name: '',
     phone: '',
@@ -166,7 +167,7 @@ export default function Customers() {
   };
 
   const resetForm = () => {
-    setFormData({ customerCode: '', accountType: 'Pribadi', name: '', phone: '', address: '', email: '' });
+    setFormData({ customerCode: '', accountType: 'Pribadi', name: '', phone: '', address: '', email: '', paymentTermDays: '' });
     setEditingCustomer(null);
   };
 
@@ -177,6 +178,7 @@ export default function Customers() {
       setFormData({
         accountType: customer.companyName ? 'Perusahaan' : (customer.accountType || 'Pribadi'),
         customerCode: customer.customerCode,
+        paymentTermDays: String(customer.paymentTermDays ?? ''),
         name: customer.companyName || customer.name,
         phone: customer.phone,
         address: customer.address,
@@ -194,6 +196,7 @@ export default function Customers() {
   };
 
   const formIsDirty = () => {
+    if (formData.paymentTermDays !== String(editingCustomer?.paymentTermDays ?? '')) return true;
     if (editingCustomer) return formData.customerCode !== editingCustomer.customerCode || formData.accountType !== (editingCustomer.companyName ? 'Perusahaan' : editingCustomer.accountType || 'Pribadi') || formData.name !== (editingCustomer.companyName || editingCustomer.name) || formData.phone !== editingCustomer.phone || formData.address !== editingCustomer.address || formData.email !== editingCustomer.email;
     return formData.accountType !== 'Pribadi' || [formData.name, formData.phone, formData.email, formData.address].some(value => value.trim() !== '');
   };
@@ -217,6 +220,7 @@ export default function Customers() {
       name: formData.name.trim(),
       companyName: formData.accountType === 'Perusahaan' ? formData.name.trim() : '',
       phone: formData.phone.trim(),
+      paymentTermDays: formData.paymentTermDays === '' ? null : Number(formData.paymentTermDays),
     };
 
     try {
@@ -602,6 +606,12 @@ export default function Customers() {
                     Email
                     <input type="email" value={formData.email} onChange={event => setFormData({ ...formData, email: event.target.value })}
                       placeholder="Email pelanggan (opsional)" className="w-full rounded-lg border border-gray-300 px-4 py-2.5 font-normal outline-none focus:ring-2 focus:ring-blue-500" />
+                  </label>
+                  <label className="mt-4 grid items-center gap-2 text-sm font-medium text-gray-700 sm:grid-cols-[150px_1fr]">
+                    Tempo penagihan (hari)
+                    <input type="number" min="0" max="65535" step="1" inputMode="numeric" value={formData.paymentTermDays}
+                      onChange={event => setFormData({ ...formData, paymentTermDays: event.target.value })}
+                      placeholder="Belum diatur" className="w-36 rounded-lg border border-gray-300 px-4 py-2.5 font-normal outline-none focus:ring-2 focus:ring-blue-500" />
                   </label>
                 </section>
               </fieldset>

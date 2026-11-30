@@ -12,6 +12,18 @@ $sanitizeCustomerName = static function ($value): string {
     $name = trim((string)$name);
     return function_exists('mb_strtoupper') ? mb_strtoupper($name, 'UTF-8') : strtoupper($name);
 };
+if ($method === 'POST' || $method === 'PUT') {
+    $d = getInput();
+    $paymentTermDays = $d['paymentTermDays'] ?? null;
+    if ($paymentTermDays === '') $paymentTermDays = null;
+    if ($paymentTermDays !== null) {
+        try {
+            $paymentTermDays = parseBoundedDecimalInteger($paymentTermDays, '0', '65535', 'Tempo penagihan');
+        } catch (InvalidArgumentException $e) {
+            respondError($e->getMessage(), 422);
+        }
+    }
+}
 switch ($method) {
     case 'GET':
         $rows = $pdo->query("SELECT * FROM customers ORDER BY customer_code")->fetchAll();
@@ -23,6 +35,7 @@ switch ($method) {
             $r['accountType']        = $r['account_type'] ?? 'Pribadi';
             $r['primaryContactId']   = $r['primary_contact_id'] ?? null;
             $r['billingContactId']   = $r['billing_contact_id'] ?? null;
+            $r['paymentTermDays']    = isset($r['payment_term_days']) ? (int)$r['payment_term_days'] : null;
             $r['branchId']           = $r['branch_id'];
             $r['firstSeenBranchId']  = $r['first_seen_branch_id'] ?? $r['branch_id'];
             $r['createdAt']          = $r['created_at'];
@@ -31,7 +44,6 @@ switch ($method) {
         break;
 
     case 'POST':
-        $d = getInput();
         $companyName = trim((string)($d['companyName'] ?? ''));
         $name = $sanitizeCustomerName($d['name'] ?? '');
         if ($name === '' && $companyName !== '') $name = function_exists('mb_strtoupper') ? mb_strtoupper($companyName, 'UTF-8') : strtoupper($companyName);
@@ -59,8 +71,8 @@ switch ($method) {
         $accountType = $companyName !== '' ? 'Perusahaan' : 'Pribadi';
         $pdo->beginTransaction();
         try {
-            $stmt = $pdo->prepare("INSERT INTO customers (id, customer_code, name, company_name, account_type, phone, email, address, branch_id, first_seen_branch_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
-            $stmt->execute([$customerId,$code,$name,$companyName,$accountType,$phone,$d['email'] ?? '',$d['address'] ?? '',$branchId,$firstSeenBranchId]);
+            $stmt = $pdo->prepare("INSERT INTO customers (id, customer_code, name, company_name, account_type, phone, email, address, branch_id, first_seen_branch_id, payment_term_days) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+            $stmt->execute([$customerId,$code,$name,$companyName,$accountType,$phone,$d['email'] ?? '',$d['address'] ?? '',$branchId,$firstSeenBranchId,$paymentTermDays]);
             // Older forms explicitly sent a different PIC name alongside the company.
             if ($companyName !== '' && $name !== $sanitizeCustomerName($companyName)) {
                 $personId = generateId();
@@ -70,7 +82,7 @@ switch ($method) {
                 foreach (['Owner','PIC','Keuangan'] as $codeRole) $role->execute([$personId,$codeRole]);
                 $pdo->prepare('UPDATE customers SET primary_contact_id=?,billing_contact_id=? WHERE id=?')->execute([$personId,$personId,$customerId]);
             }
-            $pdo->prepare("INSERT INTO customer_master_audit_logs(entity_type,entity_id,action_type,after_json,user_id,user_name) VALUES('customer',?,'create',?,?,?)")->execute([$customerId,json_encode(['name'=>$name,'companyName'=>$companyName,'accountType'=>$accountType,'phone'=>$phone,'email'=>$d['email']??'','address'=>$d['address']??''],JSON_UNESCAPED_UNICODE),$requestUser['id']??null,$requestUser['name']??null]);
+            $pdo->prepare("INSERT INTO customer_master_audit_logs(entity_type,entity_id,action_type,after_json,user_id,user_name) VALUES('customer',?,'create',?,?,?)")->execute([$customerId,json_encode(['name'=>$name,'companyName'=>$companyName,'accountType'=>$accountType,'phone'=>$phone,'email'=>$d['email']??'','address'=>$d['address']??'','paymentTermDays'=>$paymentTermDays],JSON_UNESCAPED_UNICODE),$requestUser['id']??null,$requestUser['name']??null]);
             $pdo->commit();
         } catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); throw $e; }
         finally { $pdo->query("SELECT RELEASE_LOCK('customer_code_sequence')"); }
@@ -79,7 +91,6 @@ switch ($method) {
 
     case 'PUT':
         if (!$id) respondError('ID required');
-        $d = getInput();
         $name = $sanitizeCustomerName($d['name'] ?? '');
         if ($name === '') respondError('Nama pelanggan wajib diisi.', 422);
         if ((int)$pdo->query("SELECT GET_LOCK('customer_code_sequence', 10)")->fetchColumn() !== 1) respondError('Master pelanggan sedang diproses. Coba lagi.', 409);
@@ -106,8 +117,9 @@ switch ($method) {
             $companyName = trim((string)($d['companyName'] ?? $current['company_name'] ?? ''));
             $accountType = $companyName !== '' ? 'Perusahaan' : 'Pribadi';
             $after = ['customerCode'=>$code,'name'=>$name,'companyName'=>$companyName,'accountType'=>$accountType,'phone'=>$d['phone']??'','email'=>$d['email']??'','address'=>$d['address']??'','branchId'=>$current['branch_id']];
-            $stmt = $pdo->prepare("UPDATE customers SET customer_code=?,name=?,company_name=?,account_type=?,phone=?,email=?,address=? WHERE id=?");
-            $stmt->execute([$code,$name,$companyName,$accountType,$after['phone'],$after['email'],$after['address'],$id]);
+            $after['paymentTermDays'] = array_key_exists('paymentTermDays', $d) ? $paymentTermDays : $current['payment_term_days'];
+            $stmt = $pdo->prepare("UPDATE customers SET customer_code=?,name=?,company_name=?,account_type=?,phone=?,email=?,address=?,payment_term_days=? WHERE id=?");
+            $stmt->execute([$code,$name,$companyName,$accountType,$after['phone'],$after['email'],$after['address'],$after['paymentTermDays'],$id]);
             $pdo->prepare("INSERT INTO customer_master_audit_logs(entity_type,entity_id,action_type,before_json,after_json,user_id,user_name) VALUES('customer',?,'update',?,?,?,?)")->execute([$id,json_encode($current,JSON_UNESCAPED_UNICODE),json_encode($after,JSON_UNESCAPED_UNICODE),$requestUser['id']??null,$requestUser['name']??null]);
             $pdo->commit();
         } catch (Throwable $e) {

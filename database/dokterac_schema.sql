@@ -89,6 +89,7 @@ INSERT INTO `users` (`id`, `username`, `name`, `email`, `password`, `role_id`, `
 CREATE TABLE IF NOT EXISTS `customers` (
   `id` VARCHAR(20) NOT NULL,
   `customer_code` VARCHAR(20) NOT NULL,
+  `payment_term_days` SMALLINT UNSIGNED DEFAULT NULL,
   `name` VARCHAR(100) NOT NULL,
   `phone` VARCHAR(30),
   `email` VARCHAR(100),

@@ -49,6 +49,7 @@ export interface Customer {
   /** Cabang tempat pelanggan pertama kali diinput (tidak berubah meski data dilihat di cabang lain) */
   firstSeenBranchId?: string;
   accountType?: 'Pribadi' | 'Perusahaan';
+  paymentTermDays?: number | null;
   primaryContactId?: string;
   billingContactId?: string;
 }

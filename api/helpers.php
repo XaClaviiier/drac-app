@@ -426,6 +426,12 @@ function assertNoDuplicateStockCountResultItems(PDO $pdo): void {
     if($duplicates>0)throw new RuntimeException('Data Stok Opname memiliki item hasil duplikat');
 }
 
+function ensureCustomerPaymentTermSchema(PDO $pdo): void {
+    if (!$pdo->query("SHOW COLUMNS FROM customers WHERE Field = 'payment_term_days'")->fetch()) {
+        $pdo->exec('ALTER TABLE customers ADD payment_term_days SMALLINT UNSIGNED DEFAULT NULL');
+    }
+}
+
 function ensureApiSupportTables(PDO $pdo): void {
     require_once __DIR__ . '/customer-import.php';
     ensureCustomerImportSchema($pdo);

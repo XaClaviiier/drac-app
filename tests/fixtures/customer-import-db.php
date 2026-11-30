@@ -28,6 +28,7 @@ function setupCustomerImportTest(PDO $pdo) {
     $pdo->exec("CREATE TABLE user_branch_access(user_id VARCHAR(64),branch_id VARCHAR(20))");
     $pdo->exec("INSERT INTO user_branch_access VALUES('test-user','BR-TEST'),('zero-user','0')");
     ensureCustomerImportSchema($pdo); ensureCustomerImportSchema($pdo);
+    ensureCustomerPaymentTermSchema($pdo);
 }
 
 if (PHP_SAPI !== 'cli') {

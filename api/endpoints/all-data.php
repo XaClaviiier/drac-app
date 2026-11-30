@@ -241,6 +241,7 @@ try {
         $r['accountType']       = $r['account_type'] ?? 'Pribadi';
         $r['primaryContactId']  = $r['primary_contact_id'] ?? null;
         $r['billingContactId']  = $r['billing_contact_id'] ?? null;
+        $r['paymentTermDays']   = isset($r['payment_term_days']) ? (int)$r['payment_term_days'] : null;
         $r['branchId']          = $r['branch_id'];
         $r['firstSeenBranchId'] = $r['first_seen_branch_id'] ?? $r['branch_id'];
         $r['createdAt']         = $r['created_at'];

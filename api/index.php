@@ -44,6 +44,7 @@ try {
     runVersionedApiBootstrap($pdo, 'api_support_20260915_customer_import_v1', static function(PDO $pdo): void {
         ensureCustomerImportSchema($pdo);
     });
+    runVersionedApiBootstrap($pdo, 'customer_payment_term_days_v1', 'ensureCustomerPaymentTermSchema');
     $pdo->exec("CREATE TABLE IF NOT EXISTS journal_entries (id VARCHAR(64) PRIMARY KEY,entry_date DATE NOT NULL,entry_number VARCHAR(60) NOT NULL UNIQUE,description VARCHAR(500) NOT NULL,branch_id VARCHAR(64) NULL,source_type VARCHAR(30) NOT NULL DEFAULT 'manual',source_id VARCHAR(64) NULL,party_type VARCHAR(20) NULL,party_id VARCHAR(64) NULL,posted TINYINT(1) NOT NULL DEFAULT 1,status VARCHAR(20) NOT NULL DEFAULT 'Posted',created_by VARCHAR(64) NULL,posted_by VARCHAR(64) NULL,posted_at DATETIME NULL,reversal_of_id VARCHAR(64) NULL,void_reason VARCHAR(500) NULL,created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,INDEX idx_journal_date(entry_date),INDEX idx_journal_branch_date(branch_id,entry_date),INDEX idx_journal_party(party_type,party_id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
     $journalColumns = array_column($pdo->query('SHOW COLUMNS FROM journal_entries')->fetchAll(), 'Field');
     if (!in_array('party_type', $journalColumns, true)) $pdo->exec("ALTER TABLE journal_entries ADD party_type VARCHAR(20) NULL AFTER source_id");
