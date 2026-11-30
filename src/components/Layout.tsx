@@ -1,4 +1,5 @@
 import { NavLink, useOutlet, useLocation, useNavigate } from "react-router-dom";
+import MobileAppMenu from "./MobileAppMenu";
 import { clearTransferWorkspaces } from '../lib/transferWorkspaceSession';
 import { ui, workspaceTabClass } from "./ui/interfaceStandards";
 import {
@@ -87,6 +88,7 @@ function CrossedToolsIcon({ className = "" }: { className?: string }) {
 const navItems = [
   {
     path: "/",
+    group: "Umum",
     label: "Dashboard",
     short: "Home",
     icon: LayoutDashboard,
@@ -95,6 +97,7 @@ const navItems = [
   },
   {
     path: "/workorders",
+    group: "Servis",
     label: "Order Kerja",
     short: "Order",
     icon: Wrench,
@@ -103,6 +106,7 @@ const navItems = [
   },
   {
     path: "/invoices",
+    group: "Servis",
     label: "Faktur Penjualan",
     short: "Faktur",
     icon: FileText,
@@ -111,6 +115,7 @@ const navItems = [
   },
   {
     path: "/customer-payments",
+    group: "Servis",
     label: "Pembayaran Pelanggan",
     short: "Pembayaran",
     icon: Banknote,
@@ -119,6 +124,7 @@ const navItems = [
   },
   {
     path: "/customers",
+    group: "Servis",
     label: "Pelanggan",
     short: "Pelanggan",
     icon: Users,
@@ -127,6 +133,7 @@ const navItems = [
   },
   {
     path: "/vehicles",
+    group: "Servis",
     label: "Register Kendaraan",
     short: "Kendaraan",
     icon: Car,
@@ -135,6 +142,7 @@ const navItems = [
   },
   {
     path: "/items",
+    group: "Persediaan",
     label: "Barang & Jasa",
     short: "Barang",
     icon: Boxes,
@@ -143,6 +151,7 @@ const navItems = [
   },
   {
     path: "/warehouses",
+    group: "Persediaan",
     label: "Gudang & Stok",
     short: "Gudang",
     icon: Warehouse,
@@ -151,6 +160,7 @@ const navItems = [
   },
   {
     path: "/item-usages",
+    group: "Persediaan",
     label: "Pemakaian Barang",
     short: "Pemakaian",
     icon: PackageMinus,
@@ -158,7 +168,17 @@ const navItems = [
     color: "from-teal-500 to-emerald-700",
   },
   {
+    path: "/reports/stock-count-sheet",
+    group: "Persediaan",
+    label: "Stok Opname",
+    short: "Opname",
+    icon: ClipboardCheck,
+    perm: "stock_opname:view" as const,
+    color: "from-teal-500 to-emerald-700",
+  },
+  {
     path: "/categories",
+    group: "Persediaan",
     label: "Kategori",
     short: "Kategori",
     icon: FolderTree,
@@ -167,6 +187,7 @@ const navItems = [
   },
   {
     path: "/suppliers",
+    group: "Pembelian",
     label: "Supplier",
     short: "Supplier",
     icon: Truck,
@@ -175,6 +196,7 @@ const navItems = [
   },
   {
     path: "/receipts",
+    group: "Pembelian",
     label: "Penerimaan Barang",
     short: "Terima",
     icon: PackagePlus,
@@ -183,6 +205,7 @@ const navItems = [
   },
   {
     path: "/receipt-supplier-mapping",
+    group: "Pembelian",
     label: "Pemetaan Supplier",
     short: "Pemetaan",
     icon: ClipboardPenLine,
@@ -191,6 +214,7 @@ const navItems = [
   },
   {
     path: "/purchase-invoices",
+    group: "Pembelian",
     label: "Faktur Pembelian",
     short: "Pembelian",
     icon: ReceiptText,
@@ -199,6 +223,7 @@ const navItems = [
   },
   {
     path: "/ai",
+    group: "Umum",
     label: "Asisten AI",
     short: "AI",
     icon: Bot,
@@ -207,6 +232,7 @@ const navItems = [
   },
   {
     path: "/users",
+    group: "Umum",
     label: "Pengguna & Akses",
     short: "Pengguna",
     icon: Shield,
@@ -215,6 +241,7 @@ const navItems = [
   },
   {
     path: "/help",
+    group: "Umum",
     label: "Dokumentasi Online",
     short: "Panduan",
     icon: CircleHelp,
@@ -223,6 +250,7 @@ const navItems = [
   },
   {
     path: "/settings",
+    group: "Umum",
     label: "Preferensi",
     short: "Atur",
     icon: Settings,
@@ -816,8 +844,13 @@ export default function Layout() {
   }, [desktopMenuOpen]);
   // Kunci scroll saat menu mobile terbuka
   useEffect(() => {
-    document.body.style.overflow = mobileMenuOpen ? "hidden" : "";
+    if (!mobileMenuOpen) return;
+    const desktop = window.matchMedia("(min-width: 64rem)");
+    const closeOnDesktop = () => { if (desktop.matches) setMobileMenuOpen(false); };
+    desktop.addEventListener("change", closeOnDesktop);
+    document.body.style.overflow = "hidden";
     return () => {
+      desktop.removeEventListener("change", closeOnDesktop);
       document.body.style.overflow = "";
     };
   }, [mobileMenuOpen]);
@@ -1032,7 +1065,8 @@ export default function Layout() {
             </div>
           </div>
           <div className="flex min-w-0 items-center gap-2 sm:gap-4 lg:hidden">
-            {/* Kembali ke dashboard mobile; menu lama tidak digunakan lagi. */}
+            {location.pathname !== "/" && <button type="button" aria-label="Buka menu aplikasi" onClick={() => setMobileMenuOpen(true)}
+              className="grid size-11 shrink-0 place-items-center rounded-lg text-white hover:bg-white/10"><Menu size={20}/></button>}
             <button
               onClick={() => { if (location.pathname === "/") setMobileMenuOpen(true); else void navigateWithEditorGuard("/"); }}
               className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-blue-600 to-indigo-700 text-white shadow-md active:scale-95 lg:hidden"
@@ -1462,136 +1496,21 @@ export default function Layout() {
         )}
       </div>
 
-      {/* ========== MOBILE FULLSCREEN MENU (Doughnut Grid) ========== */}
       {mobileMenuOpen && (
-        <div className="fixed inset-0 z-[100] lg:hidden">
-          {/* Backdrop gradient */}
-          <div className="absolute inset-0 bg-gradient-to-br from-blue-950 via-slate-900 to-blue-900" />
-          <div
-            className="pointer-events-none absolute inset-0 opacity-30"
-            style={{
-              backgroundImage:
-                "radial-gradient(circle at 20% 20%, rgba(34,211,238,.4), transparent 45%), radial-gradient(circle at 80% 75%, rgba(99,102,241,.45), transparent 45%)",
-            }}
-          />
-
-          <div className="relative flex h-full flex-col">
-            {/* Header */}
-            <div className="flex items-center justify-between px-5 pt-6 pb-4">
-              <div className="flex items-center gap-3">
-                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-400 to-blue-500 shadow-lg shadow-cyan-500/30">
-                  <Wrench className="h-6 w-6 text-white" />
-                </div>
-                <div>
-                  <h1 className="font-display text-base font-bold text-white">
-                    DOKTER AC MOBIL
-                  </h1>
-                  <p className="text-xs text-blue-300">Management System</p>
-                </div>
-              </div>
-              <button
-                onClick={() => setMobileMenuOpen(false)}
-                className="flex h-11 w-11 items-center justify-center rounded-xl bg-white/10 text-white backdrop-blur active:scale-95"
-              >
-                <X className="h-6 w-6" />
-              </button>
-            </div>
-
-            {/* Cabang aktif selalu terlihat di bagian atas menu HP */}
-            {canSwitchBranches && (
-              <div className="mx-5 mb-4">
-                <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-blue-300">
-                  Cabang aktif
-                </p>
-                <div className="flex gap-2 overflow-x-auto pb-1">
-                  {canSelectAllBranches && (
-                    <button
-                      onClick={() => handleBranchChange("ALL")}
-                      className={`flex flex-shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition-all ${isAll ? "bg-cyan-400 text-slate-950" : "bg-white/10 text-slate-200"}`}
-                    >
-                      <Building2 className="h-4 w-4" /> Semua Cabang
-                    </button>
-                  )}
-                  {activeBranches
-                    .map((b) => (
-                      <button
-                        key={b.id}
-                        onClick={() => handleBranchChange(b.id)}
-                        className={`flex-shrink-0 rounded-xl px-3.5 py-2 text-xs font-semibold transition-all ${currentBranchId === b.id ? "bg-cyan-400 text-slate-950" : "bg-white/10 text-slate-200"}`}
-                      >
-                        {b.name.replace("CABANG ", "")}
-                      </button>
-                    ))}
-                </div>
-              </div>
-            )}
-
-            {/* User card */}
-            <div className="mx-5 mb-4 flex items-center gap-3 rounded-2xl bg-white/10 p-3 backdrop-blur">
-              <div className="flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-br from-blue-400 to-purple-500 text-base font-bold text-white">
-                {currentUser?.name?.charAt(0)}
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-semibold text-white">
-                  {currentUser?.name}
-                </p>
-                <p className="text-xs text-blue-200">{currentUser?.roleName}</p>
-              </div>
-            </div>
-
-            {/* Menu grid — kartu bulat penuh layar */}
-            <div className="flex-1 overflow-y-auto px-4 pb-4">
-              <div className="grid grid-cols-3 gap-3">
-                {mobileVisibleNavItems.map((item, idx) => {
-                  const Icon = item.icon;
-                  const isActive = location.pathname === item.path;
-                  return (
-                    <button
-                      key={item.path}
-                      onClick={() => {
-                        void navigateWithEditorGuard(item.path);
-                        setMobileMenuOpen(false);
-                      }}
-                      style={{ animationDelay: `${idx * 35}ms` }}
-                      className={`animate-msg-in flex flex-col items-center gap-2 rounded-2xl p-3 transition-all active:scale-95 ${
-                        isActive
-                          ? "bg-white/20 ring-2 ring-cyan-400"
-                          : "bg-white/5 hover:bg-white/10"
-                      }`}
-                    >
-                      {/* Doughnut icon */}
-                      <div
-                        className={`relative flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br ${item.color} shadow-lg`}
-                      >
-                        <div className="flex h-[52px] w-[52px] items-center justify-center rounded-full bg-slate-900/85">
-                          <Icon className="h-6 w-6 text-white" />
-                        </div>
-                        {isActive && (
-                          <span className="absolute -bottom-0.5 h-1.5 w-1.5 rounded-full bg-cyan-300" />
-                        )}
-                      </div>
-                      <span
-                        className={`text-center text-[11px] font-semibold leading-tight ${isActive ? "text-cyan-200" : "text-slate-300"}`}
-                      >
-                        {item.short}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Bottom actions */}
-            <div className="border-t border-white/10 p-4">
-              <button
-                onClick={handleLogout}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-red-500/20 py-3 text-sm font-semibold text-red-200 active:scale-[.98]"
-              >
-                <LogOut className="h-4 w-4" /> Keluar
-              </button>
-            </div>
-          </div>
-        </div>
+        <MobileAppMenu
+          key={currentUser?.id || currentUser?.username}
+          items={mobileVisibleNavItems}
+          userKey={currentUser?.id || currentUser?.username || ''}
+          userName={currentUser?.name || currentUser?.username || ''}
+          branches={activeBranches}
+          branchId={currentBranchId}
+          allowAllBranches={canSelectAllBranches}
+          onBranchChange={handleBranchChange}
+          currentPath={location.pathname}
+          onNavigate={path => { void navigateWithEditorGuard(path); setMobileMenuOpen(false); }}
+          onClose={() => setMobileMenuOpen(false)}
+          onLogout={handleLogout}
+        />
       )}
     </div>
   );
