@@ -13,6 +13,9 @@ $simpleStockVersion=static function(PDO $pdo,string $warehouse,string $item):str
     return normalizeBoundedDecimalInteger($value===false?'0':$value,'0','18446744073709551615','Versi stok');
 };
 $simpleNumber=static function(PDO $pdo,string $table,string $column,string $prefix):string{
+    // Nama tabel/kolom disisipkan ke SQL, jadi hanya pasangan yang dikenal yang boleh dipakai.
+    $allowedNumberColumns=['stock_count_orders'=>'order_number','stock_count_results'=>'result_number','stock_adjustments'=>'adjustment_number'];
+    if(($allowedNumberColumns[$table]??null)!==$column)throw new InvalidArgumentException('Tabel atau kolom nomor dokumen tidak valid');
     $stmt=$pdo->prepare("SELECT $column FROM $table WHERE $column LIKE ? ORDER BY $column DESC LIMIT 1 FOR UPDATE");
     $stmt->execute([$prefix.'%']);$last=(string)($stmt->fetchColumn()?:'');
     $next=preg_match('/(\d+)$/',$last,$match)?(int)$match[1]+1:1;
