@@ -52,38 +52,50 @@ export default function StockReorderReport() {
     return () => { active = false; };
   }, [currentBranchId, dataUpdatedAt, refresh]);
 
+  const itemsById = useMemo(() => new Map(data.items.map(item => [item.id, item])), [data.items]);
+
+  // Minimum stok berlaku per barang, jadi stok dijumlahkan per cabang (semua gudang cabang itu).
+  // Bila satu gudang dipilih, hanya stok gudang itu yang dibandingkan.
   const rows = useMemo(() => {
     const keyword = search.trim().toLocaleLowerCase('id-ID');
-    const baseRows = report?.rows || [];
-    
-    return baseRows.filter(row => {
-      if (warehouseId && row.warehouseId !== warehouseId) return false;
-      
-      // Find master item to get minimum stock
-      const masterItem = data.items.find(i => i.id === row.itemId);
-      const minStock = masterItem ? itemMinimumStock(masterItem) : 0;
-      
-      // Filter only items where quantity <= minStock (or quantity <= 0 if minStock is 0)
-      const isBelowOrEqual = row.quantity <= minStock || (minStock === 0 && row.quantity <= 0);
-      if (!isBelowOrEqual) return false;
-
+    const grouped = new Map<string, {
+      key: string; itemId: string; code: string; name: string; categoryName: string; branchName: string; warehouseName: string;
+      quantity: number; unit: string; averageCost?: number; minStock: number; shortage: number;
+    }>();
+    for (const row of report?.rows || []) {
+      if (warehouseId && row.warehouseId !== warehouseId) continue;
+      const key = `${row.branchId}:${row.itemId}`;
+      const current = grouped.get(key);
+      if (current) { current.quantity += row.quantity; continue; }
+      const minStock = itemsById.has(row.itemId) ? itemMinimumStock(itemsById.get(row.itemId)!) : 0;
+      grouped.set(key, {
+        key, itemId: row.itemId, code: row.code, name: row.name, categoryName: row.categoryName, branchName: row.branchName,
+        warehouseName: warehouseId ? row.warehouseName : 'Semua gudang', quantity: row.quantity, unit: row.unit,
+        averageCost: row.averageCost, minStock, shortage: 0,
+      });
+    }
+    return [...grouped.values()].filter(row => {
+      if (row.quantity > row.minStock) return false;
+      row.shortage = Math.max(0, row.minStock - row.quantity);
       return `${row.code} ${row.name} ${row.categoryName} ${row.branchName} ${row.warehouseName}`.toLocaleLowerCase('id-ID').includes(keyword);
     });
-  }, [report, warehouseId, search, data.items]);
+  }, [report, warehouseId, search, itemsById]);
 
   const canViewCosts = Boolean(report?.canViewCosts);
   const itemCount = new Set(rows.map(row => row.itemId)).size;
   const zeroStockCount = rows.filter(row => row.quantity <= 0).length;
+  const shortageValue = rows.reduce((total, row) => total + row.shortage * (row.averageCost || itemsById.get(row.itemId)?.purchasePrice || 0), 0);
+
+  const csvCell = (value: string | number) => `"${String(value).replace(/"/g, '""')}"`;
+  const openReceipt = () => {
+    if (currentBranchId === 'ALL') { window.alert('Pilih satu cabang di bagian atas sebelum membuat penerimaan. Semua Cabang hanya untuk melihat data.'); return; }
+    navigate('/receipts/new');
+  };
 
   const downloadCsv = () => {
     const headers = ['Kode', 'Barang', 'Cabang', 'Gudang', 'Stok Saat Ini', 'Stok Minimum', 'Kurang/Pesan', 'Satuan'];
-    const csvRows = rows.map(row => {
-      const masterItem = data.items.find(i => i.id === row.itemId);
-      const minStock = masterItem ? itemMinimumStock(masterItem) : 0;
-      const shortage = Math.max(0, minStock - row.quantity);
-      return [row.code, `"${row.name.replace(/"/g, '""')}"`, row.branchName, row.warehouseName, row.quantity, minStock, shortage, row.unit];
-    });
-    const content = [headers.join(','), ...csvRows.map(r => r.join(','))].join('\n');
+    const csvRows = rows.map(row => [row.code, row.name, row.branchName, row.warehouseName, row.quantity, row.minStock, row.shortage, row.unit].map(csvCell));
+    const content = [headers.map(csvCell).join(','), ...csvRows.map(r => r.join(','))].join('\n');
     const blob = new Blob([content], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -102,45 +114,32 @@ export default function StockReorderReport() {
         <button onClick={() => setRefresh(value => value + 1)} disabled={loading} aria-label="Perbarui laporan"><RefreshCw size={17}/></button>
         <button onClick={() => window.print()} disabled={!rows.length}><Printer size={17}/>Cetak</button>
         <button onClick={downloadCsv} disabled={!rows.length}><Download size={17}/>CSV</button>
-        <button onClick={() => navigate('/receipts/new')} className="inventory-report-button bg-blue-700 text-white"><ShoppingCart size={17}/>Terima / Pesan</button>
+        <button onClick={openReceipt} className="inventory-report-button bg-blue-700 text-white"><ShoppingCart size={17}/>Terima Barang</button>
       </div>
     </header>
     {error && <div role="alert" className="inventory-report-error">{error}</div>}
     <div className="inventory-report-summary">
       <ReportCard label="Barang Kritis" value={String(itemCount)} note="perlu perhatian / pemesanan"/>
       <ReportCard label="Stok Kosong (≤ 0)" value={String(zeroStockCount)} note="barang habis di gudang"/>
-      {canViewCosts && <ReportCard label="Estimasi Nilai Kekurangan" value={reportMoney(rows.reduce((total, row) => {
-        const masterItem = data.items.find(i => i.id === row.itemId);
-        const minStock = masterItem ? itemMinimumStock(masterItem) : 0;
-        const shortage = Math.max(0, minStock - row.quantity);
-        return total + (shortage * (row.averageCost || masterItem?.purchasePrice || 0));
-      }, 0))} note="berdasarkan HPP rata-rata"/>}
+      {canViewCosts && <ReportCard label="Estimasi Nilai Kekurangan" value={reportMoney(shortageValue)} note="berdasarkan HPP rata-rata"/>}
     </div>
     <div className="inventory-report-filters print:hidden">
       <label className="inventory-report-search"><Search size={17}/><input aria-label="Cari barang atau gudang" placeholder="Cari kode, nama barang, kategori, gudang…" value={search} onChange={event => setSearch(event.target.value)}/></label>
       <label>Gudang<select aria-label="Filter gudang" value={warehouseId} onChange={event => { const next = new URLSearchParams(params); if (event.target.value) next.set('warehouseId', event.target.value); else next.delete('warehouseId'); setParams(next, { replace: true }); }}><option value="">Semua Gudang</option>{report?.warehouses.map(warehouse => <option key={warehouse.id} value={warehouse.id}>{warehouse.branchName} · {warehouse.name}</option>)}</select></label>
     </div>
     <div className="inventory-report-table app-table-scroll" aria-busy={loading}>
-      <table><thead><tr><th>Kode</th><th>Barang</th><th>Cabang</th><th>Gudang</th><th className="numeric">Stok</th><th className="numeric">Min Stok</th><th className="numeric">Kurang (Pesan)</th><th>Satuan</th><th className="print:hidden">Aksi</th></tr></thead>
+      <table><thead><tr><th>Kode</th><th>Barang</th><th>Cabang</th><th>Gudang</th><th className="numeric">Stok</th><th className="numeric">Min Stok</th><th className="numeric">Kurang (Pesan)</th><th>Satuan</th></tr></thead>
         <tbody>
-          {rows.map(row => {
-            const masterItem = data.items.find(i => i.id === row.itemId);
-            const minStock = masterItem ? itemMinimumStock(masterItem) : 0;
-            const shortage = Math.max(0, minStock - row.quantity);
-            return <tr key={`${row.warehouseId}:${row.itemId}`}>
-              <td>{row.code}</td>
-              <td><Link to={`/reports/stock-card?itemId=${encodeURIComponent(row.itemId)}&warehouseId=${encodeURIComponent(row.warehouseId)}`} title="Lihat kartu stok">{row.name}</Link></td>
-              <td>{row.branchName}</td>
-              <td>{row.warehouseName}</td>
-              <td className={`numeric ${row.quantity <= 0 ? 'text-red-700 font-semibold' : 'text-amber-700 font-medium'}`}>{reportNumber(row.quantity)}</td>
-              <td className="numeric text-slate-600">{reportNumber(minStock)}</td>
-              <td className="numeric font-bold text-red-600">{reportNumber(shortage > 0 ? shortage : (row.quantity <= 0 ? 1 : 0))}</td>
-              <td>{row.unit}</td>
-              <td className="print:hidden">
-                <button type="button" onClick={() => navigate(`/receipts/new`)} className="rounded bg-blue-50 px-2 py-1 text-xs font-semibold text-blue-700 hover:bg-blue-100">Pesan</button>
-              </td>
-            </tr>;
-          })}
+          {rows.map(row => <tr key={row.key}>
+            <td>{row.code}</td>
+            <td><Link to={`/reports/stock-card?itemId=${encodeURIComponent(row.itemId)}${warehouseId ? `&warehouseId=${encodeURIComponent(warehouseId)}` : ''}`} title="Lihat kartu stok">{row.name}</Link></td>
+            <td>{row.branchName}</td>
+            <td>{row.warehouseName}</td>
+            <td className={`numeric ${row.quantity <= 0 ? 'text-red-700 font-semibold' : 'text-amber-700 font-medium'}`}>{reportNumber(row.quantity)}</td>
+            <td className="numeric text-slate-600">{reportNumber(row.minStock)}</td>
+            <td className="numeric font-bold text-red-600">{row.shortage > 0 ? reportNumber(row.shortage) : '—'}</td>
+            <td>{row.unit}</td>
+          </tr>)}
         </tbody>
       </table>
       {!rows.length && <p className="inventory-report-empty">{loading ? 'Memuat laporan…' : error ? 'Laporan belum tersedia.' : 'Bagus! Tidak ada barang dengan stok di bawah minimum atau kosong.'}</p>}
