@@ -67,7 +67,7 @@ test('ikon Persediaan profesional tetap mengikuti route dan permission yang ada'
       `${label} -> ${path} (${permission})`,
     );
   }
-  assert.match(inventory, /label: "Permintaan Barang", icon: FilePlus2, tone: "green"/);
+  assert.match(inventory, /label: "Permintaan Barang", path: "\/requests", icon: FilePlus2, perm: "request:view", tone: "green"/);
   assert.match(layout, /const items = group\.items\.filter\(canAccessDesktopItem\)/);
   assert.match(layout, /disabled=\{!available\}/);
 });

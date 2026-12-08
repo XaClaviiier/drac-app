@@ -286,6 +286,8 @@ const pageTitles: Record<string, string> = {
   "/reports/purchases": "Laporan Pembelian",
   "/reports/inventory": "Stok per Gudang",
   "/reports/stock-card": "Kartu Stok",
+  "/reports/stock-reorder": "Stok Kurang / Perlu Dipesan",
+  "/requests": "Permintaan Barang",
   "/reports/stock-movements": "Mutasi Barang",
   "/reports/stock-count-sheet": "Stok Opname",
   "/reports/stock-count-sheet-print": "Lembar Penghitungan Stok",
@@ -303,7 +305,7 @@ const pageTitles: Record<string, string> = {
 };
 
 const workspacePathFor = (path: string) =>
-  path.startsWith("/receipts/") ? "/receipts" : path;
+  path.startsWith("/receipts/") ? "/receipts" : path.startsWith("/requests/") ? "/requests" : path;
 
 type DesktopMenuItem = {
   label: string;
@@ -547,7 +549,7 @@ const desktopGroups = [
       { label: "Stok Opname", path: "/reports/stock-count-sheet", icon: ClipboardCheck, perm: "stock_opname:view", tone: "green" },
       { label: "Stok Kurang / Perlu Dipesan", path: "/reports/stock-reorder", icon: ShoppingCart, perm: "report:inventory", tone: "green" },
       { label: "Mutasi Barang", path: "/reports/stock-movements", icon: ArrowLeftRight, perm: "report:stock_movements", tone: "green" },
-      { label: "Permintaan Barang", icon: FilePlus2, tone: "green" },
+      { label: "Permintaan Barang", path: "/requests", icon: FilePlus2, perm: "request:view", tone: "green" },
       {
         label: "Barang & Jasa",
         path: "/items",
@@ -741,6 +743,7 @@ export default function Layout() {
           ?.receiptNumber || "Detail Penerimaan"
       );
     }
+    if (location.pathname.startsWith("/requests/")) return "Detail Permintaan";
     return (
       pageTitles[location.pathname] ||
       visibleNavItems.find((item) => item.path === location.pathname)?.label ||

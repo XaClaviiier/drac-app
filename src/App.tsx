@@ -40,6 +40,8 @@ import CashBankReport from './pages/CashBankReport';
 import HistoricalQuickEntry from './pages/HistoricalQuickEntry';
 import OpeningStockImport from './pages/OpeningStockImport';
 import StockReorderReport from './pages/StockReorderReport';
+import PurchaseRequests from './pages/PurchaseRequests';
+import PurchaseRequestDetail from './pages/PurchaseRequestDetail';
 import ItemUsages from './pages/ItemUsages';
 import StockCountSheetReport from './pages/StockCountSheetReport';
 import StockCountSheetPrintReport from './pages/StockCountSheetPrintReport';
@@ -136,6 +138,8 @@ function AppRoutes() {
         <Route path="settings" element={protectedPage('settings:view', <SettingsPage />)} />
         <Route path="warehouses" element={protectedPage('item:view', <Warehouses />)} />
         <Route path="warehouse-transfers" element={protectedPage('item:view', <WarehouseTransfers />)} />
+        <Route path="requests" element={protectedPage('request:view', <PurchaseRequests />)} />
+        <Route path="requests/:id" element={protectedPage('request:view', <PurchaseRequestDetail />)} />
         <Route path="opening-stock" element={protectedAnyPage(['item:edit', 'stock_adjustment:hpp'], <OpeningStockImport />)} />
         <Route path="item-usages" element={protectedPage('item_usage:view', <ItemUsages />)} />
         <Route path="help" element={<OnlineHelp />} />
