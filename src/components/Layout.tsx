@@ -545,6 +545,7 @@ const desktopGroups = [
         tone: "green",
       },
       { label: "Stok Opname", path: "/reports/stock-count-sheet", icon: ClipboardCheck, perm: "stock_opname:view", tone: "green" },
+      { label: "Stok Kurang / Perlu Dipesan", path: "/reports/stock-reorder", icon: ShoppingCart, perm: "report:inventory", tone: "green" },
       { label: "Mutasi Barang", path: "/reports/stock-movements", icon: ArrowLeftRight, perm: "report:stock_movements", tone: "green" },
       { label: "Permintaan Barang", icon: FilePlus2, tone: "green" },
       {
