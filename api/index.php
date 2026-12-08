@@ -122,7 +122,7 @@ $permissionByResource = [
     'customers' => 'customer', 'customer-people' => 'customer', 'vehicles' => 'vehicle',
     'suppliers' => 'supplier', 'items' => 'item',
     'item-categories' => 'item', 'item-brands' => 'item', 'warehouses' => 'item', 'stock-movements' => 'item', 'stock-adjustments' => 'item',
-    'warehouse-transfers' => 'item',
+    'warehouse-transfers' => 'item', 'purchase-requests' => 'request',
     'work-orders' => 'wo', 'sales-invoices' => 'invoice',
     'goods-receipts' => 'receipt', 'purchase-invoices' => 'purchase',
 ];
@@ -134,9 +134,11 @@ if ($requestUser && isset($permissionByResource[$resource])) {
             ? 'wo:edit'
             : (($resource === 'purchase-invoices' && $action === 'payments')
             ? 'purchase:pay'
+            : (($resource === 'purchase-requests' && $action === 'status' && $method === 'POST')
+                ? 'request:edit'
             : (($resource === 'customer-people' && $method !== 'GET')
                 ? 'customer:edit'
-                : $permissionByResource[$resource] . ':' . $operation));
+                : $permissionByResource[$resource] . ':' . $operation)));
         // Petugas penerimaan boleh membuat master barang sementara. Barang ini
         // tetap Pending sampai diverifikasi Administrator/Owner.
         if ($resource === 'items' && $method === 'POST' && !authenticatedUserHasPermission($pdo, $requestUser, $permission)) {
@@ -251,6 +253,9 @@ if ($requestUser && $resource === 'transaction-backup' && empty($requestUser['is
             break;
         case 'item-usages':
             require 'endpoints/item-usages.php';
+            break;
+        case 'purchase-requests':
+            require 'endpoints/purchase-requests.php';
             break;
         case 'warehouse-transfers':
             require 'endpoints/warehouse-transfers.php';

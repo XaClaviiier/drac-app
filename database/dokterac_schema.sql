@@ -297,6 +297,39 @@ CREATE TABLE IF NOT EXISTS `item_branch_minimums` (
   INDEX `idx_item_branch_minimum_branch` (`branch_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS `purchase_requests` (
+  `id` VARCHAR(64) NOT NULL PRIMARY KEY,
+  `request_number` VARCHAR(40) NOT NULL UNIQUE,
+  `branch_id` VARCHAR(20) NOT NULL,
+  `supplier_id` VARCHAR(64) NULL,
+  `status` VARCHAR(12) NOT NULL DEFAULT 'draft',
+  `notes` VARCHAR(255) NOT NULL DEFAULT '',
+  `requested_by` VARCHAR(20) NULL,
+  `requested_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  `ordered_by` VARCHAR(20) NULL,
+  `ordered_at` TIMESTAMP NULL,
+  `closed_at` TIMESTAMP NULL,
+  INDEX `idx_purchase_request_branch_status` (`branch_id`, `status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `purchase_request_items` (
+  `id` VARCHAR(70) NOT NULL PRIMARY KEY,
+  `request_id` VARCHAR(64) NOT NULL,
+  `item_id` VARCHAR(20) NOT NULL,
+  `requested_qty` INT NOT NULL,
+  `received_qty` INT NOT NULL DEFAULT 0,
+  `note` VARCHAR(255) NOT NULL DEFAULT '',
+  INDEX `idx_purchase_request_items_request` (`request_id`),
+  INDEX `idx_purchase_request_items_item` (`item_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `purchase_request_sequences` (
+  `branch_id` VARCHAR(20) NOT NULL,
+  `period` CHAR(6) NOT NULL,
+  `last_number` INT UNSIGNED NOT NULL DEFAULT 0,
+  PRIMARY KEY (`branch_id`, `period`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS `item_vehicle_brands` (
   `item_id` VARCHAR(64) NOT NULL,
   `vehicle_brand_id` VARCHAR(64) NOT NULL,

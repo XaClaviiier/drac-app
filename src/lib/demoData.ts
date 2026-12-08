@@ -17,6 +17,7 @@ const allPermissions: any[] = [
   'supplier:view', 'supplier:create', 'supplier:edit', 'supplier:delete',
   'receipt:view', 'receipt:create', 'receipt:edit', 'receipt:delete', 'receipt:supplier',
   'purchase:view', 'purchase:create', 'purchase:edit', 'purchase:delete', 'purchase:pay',
+  'request:view', 'request:create', 'request:edit', 'request:delete', 'request:order',
   'settings:view', 'settings:edit',
   'report:view',
   'all_branches',

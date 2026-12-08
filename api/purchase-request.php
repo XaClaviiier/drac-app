@@ -1,0 +1,208 @@
+<?php
+// Permintaan Barang: daftar barang yang diminta cabang untuk dipesan ke supplier.
+// Logika inti di sini (tanpa bergantung pada router) supaya bisa diuji dengan SQLite.
+
+const PURCHASE_REQUEST_MAX_QUANTITY = 1000000;
+const PURCHASE_REQUEST_MAX_ITEMS = 200;
+const PURCHASE_REQUEST_TRANSITIONS = [
+    'draft' => ['submitted', 'cancelled'],
+    'submitted' => ['ordered', 'cancelled'],
+    'ordered' => ['received', 'cancelled'],
+    'received' => [],
+    'cancelled' => [],
+];
+
+function ensurePurchaseRequestSchema(PDO $pdo): void {
+    runVersionedApiBootstrap($pdo, 'purchase_requests_v1', static function(PDO $pdo): void {
+        $pdo->exec("CREATE TABLE IF NOT EXISTS purchase_requests (
+            id VARCHAR(64) NOT NULL PRIMARY KEY,
+            request_number VARCHAR(40) NOT NULL UNIQUE,
+            branch_id VARCHAR(20) NOT NULL,
+            supplier_id VARCHAR(64) NULL,
+            status VARCHAR(12) NOT NULL DEFAULT 'draft',
+            notes VARCHAR(255) NOT NULL DEFAULT '',
+            requested_by VARCHAR(20) NULL,
+            requested_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            ordered_by VARCHAR(20) NULL,
+            ordered_at TIMESTAMP NULL,
+            closed_at TIMESTAMP NULL,
+            INDEX idx_purchase_request_branch_status (branch_id, status)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+        $pdo->exec("CREATE TABLE IF NOT EXISTS purchase_request_items (
+            id VARCHAR(70) NOT NULL PRIMARY KEY,
+            request_id VARCHAR(64) NOT NULL,
+            item_id VARCHAR(20) NOT NULL,
+            requested_qty INT NOT NULL,
+            received_qty INT NOT NULL DEFAULT 0,
+            note VARCHAR(255) NOT NULL DEFAULT '',
+            INDEX idx_purchase_request_items_request (request_id),
+            INDEX idx_purchase_request_items_item (item_id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+        $pdo->exec("CREATE TABLE IF NOT EXISTS purchase_request_sequences (
+            branch_id VARCHAR(20) NOT NULL,
+            period CHAR(6) NOT NULL,
+            last_number INT UNSIGNED NOT NULL DEFAULT 0,
+            PRIMARY KEY (branch_id, period)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    });
+}
+
+function purchaseRequestCollate(PDO $pdo): string {
+    return $pdo->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql' ? ' COLLATE utf8mb4_unicode_ci' : '';
+}
+
+function purchaseRequestTransitionAllowed(string $from, string $to): bool {
+    return in_array($to, PURCHASE_REQUEST_TRANSITIONS[$from] ?? [], true);
+}
+
+/** Memesan ke supplier dan menandai diterima membutuhkan izin request:order. */
+function purchaseRequestStatusNeedsOrderPermission(string $status): bool {
+    return $status === 'ordered' || $status === 'received';
+}
+
+/**
+ * Validasi baris barang dari klien: barang persediaan yang ada, tanpa duplikat, jumlah bulat 1..1.000.000.
+ * @return list<array{itemId:string,quantity:int,note:string}>
+ */
+function parsePurchaseRequestItems(PDO $pdo, mixed $input): array {
+    if (!is_array($input) || !$input) throw new InvalidArgumentException('Permintaan wajib memuat minimal satu barang');
+    if (count($input) > PURCHASE_REQUEST_MAX_ITEMS) throw new InvalidArgumentException('Satu permintaan maksimal ' . PURCHASE_REQUEST_MAX_ITEMS . ' barang');
+    $rows = [];
+    $seen = [];
+    foreach ($input as $entry) {
+        if (!is_array($entry)) throw new InvalidArgumentException('Baris barang tidak valid');
+        $itemId = trim((string)($entry['itemId'] ?? ''));
+        if ($itemId === '') throw new InvalidArgumentException('Barang wajib dipilih');
+        if (isset($seen[$itemId])) throw new InvalidArgumentException('Barang tidak boleh duplikat dalam satu permintaan');
+        $seen[$itemId] = true;
+        $quantity = $entry['quantity'] ?? null;
+        if (is_string($quantity) && preg_match('/^\d{1,9}$/', trim($quantity))) $quantity = (int)trim($quantity);
+        if (!is_int($quantity) || $quantity < 1 || $quantity > PURCHASE_REQUEST_MAX_QUANTITY) {
+            throw new InvalidArgumentException('Jumlah barang harus bilangan bulat antara 1 dan ' . PURCHASE_REQUEST_MAX_QUANTITY);
+        }
+        $note = trim((string)($entry['note'] ?? ''));
+        if (mb_strlen($note) > 255) throw new InvalidArgumentException('Catatan barang maksimal 255 karakter');
+        $rows[] = ['itemId' => $itemId, 'quantity' => $quantity, 'note' => $note];
+    }
+    $marks = implode(',', array_fill(0, count($rows), '?'));
+    $stmt = $pdo->prepare("SELECT id FROM items WHERE type='Persediaan' AND id IN ($marks)");
+    $stmt->execute(array_column($rows, 'itemId'));
+    $valid = array_fill_keys(array_map('strval', $stmt->fetchAll(PDO::FETCH_COLUMN)), true);
+    foreach ($rows as $row) {
+        if (!isset($valid[$row['itemId']])) throw new InvalidArgumentException('Hanya barang persediaan yang dapat diminta');
+    }
+    return $rows;
+}
+
+/** Nomor PR-<kode cabang>-YYYYMM-0001. Panggil di dalam transaksi pembuatan permintaan. */
+function nextPurchaseRequestNumber(PDO $pdo, string $branchId, string $branchCode, string $period): string {
+    if (!preg_match('/^\d{6}$/', $period)) throw new InvalidArgumentException('Periode nomor permintaan tidak valid');
+    $update = $pdo->prepare('UPDATE purchase_request_sequences SET last_number=last_number+1 WHERE branch_id=? AND period=?');
+    $update->execute([$branchId, $period]);
+    if ($update->rowCount() === 0) {
+        try {
+            $pdo->prepare('INSERT INTO purchase_request_sequences(branch_id,period,last_number) VALUES(?,?,1)')->execute([$branchId, $period]);
+        } catch (PDOException $error) {
+            // Permintaan lain membuat baris yang sama lebih dulu: naikkan nomornya.
+            $update->execute([$branchId, $period]);
+            if ($update->rowCount() === 0) throw $error;
+        }
+    }
+    $select = $pdo->prepare('SELECT last_number FROM purchase_request_sequences WHERE branch_id=? AND period=?');
+    $select->execute([$branchId, $period]);
+    $code = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', $branchCode)) ?: 'X';
+    return sprintf('PR-%s-%s-%04d', $code, $period, (int)$select->fetchColumn());
+}
+
+/**
+ * @param array{id:string,requestNumber:string,branchId:string,supplierId:?string,notes:string,requestedBy:?string} $header
+ * @param list<array{itemId:string,quantity:int,note:string}> $items hasil parsePurchaseRequestItems
+ */
+function insertPurchaseRequest(PDO $pdo, array $header, array $items): void {
+    $pdo->prepare("INSERT INTO purchase_requests(id,request_number,branch_id,supplier_id,status,notes,requested_by) VALUES(?,?,?,?,'draft',?,?)")
+        ->execute([$header['id'], $header['requestNumber'], $header['branchId'], $header['supplierId'], $header['notes'], $header['requestedBy']]);
+    replacePurchaseRequestItems($pdo, $header['id'], $items);
+}
+
+/** @param list<array{itemId:string,quantity:int,note:string}> $items */
+function replacePurchaseRequestItems(PDO $pdo, string $requestId, array $items): void {
+    $pdo->prepare('DELETE FROM purchase_request_items WHERE request_id=?')->execute([$requestId]);
+    $insert = $pdo->prepare('INSERT INTO purchase_request_items(id,request_id,item_id,requested_qty,received_qty,note) VALUES(?,?,?,?,0,?)');
+    foreach (array_values($items) as $index => $item) {
+        $insert->execute([sprintf('%s-%03d', $requestId, $index + 1), $requestId, $item['itemId'], $item['quantity'], $item['note']]);
+    }
+}
+
+/**
+ * Permintaan yang boleh dilihat aktor, beserta barangnya.
+ * @param list<string> $branchIds cabang yang boleh diakses aktor
+ * @param array{status?:string,branchId?:string} $filters
+ * @return list<array<string,mixed>>
+ */
+function fetchPurchaseRequests(PDO $pdo, array $branchIds, array $filters = [], ?string $id = null): array {
+    $branchIds = array_values(array_map('strval', $branchIds));
+    if (!$branchIds) return [];
+    $c = purchaseRequestCollate($pdo);
+    $where = ['r.branch_id IN (' . implode(',', array_fill(0, count($branchIds), '?')) . ')'];
+    $params = $branchIds;
+    if ($id !== null) { $where[] = 'r.id=?'; $params[] = $id; }
+    if (!empty($filters['status'])) { $where[] = 'r.status=?'; $params[] = (string)$filters['status']; }
+    if (!empty($filters['branchId'])) { $where[] = 'r.branch_id=?'; $params[] = (string)$filters['branchId']; }
+    $stmt = $pdo->prepare("SELECT r.id,r.request_number,r.branch_id,b.name AS branch_name,r.supplier_id,s.name AS supplier_name,r.status,r.notes,
+            r.requested_by,u.name AS requested_by_name,r.requested_at,r.ordered_by,ou.name AS ordered_by_name,r.ordered_at,r.closed_at
+        FROM purchase_requests r
+        JOIN branches b ON b.id=r.branch_id$c
+        LEFT JOIN suppliers s ON s.id=r.supplier_id$c
+        LEFT JOIN users u ON u.id=r.requested_by$c
+        LEFT JOIN users ou ON ou.id=r.ordered_by$c
+        WHERE " . implode(' AND ', $where) . ' ORDER BY r.requested_at DESC, r.request_number DESC LIMIT 500');
+    $stmt->execute($params);
+    $requests = [];
+    foreach ($stmt->fetchAll() as $row) {
+        $requests[(string)$row['id']] = [
+            'id' => (string)$row['id'], 'requestNumber' => $row['request_number'],
+            'branchId' => (string)$row['branch_id'], 'branchName' => $row['branch_name'],
+            'supplierId' => $row['supplier_id'] === null ? null : (string)$row['supplier_id'], 'supplierName' => $row['supplier_name'],
+            'status' => $row['status'], 'notes' => $row['notes'],
+            'requestedBy' => $row['requested_by'], 'requestedByName' => $row['requested_by_name'], 'requestedAt' => $row['requested_at'],
+            'orderedBy' => $row['ordered_by'], 'orderedByName' => $row['ordered_by_name'], 'orderedAt' => $row['ordered_at'],
+            'closedAt' => $row['closed_at'], 'items' => [],
+        ];
+    }
+    if (!$requests) return [];
+    $ids = array_keys($requests);
+    foreach (array_chunk($ids, 500) as $chunk) {
+        $itemStmt = $pdo->prepare('SELECT pri.id,pri.request_id,pri.item_id,i.code,i.name,i.unit,pri.requested_qty,pri.received_qty,pri.note
+            FROM purchase_request_items pri JOIN items i ON i.id=pri.item_id' . $c . '
+            WHERE pri.request_id IN (' . implode(',', array_fill(0, count($chunk), '?')) . ') ORDER BY pri.id');
+        $itemStmt->execute($chunk);
+        foreach ($itemStmt->fetchAll() as $item) {
+            $requests[(string)$item['request_id']]['items'][] = [
+                'id' => (string)$item['id'], 'itemId' => (string)$item['item_id'], 'code' => $item['code'], 'name' => $item['name'],
+                'unit' => $item['unit'], 'quantity' => (int)$item['requested_qty'], 'receivedQuantity' => (int)$item['received_qty'], 'note' => $item['note'],
+            ];
+        }
+    }
+    return array_values($requests);
+}
+
+/**
+ * Jumlah yang masih dalam pesanan (diajukan atau dipesan, dikurangi yang sudah diterima), kunci "cabang:barang".
+ * @param list<string> $branchIds
+ * @return array<string,int>
+ */
+function openPurchaseRequestQuantities(PDO $pdo, array $branchIds): array {
+    $branchIds = array_values(array_map('strval', $branchIds));
+    if (!$branchIds) return [];
+    $stmt = $pdo->prepare("SELECT r.branch_id,pri.item_id,pri.requested_qty,pri.received_qty
+        FROM purchase_requests r JOIN purchase_request_items pri ON pri.request_id=r.id
+        WHERE r.status IN ('submitted','ordered') AND r.branch_id IN (" . implode(',', array_fill(0, count($branchIds), '?')) . ')');
+    $stmt->execute($branchIds);
+    $result = [];
+    foreach ($stmt->fetchAll() as $row) {
+        $key = $row['branch_id'] . ':' . $row['item_id'];
+        $result[$key] = ($result[$key] ?? 0) + max(0, (int)$row['requested_qty'] - (int)$row['received_qty']);
+    }
+    ksort($result);
+    return array_filter($result, fn($quantity) => $quantity > 0);
+}
