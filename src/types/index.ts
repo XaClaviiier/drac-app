@@ -258,6 +258,38 @@ export interface ItemProductType {
   isActive: boolean;
 }
 
+export type PurchaseRequestStatus = 'draft' | 'submitted' | 'ordered' | 'received' | 'cancelled';
+
+export interface PurchaseRequestItem {
+  id: string;
+  itemId: string;
+  code: string;
+  name: string;
+  unit: string;
+  quantity: number;
+  receivedQuantity: number;
+  note: string;
+}
+
+export interface PurchaseRequest {
+  id: string;
+  requestNumber: string;
+  branchId: string;
+  branchName: string;
+  supplierId: string | null;
+  supplierName: string | null;
+  status: PurchaseRequestStatus;
+  notes: string;
+  requestedBy: string | null;
+  requestedByName: string | null;
+  requestedAt: string;
+  orderedBy: string | null;
+  orderedByName: string | null;
+  orderedAt: string | null;
+  closedAt: string | null;
+  items: PurchaseRequestItem[];
+}
+
 export interface ItemBranchMinimum {
   branchId: string;
   minimumStock: number;
