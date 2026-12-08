@@ -258,6 +258,12 @@ export interface ItemProductType {
   isActive: boolean;
 }
 
+export interface ItemBranchMinimum {
+  branchId: string;
+  minimumStock: number;
+  targetStock: number | null;
+}
+
 export interface Item {
   id: string;
   code: string;
@@ -280,6 +286,8 @@ export interface Item {
   unit: string;
   stock: number;
   minimumStock?: number;
+  /** Minimum/target khusus cabang. Cabang tanpa baris memakai `minimumStock` global. */
+  branchMinimums?: ItemBranchMinimum[];
   sellableStock: number;
   purchasePrice: number;
   sellingPrice: number;
