@@ -1,4 +1,4 @@
-export type ItemColumn = 'code' | 'name' | 'receiptDescription' | 'type' | 'category' | 'barcode' | 'price' | 'stock' | 'minimumStock' | 'unit' | 'brand' | 'purchasePrice' | 'status' | 'actions';
+export type ItemColumn = 'code' | 'name' | 'receiptDescription' | 'type' | 'category' | 'barcode' | 'price' | 'stock' | 'minimumStock' | 'used90d' | 'unit' | 'brand' | 'purchasePrice' | 'status' | 'actions';
 
 export const defaultItemColumns: ItemColumn[] = ['code', 'barcode', 'name', 'stock', 'minimumStock', 'unit', 'category', 'brand', 'actions'];
 
@@ -12,6 +12,7 @@ export const itemColumnLabels: Record<ItemColumn, string> = {
   price: 'Harga Jual',
   stock: 'KTS/Stok',
   minimumStock: 'Min. Stok',
+  used90d: 'Terpakai 90 hari',
   unit: 'Satuan',
   brand: 'Merek',
   purchasePrice: 'Harga Beli',
@@ -29,6 +30,7 @@ export const defaultItemColumnWidths: Record<ItemColumn, number> = {
   price: 150,
   stock: 100,
   minimumStock: 100,
+  used90d: 130,
   unit: 100,
   brand: 150,
   purchasePrice: 150,

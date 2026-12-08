@@ -18,7 +18,9 @@ import { InventoryColumnHeader, InventoryListToolbar, useInventoryPage } from '.
 import VehicleCompatibilityPicker, { type VehicleCatalogBrandOption } from '../components/VehicleCompatibilityPicker';
 import { ITEM_COMPATIBILITY_TEMPLATES } from '../lib/itemCompatibilityTemplates';
 import { stockMovementSource } from '../lib/stockMovementSource';
-import { isItemBelowMinimum, itemMinimumStock, itemStockForBranch } from '../lib/itemStock';
+import { itemMinimumStock, itemStockForBranch } from '../lib/itemStock';
+import { effectiveMinimum, isBelowBranchMinimum } from '../lib/reorderRules';
+import { branchMinimumInputs, branchMinimumsPayload, usageForBranch, validateBranchMinimumInputs, type BranchMinimumInput, type UsageRow } from '../lib/itemUsage';
 import { defaultItemColumns, defaultItemColumnWidths, itemColumnLabels, restoreItemColumns, type ItemColumn } from '../lib/itemListColumns';
 
 const allItemTypes: ItemType[] = ['Persediaan', 'Jasa', 'Non Persediaan', 'Group'];
@@ -207,6 +209,8 @@ export default function ItemsAndServices() {
   const [editingItem, setEditingItem] = useState<Item | null>(null);
   const [editingCategory, setEditingCategory] = useState<ItemCategory | null>(null);
   const [itemForm, setItemForm] = useState(emptyItem);
+  const [branchMinimumForm, setBranchMinimumForm] = useState<BranchMinimumInput[]>([]);
+  const [usageRows, setUsageRows] = useState<UsageRow[]>([]);
   const [vehicleBrands,setVehicleBrands]=useState<Array<{id:string;name:string;itemCode?:string;isActive:boolean}>>([]);
   const [vehicleCatalog,setVehicleCatalog]=useState<VehicleCatalogBrandOption[]>([]);
   const [vehicleBrandPickerOpen,setVehicleBrandPickerOpen]=useState(false);
@@ -327,14 +331,17 @@ export default function ItemsAndServices() {
 
   // Master barang bersifat global. Hanya saldo stok yang mengikuti cabang aktif.
   const displayStock = (item: Item) => itemStockForBranch(item, currentBranchId);
-  const stockColor = (item: Item) => isItemBelowMinimum(item, displayStock(item)) ? 'text-red-600' : 'text-black';
+  const usageByItem = useMemo(() => usageForBranch(usageRows, currentBranchId), [usageRows, currentBranchId]);
+  const branchMinimum = (item: Item) => effectiveMinimum(item, currentBranchId).minimum;
+  const stockColor = (item: Item) => isBelowBranchMinimum(item, currentBranchId, displayStock(item)) ? 'text-red-600' : 'text-black';
 
   const filteredItems = useMemo(() => {
     const sortValue = (item: Item): string | number => {
       switch (sortConfig.key) {
         case 'category': return item.categoryName;
         case 'stock': return item.type === 'Persediaan' ? displayStock(item) : -Infinity;
-        case 'minimumStock': return item.type === 'Persediaan' ? itemMinimumStock(item) : -Infinity;
+        case 'minimumStock': return item.type === 'Persediaan' ? branchMinimum(item) : -Infinity;
+        case 'used90d': return item.type === 'Persediaan' ? (usageByItem.get(item.id)?.usedQty ?? 0) : -Infinity;
         case 'price': return item.sellingPrice;
         case 'purchasePrice': return item.purchasePrice;
         case 'status': return item.isActive ? 'Aktif' : 'Nonaktif';
@@ -414,6 +421,17 @@ export default function ItemsAndServices() {
     || data.items.some(item => item.groupMembers?.some(member => member.itemId === editingItem.id))
   ) : false;
 
+  // Cabang yang boleh diatur (server sudah menyaring `data.branches` menurut akses user).
+  const formBranches = useMemo(() => data.branches.filter(branch => branch.isActive), [data.branches]);
+  useEffect(() => {
+    if (!hasPermission('report:inventory')) { setUsageRows([]); return; }
+    let active = true;
+    void api.get<{ rows: UsageRow[] }>('inventory-reports/usage?branchId=ALL').then(response => {
+      if (active && response.success && response.data) setUsageRows(response.data.rows || []);
+    });
+    return () => { active = false; };
+  }, [currentUser?.id, data.items.length]);
+
   const openItemModal = (item?: Item) => {
     setItemFormTab(item && stockCardMode ? 'movement' : 'general');
     if (item) {
@@ -444,8 +462,10 @@ export default function ItemsAndServices() {
         barcode: item.barcode || '',
         groupMembers: item.groupMembers ? [...item.groupMembers] : [],
       });
+      setBranchMinimumForm(branchMinimumInputs(item, formBranches));
     } else {
       setEditingItem(null);
+      setBranchMinimumForm(branchMinimumInputs({}, formBranches));
       const defaultCategory = data.itemCategories.find(category => category.isActive);
       const universalId = vehicleBrands.find(brand=>brand.name.toLowerCase()==='universal')?.id || '';
       setItemForm({ ...emptyItem, categoryId: defaultCategory?.id || '', vehicleBrandId: universalId, vehicleBrandIds: universalId?[universalId]:[], code: '', groupMembers: [] });
@@ -580,6 +600,12 @@ export default function ItemsAndServices() {
     }
 
     const category = data.itemCategories.find((cat) => cat.id === itemForm.categoryId);
+    const branchMinimumError = itemForm.type === 'Persediaan' ? validateBranchMinimumInputs(branchMinimumForm) : null;
+    if (branchMinimumError) {
+      window.alert(branchMinimumError);
+      setItemFormTab('general');
+      return;
+    }
     if (itemForm.type === 'Persediaan' && (!Number.isInteger(itemForm.minimumStock) || itemForm.minimumStock < 0 || itemForm.minimumStock > 2147483647)) {
       window.alert('Stok minimum harus bilangan bulat antara 0 dan 2.147.483.647.');
       setItemFormTab('general');
@@ -615,6 +641,7 @@ export default function ItemsAndServices() {
       // bukan dari master Barang & Jasa.
       stock: editingItem?.stock ?? 0,
       minimumStock: itemForm.type === 'Persediaan' ? itemForm.minimumStock : 0,
+      branchMinimums: itemForm.type === 'Persediaan' ? branchMinimumsPayload(branchMinimumForm) : [],
       sellableStock: editingItem?.sellableStock ?? 0,
       branchStocks: editingItem?.branchStocks,
       purchasePrice: editingItem?.purchasePrice ?? 0,
@@ -717,7 +744,7 @@ export default function ItemsAndServices() {
       .filter(i => i.type !== 'Group')
       .map(item => [
         item.code, item.name, item.receiptDescription || item.name, item.barcode || '', item.type, item.categoryName || '',
-        item.brand || '', item.unit || '', item.stock, item.type === 'Persediaan' ? itemMinimumStock(item) : '', item.purchasePrice,
+        item.brand || '', item.unit || '', item.stock, item.type === 'Persediaan' ? branchMinimum(item) : '', item.purchasePrice,
         item.sellingPrice, item.isQuickService ? 'ya' : 'tidak', item.description || ''
       ].map(v => `"${String(v).replace(/"/g, '""')}"`).join(','));
     const csv = [headers.join(','), ...rows].join('\n');
@@ -754,19 +781,20 @@ export default function ItemsAndServices() {
       if (column === 'barcode') return item.barcode || '—';
       if (column === 'price') return formatCurrency(item.sellingPrice);
       if (column === 'stock') return item.type === 'Persediaan' ? displayStock(item) : '—';
-      if (column === 'minimumStock') return item.type === 'Persediaan' ? itemMinimumStock(item) : '—';
+      if (column === 'minimumStock') return item.type === 'Persediaan' ? branchMinimum(item) : '—';
+      if (column === 'used90d') return item.type === 'Persediaan' ? (usageByItem.get(item.id)?.usedQty ?? 0) : '—';
       if (column === 'unit') return item.unit;
       if (column === 'brand') return item.brand || '—';
       if (column === 'purchasePrice') return formatCurrency(item.purchasePrice);
       if (column === 'status') return item.isActive ? 'Aktif' : 'Nonaktif';
       return '';
     };
-    const numericColumns = new Set<ItemColumn>(['stock', 'minimumStock', 'purchasePrice', 'price']);
+    const numericColumns = new Set<ItemColumn>(['stock', 'minimumStock', 'used90d', 'purchasePrice', 'price']);
     const headers = printableColumns.map(column => (
       `<th class="${numericColumns.has(column) ? 'numeric' : ''}">${escapeHtml(column === 'code' ? 'Kode Barang' : itemColumnLabels[column])}</th>`
     )).join('');
     const itemRow = (item: Item) => `<tr>${printableColumns.map(column => (
-      `<td class="${numericColumns.has(column) ? 'numeric' : ''}${column === 'stock' ? isItemBelowMinimum(item, displayStock(item)) ? ' stock-low' : ' stock-normal' : ''}">${escapeHtml(columnValue(item, column))}</td>`
+      `<td class="${numericColumns.has(column) ? 'numeric' : ''}${column === 'stock' ? isBelowBranchMinimum(item, currentBranchId, displayStock(item)) ? ' stock-low' : ' stock-normal' : ''}">${escapeHtml(columnValue(item, column))}</td>`
     )).join('')}</tr>`;
     let rows = `<tr><td colspan="${printableColumns.length}" class="empty">Tidak ada barang/jasa yang sesuai dengan filter.</td></tr>`;
     if (filteredItems.length > 0 && printGroupByCategory) {
@@ -1391,7 +1419,7 @@ export default function ItemsAndServices() {
             {filteredItems.length === 0 ? <div className="px-4 py-16 text-center text-sm text-slate-500">Tidak ada barang/jasa ditemukan</div> : itemPage.visibleRows.map((item, rowIndex) => (
               <div key={item.id} onClick={() => openItemModal(item)} className={`grid cursor-pointer grid-cols-[minmax(0,1fr)_62px_76px_36px] items-center gap-2 px-2 py-2.5 text-xs ${!item.isActive ? 'bg-red-50/60 opacity-75' : rowIndex % 2 ? 'bg-slate-50' : 'bg-white'}`}>
                 <div className="min-w-0"><p className="line-clamp-2 font-semibold leading-4 text-slate-900">{item.name}</p><p className="mt-0.5 truncate font-mono text-[10px] text-slate-500">{item.code}</p>{itemTableColumns.includes('barcode') && <p className="truncate font-mono text-[10px] text-slate-600" title={item.barcode || 'Belum ada barcode'}>Barcode: {item.barcode || '—'}</p>}</div>
-                <div className="text-center font-semibold tabular-nums"><span className={stockColor(item)}>{item.type === 'Persediaan' ? displayStock(item) : '—'}</span><span className="ml-1 text-[10px] font-normal text-slate-500">{item.unit}</span>{itemTableColumns.includes('minimumStock') && <p className="text-[10px] font-normal text-slate-600">Min: {item.type === 'Persediaan' ? itemMinimumStock(item) : '—'}</p>}</div>
+                <div className="text-center font-semibold tabular-nums"><span className={stockColor(item)}>{item.type === 'Persediaan' ? displayStock(item) : '—'}</span><span className="ml-1 text-[10px] font-normal text-slate-500">{item.unit}</span>{itemTableColumns.includes('minimumStock') && <p className="text-[10px] font-normal text-slate-600">Min: {item.type === 'Persediaan' ? branchMinimum(item) : '—'}</p>}</div>
                 <div className="truncate text-[10px] text-slate-600" title={item.categoryName}>{item.categoryName}</div>
                 <div className="flex justify-center" onClick={(event) => event.stopPropagation()}>{hasPermission('item:edit') && <button type="button" onClick={() => openItemModal(item)} aria-label={`Edit ${item.name}`} className="rounded p-1.5 text-blue-600 hover:bg-blue-100"><Edit className="h-4 w-4" /></button>}</div>
               </div>
@@ -1404,7 +1432,7 @@ export default function ItemsAndServices() {
           <colgroup><col style={{width: 40}}/>{itemTableColumns.map(column => <col key={column} style={{width: columnWidths[column]}}/>)}</colgroup>
           <thead><tr><th scope="col" aria-label="Isi paket"/>
             {itemTableColumns.map(column => <InventoryColumnHeader key={column} column={column} label={column === 'code' ? 'Kode Barang' : itemColumnLabels[column]}
-              className={['price', 'purchasePrice', 'stock', 'minimumStock'].includes(column) ? 'numeric' : undefined}
+              className={['price', 'purchasePrice', 'stock', 'minimumStock', 'used90d'].includes(column) ? 'numeric' : undefined}
               sort={sortConfig} onMove={moveColumn} onResize={beginColumnResize} onResetWidth={resetColumnWidth}
               onSort={column === 'actions' ? undefined : key => setSortConfig(current => ({key, direction: current.key === key && current.direction === 'asc' ? 'desc' : 'asc'}))}/>)}
           </tr></thead>
@@ -1436,7 +1464,8 @@ export default function ItemsAndServices() {
                           if (column === 'category') return <td key={column} className={`${base} truncate`}>{item.categoryName}</td>;
                           if (column === 'barcode') return <td key={column} className={`${base} truncate font-mono`} title={item.barcode || 'Belum ada barcode'}>{item.barcode || '—'}</td>;
                           if (column === 'stock') return <td key={column} className={`${base} text-right font-semibold`}><span className={stockColor(item)} title={item.type === 'Persediaan' ? `Stok minimum: ${itemMinimumStock(item)} ${item.unit}` : undefined}>{item.type === 'Persediaan' ? displayStock(item) : '—'}</span></td>;
-                          if (column === 'minimumStock') return <td key={column} className={`${base} text-right tabular-nums`}>{item.type === 'Persediaan' ? itemMinimumStock(item) : '—'}</td>;
+                          if (column === 'minimumStock') return <td key={column} className={`${base} text-right tabular-nums`}>{item.type === 'Persediaan' ? branchMinimum(item) : '—'}</td>;
+                          if (column === 'used90d') return <td key={column} className={`${base} text-right tabular-nums`} title={usageByItem.get(item.id)?.lastUsedAt ? `Terakhir dipakai ${usageByItem.get(item.id)?.lastUsedAt}` : 'Belum ada pemakaian'}>{item.type === 'Persediaan' ? (usageByItem.get(item.id)?.usedQty ?? 0) : '—'}</td>;
                           if (column === 'unit') return <td key={column} className={base}>{item.unit}</td>;
                           if (column === 'brand') return <td key={column} className={`${base} truncate`}>{item.brand || '—'}</td>;
                           if (column === 'purchasePrice') return <td key={column} className={`${base} text-right`}>{formatCurrency(item.purchasePrice)}</td>;
@@ -1548,11 +1577,32 @@ export default function ItemsAndServices() {
                         {units.map((unit) => <option key={unit} value={unit}>{unit}</option>)}
                       </select>
                       {itemForm.type === 'Persediaan' && <>
-                        <label htmlFor="item-minimum-stock">Stok Minimum</label>
+                        <label htmlFor="item-minimum-stock">Stok Minimum (default)</label>
                         <div>
-                          <div className="flex items-center gap-2"><input id="item-minimum-stock" type="number" min="0" max="2147483647" step="1" value={itemForm.minimumStock > 0 ? itemForm.minimumStock : ''} placeholder="Kosongkan jika tidak dipantau" onChange={event => setItemForm({ ...itemForm, minimumStock: event.target.value === '' ? 0 : Number(event.target.value) })} className="h-9 w-56 rounded border border-slate-300 bg-white px-3 text-right tabular-nums" /><span className="text-sm text-slate-600">{itemForm.unit}</span></div>
-                          <p className="mt-1 text-xs text-slate-600">Berlaku sama untuk semua cabang. Bila kosong, barang tidak masuk laporan Stok Kurang. Stok di bawah atau sama dengan angka ini berwarna merah.</p>
+                          <div className="flex items-center gap-2"><input id="item-minimum-stock" type="number" min="0" max="2147483647" step="1" value={itemForm.minimumStock > 0 ? itemForm.minimumStock : ''} placeholder="Kosongkan jika tidak dipantau" onChange={event => setItemForm({ ...itemForm, minimumStock: event.target.value === '' ? 0 : Number(event.target.value) })} className="h-9 w-72 rounded border border-slate-300 bg-white px-3 text-right tabular-nums" /><span className="text-sm text-slate-600">{itemForm.unit}</span></div>
+                          <p className="mt-1 text-xs text-slate-600">Dipakai semua cabang yang tidak punya pengaturan sendiri di bawah. Bila kosong, barang tidak masuk laporan Stok Kurang. Stok di bawah atau sama dengan angka ini berwarna merah.</p>
                         </div>
+                        {formBranches.length > 0 && <div className="md:col-span-2">
+                          <p className="mb-1 text-sm font-medium text-slate-800">Minimum per cabang (opsional)</p>
+                          <p className="mb-2 text-xs text-slate-600">Kosongkan minimum untuk memakai default. Isi 0 bila barang tidak dipantau di cabang itu. Target stok dipakai untuk saran jumlah pesan.</p>
+                          <div className="app-table-scroll overflow-x-auto rounded border border-slate-300">
+                            <table className="w-full border-collapse text-sm">
+                              <thead className="bg-[#637c93] text-left text-white"><tr><th className="px-3 py-2">Cabang</th><th className="px-3 py-2 text-right">Minimum</th><th className="px-3 py-2 text-right">Target</th><th className="px-3 py-2 text-right">Terpakai 90 hari</th><th className="px-3 py-2 text-right">Rata-rata/minggu</th></tr></thead>
+                              <tbody>{branchMinimumForm.map(input => {
+                                const branch = formBranches.find(entry => entry.id === input.branchId);
+                                const usage = editingItem ? usageRows.find(row => row.itemId === editingItem.id && row.branchId === input.branchId) : undefined;
+                                const update = (patch: Partial<BranchMinimumInput>) => setBranchMinimumForm(rows => rows.map(row => row.branchId === input.branchId ? { ...row, ...patch } : row));
+                                return <tr key={input.branchId} className="border-b border-slate-200 odd:bg-white even:bg-slate-50">
+                                  <td className="px-3 py-2 font-medium text-slate-900">{branch?.name || input.branchId}</td>
+                                  <td className="px-3 py-2 text-right"><input aria-label={`Minimum ${branch?.name || input.branchId}`} type="number" min="0" max="2147483647" step="1" inputMode="numeric" value={input.minimum} placeholder="default" onChange={event => update({ minimum: event.target.value })} className="h-8 w-28 rounded border border-slate-300 bg-white px-2 text-right tabular-nums" /></td>
+                                  <td className="px-3 py-2 text-right"><input aria-label={`Target ${branch?.name || input.branchId}`} type="number" min="0" max="2147483647" step="1" inputMode="numeric" value={input.target} placeholder="opsional" onChange={event => update({ target: event.target.value })} className="h-8 w-28 rounded border border-slate-300 bg-white px-2 text-right tabular-nums" /></td>
+                                  <td className="px-3 py-2 text-right tabular-nums">{editingItem ? (usage?.usedQty ?? 0) : '—'}</td>
+                                  <td className="px-3 py-2 text-right tabular-nums">{editingItem ? (usage?.avgPerWeek ?? 0) : '—'}</td>
+                                </tr>;
+                              })}</tbody>
+                            </table>
+                          </div>
+                        </div>}
                       </>}
                     </div>
                   </section>
