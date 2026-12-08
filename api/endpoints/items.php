@@ -1,5 +1,7 @@
 <?php
+require_once __DIR__ . '/../item-branch-minimum.php';
 ensureItemMinimumStockSchema($pdo);
+ensureItemBranchMinimumSchema($pdo);
 function safeItemSchemaExec(PDO $pdo, string $sql, string $label): void {
     // Required schema must fail closed, not leave item writes partially bootstrapped.
     $pdo->exec($sql);
@@ -172,6 +174,7 @@ switch ($method) {
         $actor = $requestUser ?? requireAuthenticatedUser($pdo);
         $allowedBranchMap = array_fill_keys(getAccessibleBranchIds($pdo, $actor), true);
         $rows = $pdo->query("SELECT * FROM items ORDER BY code")->fetchAll();
+        $branchMinimumsByItem = loadItemBranchMinimums($pdo, array_column($rows, 'id'), array_keys($allowedBranchMap));
         $stockTable = $pdo->query("SHOW TABLES LIKE 'branch_item_stocks'")->fetch();
         $stockRows = $stockTable
             ? $pdo->query("SELECT branch_id, item_id, stock, sellable_stock FROM branch_item_stocks")->fetchAll()
@@ -192,6 +195,7 @@ switch ($method) {
             $r['productTypeName'] = $r['product_type_name'] ?? '';
             $r['sellableStock'] = (int)$r['sellable_stock'];
             $r['minimumStock'] = (int)$r['minimum_stock'];
+            $r['branchMinimums'] = $branchMinimumsByItem[$r['id']] ?? [];
             $r['purchasePrice'] = (float)$r['purchase_price'];
             $r['sellingPrice'] = (float)$r['selling_price'];
             $r['isActive'] = (bool)$r['is_active'];
@@ -322,6 +326,10 @@ switch ($method) {
                     if(!$vehicleBrandStmt->fetch())throw new InvalidArgumentException('Merek kendaraan tidak valid');
                     $link->execute([$itemId,$linkedBrandId,$position]);
                 }
+            }
+            if($type==='Persediaan'&&array_key_exists('branchMinimums',$d)){
+                $minimumBranchIds=getAccessibleBranchIds($pdo,$actor);
+                replaceItemBranchMinimums($pdo,(string)$itemId,parseItemBranchMinimums($d['branchMinimums'],$minimumBranchIds),$minimumBranchIds);
             }
             if($primaryVehicleBrand)replaceItemVehicleCompatibilities($pdo,$itemId,(array)($d['vehicleCompatibilities']??[]),(string)$primaryVehicleBrand['id'],authenticatedUserIsOwnerOrAdministrator($pdo,$actor));
 
@@ -536,6 +544,10 @@ switch ($method) {
                     if(!$primaryBrand->fetch())throw new InvalidArgumentException('Merek kendaraan tidak valid');
                     $link->execute([$id,$linkedBrandId,$position]);
                 }
+            }
+            if($type!=='Persediaan'||array_key_exists('branchMinimums',$d)){
+                $minimumBranchIds=getAccessibleBranchIds($pdo,$actor);
+                replaceItemBranchMinimums($pdo,(string)$id,$type==='Persediaan'?parseItemBranchMinimums($d['branchMinimums'],$minimumBranchIds):[],$minimumBranchIds);
             }
             if($primaryBrandRow&&array_key_exists('vehicleCompatibilities',$d))replaceItemVehicleCompatibilities($pdo,$id,(array)$d['vehicleCompatibilities'],(string)$primaryBrandRow['id'],$canVerifyFitment);
             elseif(!$primaryBrandRow)$pdo->prepare("DELETE FROM item_vehicle_compatibilities WHERE item_id=?")->execute([$id]);

@@ -287,6 +287,16 @@ CREATE TABLE IF NOT EXISTS `items` (
   KEY `idx_branch` (`branch_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS `item_branch_minimums` (
+  `item_id` VARCHAR(20) NOT NULL,
+  `branch_id` VARCHAR(20) NOT NULL,
+  `minimum_stock` INT NOT NULL DEFAULT 0,
+  `target_stock` INT NULL,
+  `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`item_id`, `branch_id`),
+  INDEX `idx_item_branch_minimum_branch` (`branch_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS `item_vehicle_brands` (
   `item_id` VARCHAR(64) NOT NULL,
   `vehicle_brand_id` VARCHAR(64) NOT NULL,
