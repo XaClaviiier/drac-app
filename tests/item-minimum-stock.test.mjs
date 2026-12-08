@@ -10,19 +10,17 @@ async function loadModule(path) {
 const { itemMinimumStock, itemStockForBranch, isItemBelowMinimum } = await loadModule('../src/lib/itemStock.ts');
 const { defaultItemColumns, restoreItemColumns } = await loadModule('../src/lib/itemListColumns.ts');
 
-test('minimum defaults to zero: empty stock is normal and negative stock is low', () => {
+test('minimum defaults to zero: item is not monitored, even when stock is empty or negative', () => {
   for (const item of [{ type: 'Persediaan' }, { type: 'Persediaan', minimumStock: 0 }]) {
     assert.equal(itemMinimumStock(item), 0);
-    assert.equal(isItemBelowMinimum(item, 0), false);
-    assert.equal(isItemBelowMinimum(item, 1), false);
-    assert.equal(isItemBelowMinimum(item, -1), true);
+    for (const stock of [-1, 0, 1]) assert.equal(isItemBelowMinimum(item, stock), false);
   }
 });
 
 test('one item minimum is shared, while each branch is compared using its own stock', () => {
   const item = { type: 'Persediaan', minimumStock: 3, stock: 10, branchStocks: { A: { stock: 5 }, B: { stock: 3 }, C: { stock: 2 } } };
   assert.equal(isItemBelowMinimum(item, itemStockForBranch(item, 'A')), false);
-  assert.equal(isItemBelowMinimum(item, itemStockForBranch(item, 'B')), false);
+  assert.equal(isItemBelowMinimum(item, itemStockForBranch(item, 'B')), true, 'stock equal to the minimum already needs reordering');
   assert.equal(isItemBelowMinimum(item, itemStockForBranch(item, 'C')), true);
   assert.equal(itemStockForBranch(item, 'missing'), 0);
   assert.equal(isItemBelowMinimum(item, itemStockForBranch(item, 'missing')), true);

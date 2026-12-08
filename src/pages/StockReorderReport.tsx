@@ -75,7 +75,8 @@ export default function StockReorderReport() {
       });
     }
     return [...grouped.values()].filter(row => {
-      if (row.quantity > row.minStock) return false;
+      // Hanya barang dengan stok minimum terisi yang dipantau.
+      if (row.minStock <= 0 || row.quantity > row.minStock) return false;
       row.shortage = Math.max(0, row.minStock - row.quantity);
       return `${row.code} ${row.name} ${row.categoryName} ${row.branchName} ${row.warehouseName}`.toLocaleLowerCase('id-ID').includes(keyword);
     });
@@ -108,7 +109,7 @@ export default function StockReorderReport() {
 
   return <div className="inventory-report app-fill-stack">
     <header className="inventory-report-header">
-      <div><h1>Stok Kurang / Perlu Dipesan</h1><p>Daftar barang dengan stok di bawah minimum atau kosong yang perlu segera dipesan ke supplier</p></div>
+      <div><h1>Stok Kurang / Perlu Dipesan</h1><p>Barang dengan stok minimum terisi yang stoknya sudah mencapai atau di bawah minimum dan perlu dipesan ke supplier</p></div>
       <div className="inventory-report-actions print:hidden">
         <Link className="inventory-report-button" to="/reports">Daftar Laporan</Link>
         <button onClick={() => setRefresh(value => value + 1)} disabled={loading} aria-label="Perbarui laporan"><RefreshCw size={17}/></button>
@@ -142,7 +143,7 @@ export default function StockReorderReport() {
           </tr>)}
         </tbody>
       </table>
-      {!rows.length && <p className="inventory-report-empty">{loading ? 'Memuat laporan…' : error ? 'Laporan belum tersedia.' : 'Bagus! Tidak ada barang dengan stok di bawah minimum atau kosong.'}</p>}
+      {!rows.length && <p className="inventory-report-empty">{loading ? 'Memuat laporan…' : error ? 'Laporan belum tersedia.' : 'Tidak ada barang yang stoknya mencapai minimum. Barang tanpa stok minimum tidak dipantau di laporan ini.'}</p>}
     </div>
   </div>;
 }

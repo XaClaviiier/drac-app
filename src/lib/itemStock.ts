@@ -10,6 +10,8 @@ export function itemStockForBranch(item: Pick<Item, 'stock' | 'branchStocks'>, b
   return Number.isFinite(stock) ? stock : 0;
 }
 
+/** Minimum 0 atau kosong berarti barang tidak dipantau. Stok sama dengan minimum sudah perlu dipesan. */
 export function isItemBelowMinimum(item: Pick<Item, 'type' | 'minimumStock'>, stock: number): boolean {
-  return item.type === 'Persediaan' && stock < itemMinimumStock(item);
+  const minimum = itemMinimumStock(item);
+  return item.type === 'Persediaan' && minimum > 0 && stock <= minimum;
 }

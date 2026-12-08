@@ -183,7 +183,7 @@ export default function ItemsAndServices() {
   const [verificationFeedback, setVerificationFeedback] = useState<{ type: 'info' | 'success' | 'error'; message: string } | null>(null);
   const [showItemModal, setShowItemModal] = useState(false);
   useAccurateDocumentCanvas(showItemModal);
-  const [itemFormTab, setItemFormTab] = useState<'general' | 'sales' | 'stock' | 'compatibility' | 'account' | 'image' | 'other' | 'movement' | 'warehouse'>('general');
+  const [itemFormTab, setItemFormTab] = useState<'general' | 'sales' | 'compatibility' | 'account' | 'image' | 'other' | 'movement' | 'warehouse'>('general');
   const [movementDateFrom, setMovementDateFrom] = useState(() => {
     const today = new Date();
     return localDateKey(new Date(today.getFullYear(), today.getMonth(), 1));
@@ -582,7 +582,7 @@ export default function ItemsAndServices() {
     const category = data.itemCategories.find((cat) => cat.id === itemForm.categoryId);
     if (itemForm.type === 'Persediaan' && (!Number.isInteger(itemForm.minimumStock) || itemForm.minimumStock < 0 || itemForm.minimumStock > 2147483647)) {
       window.alert('Stok minimum harus bilangan bulat antara 0 dan 2.147.483.647.');
-      setItemFormTab('stock');
+      setItemFormTab('general');
       return;
     }
     const isGroup = itemForm.type === 'Group';
@@ -1503,7 +1503,7 @@ export default function ItemsAndServices() {
           <div className="flex min-h-[calc(100vh-175px)] w-full flex-col overflow-hidden border border-slate-300 bg-[#f4f4f4] shadow-sm">
             <div className="flex flex-shrink-0 items-end justify-between border-b border-slate-400 bg-[#f4f4f4] px-4 pt-1">
               <div className="flex items-end gap-1">{([
-                  ['general', 'Umum'], ['sales', 'Penjualan / Pembelian'], ['stock', 'Stok'],
+                  ['general', 'Umum'], ['sales', 'Penjualan / Pembelian'],
                   ['compatibility', 'Kompatibilitas Kendaraan'], ['account', 'Akun'], ['image', 'Gambar'], ['other', 'Lain-lain'],
                 ] as const).map(([key, label]) => (
                   <button key={key} type="button" onClick={() => setItemFormTab(key)} className={`rounded-t border border-b-0 px-3 py-2 text-sm ${itemFormTab === key ? 'border-t-2 border-t-blue-600 bg-white font-semibold text-slate-900' : 'bg-[#d6d6d6] text-slate-600 hover:bg-[#e2e2e2]'}`}>{label}</button>
@@ -1547,6 +1547,13 @@ export default function ItemsAndServices() {
                       <select value={itemForm.unit} onChange={(e) => setItemForm({ ...itemForm, unit: e.target.value })} className="h-9 rounded border border-slate-300 bg-white px-2">
                         {units.map((unit) => <option key={unit} value={unit}>{unit}</option>)}
                       </select>
+                      {itemForm.type === 'Persediaan' && <>
+                        <label htmlFor="item-minimum-stock">Stok Minimum</label>
+                        <div>
+                          <div className="flex items-center gap-2"><input id="item-minimum-stock" type="number" min="0" max="2147483647" step="1" value={itemForm.minimumStock > 0 ? itemForm.minimumStock : ''} placeholder="Kosongkan jika tidak dipantau" onChange={event => setItemForm({ ...itemForm, minimumStock: event.target.value === '' ? 0 : Number(event.target.value) })} className="h-9 w-56 rounded border border-slate-300 bg-white px-3 text-right tabular-nums" /><span className="text-sm text-slate-600">{itemForm.unit}</span></div>
+                          <p className="mt-1 text-xs text-slate-600">Berlaku sama untuk semua cabang. Bila kosong, barang tidak masuk laporan Stok Kurang. Stok di bawah atau sama dengan angka ini berwarna merah.</p>
+                        </div>
+                      </>}
                     </div>
                   </section>
                   <section>
@@ -1570,23 +1577,6 @@ export default function ItemsAndServices() {
                   <label className="text-sm">Deskripsi Nota</label>
                   <input value={itemForm.receiptDescription} onChange={(e) => setItemForm({ ...itemForm, receiptDescription: e.target.value })} placeholder="Nama/keterangan pada WO dan faktur" className="h-9 rounded border border-slate-300 bg-white px-3" />
                 </div>
-              </div>}
-              {itemFormTab === 'stock' && <div className="min-h-[520px] rounded border border-slate-300 bg-white p-5 shadow-sm">
-                {itemForm.type === 'Persediaan' && <div className="mb-6 border-b border-slate-200 pb-5">
-                  <label htmlFor="item-minimum-stock" className="mb-2 block text-sm font-semibold text-slate-900">Stok Minimum</label>
-                  <div className="flex items-center gap-2"><input id="item-minimum-stock" type="number" min="0" max="2147483647" step="1" value={itemForm.minimumStock} onChange={event => setItemForm({ ...itemForm, minimumStock: event.target.value === '' ? 0 : Number(event.target.value) })} className="h-9 w-40 rounded border border-slate-300 bg-white px-3 text-right tabular-nums" /><span className="text-sm text-slate-600">{itemForm.unit}</span></div>
-                  <p className="mt-2 text-sm text-slate-600">Berlaku sama untuk semua cabang. Isi 0 jika barang tidak wajib tersedia. Angka stok berwarna merah jika di bawah minimum.</p>
-                </div>}
-                <h4 className="mb-2 border-b border-slate-300 pb-2 text-lg font-medium text-blue-600">Informasi Stok per Gudang</h4>
-                <p className="mb-5 text-sm text-slate-600">Stok hanya berubah melalui penerimaan barang, transfer gudang, pemakaian, dan penyesuaian stok. Nilai di bawah tidak dapat diedit dari master barang.</p>
-                {!editingItem && <div className="rounded border border-dashed border-slate-300 bg-slate-50 px-4 py-12 text-center text-sm text-slate-500">Simpan barang terlebih dahulu untuk melihat stok per gudang.</div>}
-                {editingItem && <div className="app-table-scroll overflow-hidden rounded-t-lg border border-slate-300 app-rail-table" ref={alignRailTable}>
-                  <table className="w-full border-collapse text-sm">
-                    <thead className="bg-[#637c93] text-left text-white"><tr><th className="px-4 py-2.5">Gudang</th><th className="px-4 py-2.5">Cabang</th><th className="px-4 py-2.5 text-right">Stok</th><th className="px-4 py-2.5 text-right">Dipesan</th><th className="px-4 py-2.5 text-right">Tersedia</th></tr></thead>
-                    <tbody>{itemWarehouseRows.map(({ warehouse, quantity, reserved, available }) => <tr key={warehouse.id} className="border-b border-slate-200 odd:bg-white even:bg-slate-50"><td className="px-4 py-2.5 font-medium text-slate-900">{warehouse.name}</td><td className="px-4 py-2.5 text-slate-600">{warehouse.branchName}</td><td className="px-4 py-2.5 text-right tabular-nums">{quantity} {editingItem.unit}</td><td className="px-4 py-2.5 text-right tabular-nums text-amber-700">{reserved}</td><td className={`px-4 py-2.5 text-right font-semibold tabular-nums ${available < 0 ? 'text-red-600' : 'text-emerald-700'}`}>{available}</td></tr>)}</tbody>
-                  </table>
-                  {!itemWarehouseRows.length && <div className="bg-white px-4 py-12 text-center text-slate-500">Belum ada gudang aktif pada cabang yang dipilih.</div>}
-                </div>}
               </div>}
               {itemFormTab === 'compatibility' && <div className="min-h-[520px] rounded border border-slate-300 bg-white p-5 shadow-sm">
                 <div className="mb-5 flex flex-wrap items-start justify-between gap-3 border-b border-slate-300 pb-4">
