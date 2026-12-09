@@ -17,6 +17,7 @@ export interface SalesInvoicePrintData {
   description?: string;
   printNote?: string;
   complaint?: string;
+  createdByName?: string;
   quotationNote?: string;
   draft?: boolean;
   company: Pick<CompanyProfile, 'name' | 'address' | 'invoiceFooter' | 'city' | 'province'> & Partial<Pick<CompanyProfile, 'phone'>>;
@@ -125,6 +126,7 @@ tr { break-inside:avoid }
 .complaint { margin:3mm 0 0; white-space:pre-wrap; overflow-wrap:anywhere }
 .print-note h2 { margin-bottom:1mm } .print-note p { margin:0; white-space:pre-wrap; overflow-wrap:anywhere }
 .signatures { margin-top:5mm; display:grid; grid-template-columns:1fr 1fr; gap:5mm; text-align:center; font-size:8pt }
+.signatures.single { grid-template-columns:minmax(0,60mm); justify-content:end }
 .signatures span { display:block; margin-top:18mm; border-top:.25mm solid #68737c; padding-top:1mm; color:#505b63 }
 footer { margin-top:7mm; padding-top:2.5mm; border-top:.25mm solid #cbd1d4; white-space:pre-line; color:#56616b; font-size:8pt; break-inside:avoid }
 @media screen { body { max-width:210mm; margin:auto; padding:15mm; box-shadow:0 0 18px #0002 } }
@@ -167,7 +169,9 @@ ${thermal ? `<ol class="items">${rows || `<li class="item">${fallback}</li>`}</o
 ${showPaymentStatus ? `<h2>Status pembayaran</h2><span class="status">${escape(data.status)}</span>` : ''}
 ${!thermal && data.quotationNote?.trim() ? `<div class="print-note quotation-note"><h2>Keterangan</h2><p>${escape(data.quotationNote.trim())}</p></div>` : ''}
 ${!thermal && data.printNote?.trim() ? `<div class="print-note"><h2>Catatan</h2><p>${escape(data.printNote.trim())}</p></div>` : ''}
-${thermal ? '' : '<div class="signatures"><div>Dibuat oleh<span>Nama petugas</span></div><div>Diterima oleh<span>Nama penerima</span></div></div>'}</div>
+${thermal ? '' : data.documentTitle === 'Penawaran'
+  ? `<div class="signatures single"><div>Dibuat oleh<span>${escape(data.createdByName?.trim() || 'Nama petugas')}</span></div></div>`
+  : '<div class="signatures"><div>Dibuat oleh<span>Nama petugas</span></div><div>Diterima oleh<span>Nama penerima</span></div></div>'}</div>
 <dl class="totals">${field('Subtotal', money(data.subtotal))}${field('Diskon', money(data.discount))}
 <div class="total${corporateA4 ? ' balance' : ''}"><dt>Total faktur</dt><dd>${money(data.total)}</dd></div>
 ${corporateA4 ? '' : `${field('Pembayaran', data.payment === null ? '—' : money(data.payment))}<div class="balance"><dt>Sisa tagihan</dt><dd>${remaining === null ? '—' : money(remaining)}</dd></div>`}</dl></section>

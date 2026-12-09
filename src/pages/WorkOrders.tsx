@@ -1279,7 +1279,7 @@ export default function WorkOrders() {
 
   const totalServices = formData.services.reduce((sum, s) => sum + s.price * s.qty, 0);
   const printWorkOrder = (wo: Pick<WorkOrder, 'date' | 'branchId' | 'customerRefId' | 'customerName' | 'plateNumber' | 'vehicleInfo' | 'services' | 'description' | 'total'>
-    & Partial<Pick<WorkOrder, 'id' | 'woNumber' | 'invoiceId' | 'invoiceNumber' | 'quotationNote'>>, documentTitle: 'Order Kerja' | 'Penawaran' = 'Order Kerja') => {
+    & Partial<Pick<WorkOrder, 'id' | 'woNumber' | 'invoiceId' | 'invoiceNumber' | 'quotationNote' | 'createdByName'>>, documentTitle: 'Order Kerja' | 'Penawaran' = 'Order Kerja') => {
     const customer = data.customers.find(item => item.id === wo.customerRefId);
     const pic = customer?.primaryContactId ? activeContactsById.get(customer.primaryContactId) : undefined;
     const invoice = wo.id && hasPermission('invoice:view') ? data.invoices.find(item =>
@@ -1295,7 +1295,7 @@ export default function WorkOrders() {
       customer: customer?.name || wo.customerName, customerCompany: customer?.companyName, customerAccountType: customer?.accountType,
       customerContact: pic?.name, customerContactPhone: pic?.phone,
       vehicle: [wo.plateNumber, wo.vehicleInfo].filter(Boolean).join(' · '), workOrder: wo.woNumber,
-      receipt: invoice?.manualReceiptNumber, complaint: wo.description, quotationNote: wo.quotationNote, lines,
+      receipt: invoice?.manualReceiptNumber, complaint: wo.description, createdByName: wo.createdByName || currentUser?.name, quotationNote: wo.quotationNote, lines,
       subtotal: wo.total, discount: 0, total: wo.total, payment: invoice?.payment ?? null,
       remainingBalance: invoice ? invoice.total - invoice.payment : undefined, status: invoice ? invoiceStatusLabel(invoice) : '',
     }, 'a4');
