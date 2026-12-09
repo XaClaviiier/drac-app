@@ -94,7 +94,12 @@ header { display:flex; align-items:flex-start; justify-content:space-between; ga
 h1 { margin:0; font-size:23pt; line-height:1.05; letter-spacing:-1pt }
 .ref { margin-top:2mm; font-weight:700; font-size:13pt; color:#9e2634 }
 dl { margin:0 }
-.identity { display:grid; grid-template-columns:minmax(0,.85fr) minmax(0,1.45fr) minmax(0,1fr); gap:5mm; padding:5mm 0 6mm; break-inside:avoid }
+.identity { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:5mm; padding:5mm 0 6mm; break-inside:avoid }
+.identity > div > div + div { margin-top:3.5mm }
+.identity > .doc-refs { grid-column:1 / -1; display:flex; justify-content:flex-end; gap:10mm; text-align:right }
+.identity > .doc-refs span { white-space:nowrap }
+.identity > .doc-refs strong { font-weight:700 }
+.identity dd.vehicle { white-space:pre-line }
 dt, h2 { font-size:8pt; font-weight:bold; text-transform:uppercase; letter-spacing:.7pt; color:#565f68 }
 dd { margin:1mm 0 0; font-weight:600; overflow-wrap:anywhere }
 .identity dt:not(:first-child) { margin-top:1mm }
@@ -123,7 +128,7 @@ tr { break-inside:avoid }
 .print-note { margin-top:4mm; padding:2.5mm; border:.25mm solid #afb7bc; }
 .print-note:first-child { margin-top:0 }
 .print-note.quotation-note { margin-top:0; margin-bottom:4mm }
-.complaint { margin:3mm 0 0; white-space:pre-wrap; overflow-wrap:anywhere }
+.complaint { margin:1mm 0 4mm; white-space:pre-wrap; overflow-wrap:anywhere }
 .print-note h2 { margin-bottom:1mm } .print-note p { margin:0; white-space:pre-wrap; overflow-wrap:anywhere }
 .signatures { margin-top:5mm; display:grid; grid-template-columns:1fr 1fr; gap:5mm; text-align:center; font-size:8pt }
 .signatures span { display:block; margin-top:18mm; border-top:.25mm solid #68737c; padding-top:1mm; color:#505b63 }
@@ -157,8 +162,18 @@ footer { margin-top:2mm; font-size:8pt; color:#000; border-top:1px dashed black;
 <header><div class="brand"><strong>${escape(company)}</strong>${thermal ? branchLine : ''}
 ${[address, locality, phone].map(clean).filter(Boolean).map(value => `<div class="contact">${escape(value)}</div>`).join('')}</div>
 <div class="heading"><h1>${title}</h1>${data.number ? `<div class="ref">${escape(data.number)}</div>` : ''}${thermal ? '' : branchLine}<div class="date">${escape(data.date)}</div></div></header>
-<dl class="identity">${customerIdentity}${field('Kendaraan', data.vehicle)}
-<div>${field('Work order', data.workOrder)}${field('Nota fisik', data.receipt)}</div></dl>
+${(() => {
+  const inlineRef = (label: string, value?: string) => value?.trim()
+    ? `<span>${label}: <strong>${escape(value)}</strong></span>` : '';
+  const refFields = thermal
+    ? `${field('Work order', data.workOrder)}${field('Nota fisik', data.receipt)}`
+    : `${inlineRef('Work order', data.workOrder)}${inlineRef('Nota fisik', data.receipt)}`;
+  const docRefs = refFields ? `<div${thermal ? '' : ' class="doc-refs"'}>${refFields}</div>` : '';
+  // A4: plat di baris pertama, merek/model/warna di baris kedua.
+  const vehicleDisplay = thermal ? data.vehicle : clean(data.vehicle).split(' · ').map(clean).filter(Boolean).join('\n');
+  const parties = `${customerIdentity}${thermal ? field('Kendaraan', data.vehicle) : field('Kendaraan', vehicleDisplay).replace('<dd>', '<dd class="vehicle">')}`;
+  return `<dl class="identity">${thermal ? `${parties}${docRefs}` : `${docRefs}${parties}`}</dl>`;
+})()}
 ${data.complaint?.trim() ? `<p class="complaint"><strong>Keluhan:</strong> ${escape(data.complaint.trim())}</p>` : ''}
 <h2>Rincian barang dan jasa</h2>
 ${thermal ? `<ol class="items">${rows || `<li class="item">${fallback}</li>`}</ol>` : `<table><colgroup><col class="seq"><col><col class="qty"><col class="price"><col class="amount"></colgroup>
