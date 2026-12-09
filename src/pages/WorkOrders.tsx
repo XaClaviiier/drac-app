@@ -213,7 +213,7 @@ export default function WorkOrders() {
   } = useApp();
   const [showModal, setShowModal] = useState(false);
   useAccurateDocumentCanvas(showModal);
-  const [workOrderViewOnly, setWorkOrderViewOnly] = useState(false);
+  const [explicitWorkOrderViewOnly, setWorkOrderViewOnly] = useState(false);
   const [diagnosisMode, setDiagnosisMode] = useState(false);
   const [serviceEditMode, setServiceEditMode] = useState(false);
   const diagnosisSubmitAction = useRef<'save' | 'process' | 'invoice' | 'lost'>('save');
@@ -941,6 +941,10 @@ export default function WorkOrders() {
       || (editingWO && financialTimeline.woId === editingWO.id && financialTimeline.invoice))
     && !hasPermission('invoice:edit'),
   );
+  // Mode lihat mengikuti cabang aktif secara langsung: WO yang dibuka saat
+  // "Semua Cabang" otomatis terbuka kuncinya setelah cabang yang sesuai dipilih.
+  const workOrderViewOnly = explicitWorkOrderViewOnly
+    || Boolean(editingWO && !canEditWorkOrderInActiveBranch(editingWO));
   const infoPanelLocked = workOrderViewOnly || infoPanelInvoiceLocked;
 
   const selectVisitContact = (personId: string) => {
@@ -1372,7 +1376,7 @@ export default function WorkOrders() {
     setInfoMobilePane('notes');
     setMobileProcessMenuOpen(false);
     const editAllowed = !wo || canEditWorkOrderInActiveBranch(wo);
-    const effectiveViewOnly = Boolean(wo && (viewOnly || !editAllowed));
+    const effectiveViewOnly = Boolean(wo && viewOnly);
     if (wo && !viewOnly && !editAllowed) {
       showAccurateNotice('WO dibuka dalam mode lihat. Pilih cabang aktif yang sesuai dan pastikan Anda memiliki hak Edit WO untuk mengubah data.');
     }
@@ -1451,12 +1455,8 @@ export default function WorkOrders() {
   // WO dari cabang aktif selalu memakai kanvas yang sama; status transaksi tetap
   // menentukan field dan aksi mana yang dikunci.
   const openWorkOrderStandard = (wo: WorkOrder) => {
-    const sameBranch = currentBranchId !== 'ALL'
-      && wo.branchId === currentBranchId
-      && Boolean(data.branches.find(branch => branch.id === currentBranchId && branch.isActive))
-      && canEditWorkOrderInActiveBranch(wo);
-    const readOnly = !sameBranch || !hasPermission('wo:edit');
-    handleOpenModal(wo, true, readOnly);
+    // Kunci cabang/izin dihitung ulang di workOrderViewOnly, bukan dibekukan saat dibuka.
+    handleOpenModal(wo, true, false);
   };
 
   const requestedNewWO = searchParams.get('new');
