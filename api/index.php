@@ -20,6 +20,7 @@ try {
     ensureApiSupportTablesVersioned($pdo, 'api_support_20260910_adjustment_details_v1');
     ensureApiSupportTablesVersioned($pdo, 'api_support_20260910_simple_opname_v1');
     ensureApiSupportTablesVersioned($pdo, 'api_support_20260910_coa_details_v1');
+    ensureApiSupportTablesVersioned($pdo, 'api_support_20261209_work_order_quotation_note_v1');
     runVersionedApiBootstrap($pdo, 'api_support_20261116_branch_usage_account_mapping_v1', 'ensureBranchUsageAccountMappingSchema');
     ensureCashAccountDetails($pdo);
     runVersionedApiBootstrap($pdo, 'api_support_20261116_item_usage_schema_v1', 'ensureItemUsageSchema');
