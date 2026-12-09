@@ -16,6 +16,7 @@ export interface SalesInvoicePrintData {
   receipt?: string;
   description?: string;
   printNote?: string;
+  quotationNote?: string;
   draft?: boolean;
   company: Pick<CompanyProfile, 'name' | 'address' | 'invoiceFooter' | 'city' | 'province'> & Partial<Pick<CompanyProfile, 'phone'>>;
   branch?: Pick<Branch, 'name' | 'address' | 'phone'>;
@@ -119,6 +120,7 @@ tr { break-inside:avoid }
 .authorization { flex:1; min-width:0 }
 .print-note { margin-top:4mm; padding:2.5mm; border:.25mm solid #afb7bc; }
 .print-note:first-child { margin-top:0 }
+.print-note.quotation-note { margin-top:0; margin-bottom:4mm }
 .print-note h2 { margin-bottom:1mm } .print-note p { margin:0; white-space:pre-wrap; overflow-wrap:anywhere }
 .signatures { margin-top:5mm; display:grid; grid-template-columns:1fr 1fr; gap:5mm; text-align:center; font-size:8pt }
 .signatures span { display:block; margin-top:18mm; border-top:.25mm solid #68737c; padding-top:1mm; color:#505b63 }
@@ -160,6 +162,7 @@ ${thermal ? `<ol class="items">${rows || `<li class="item">${fallback}</li>`}</o
 <tbody>${rows || `<tr><td colspan="5">${fallback}</td></tr>`}</tbody></table>`}
 <section class="settlement"><div class="authorization">
 ${showPaymentStatus ? `<h2>Status pembayaran</h2><span class="status">${escape(data.status)}</span>` : ''}
+${!thermal && data.quotationNote?.trim() ? `<div class="print-note quotation-note"><h2>Keterangan</h2><p>${escape(data.quotationNote.trim())}</p></div>` : ''}
 ${!thermal && data.printNote?.trim() ? `<div class="print-note"><h2>Catatan</h2><p>${escape(data.printNote.trim())}</p></div>` : ''}
 ${thermal ? '' : '<div class="signatures"><div>Dibuat oleh<span>Nama petugas</span></div><div>Diterima oleh<span>Nama penerima</span></div></div>'}</div>
 <dl class="totals">${field('Subtotal', money(data.subtotal))}${field('Diskon', money(data.discount))}

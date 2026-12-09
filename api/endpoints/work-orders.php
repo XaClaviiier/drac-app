@@ -481,6 +481,7 @@ switch ($method) {
             $r['technicianId']            = $r['technician_id'] ?? null;
             $r['technicianName']          = $r['technician_name'] ?? null;
             $r['complaintComment']        = $r['complaint_comment'] ?? null;
+            $r['quotationNote']           = $r['quotation_note'] ?? null;
             $r['backdateReason']          = $r['backdate_reason'] ?? null;
             $r['invoiceId']               = $r['invoice_id'];
             $r['billingTreatment'] = $r['billing_treatment'] ?? 'normal';
@@ -693,7 +694,7 @@ switch ($method) {
                 $continuation['fromId'], $continuation['fromNumber'], $continuation['fromBranchName'],
                 $continuation['toId'], $continuation['toNumber'], $continuation['toBranchName'],
             ]);
-            $pdo->prepare("UPDATE work_orders SET complaint_comment=? WHERE id=?")->execute([($d['complaintComment'] ?? '') ?: null, $woId]);
+            $pdo->prepare("UPDATE work_orders SET complaint_comment=?, quotation_note=? WHERE id=?")->execute([($d['complaintComment'] ?? '') ?: null, trim((string)($d['quotationNote'] ?? '')) ?: null, $woId]);
             $pdo->prepare('UPDATE work_orders SET billing_treatment=? WHERE id=?')->execute([$billingTreatment, $woId]);
             $technicianAssignment = $syncWorkOrderTechnicians($pdo, $woId, $branchId, ($d['technicianId'] ?? '') ?: null, is_array($d['assistantTechnicianIds'] ?? null) ? $d['assistantTechnicianIds'] : []);
             if ($technicianAssignment['primaryName'] !== '') {
@@ -1160,6 +1161,9 @@ switch ($method) {
                 if ($targetLinkStmt->rowCount() !== 1) throw new DomainException('Relasi WO tujuan gagal diperbarui. Muat ulang data lalu coba lagi.');
             }
             $pdo->prepare("UPDATE work_orders SET complaint_comment=? WHERE id=?")->execute([($d['complaintComment'] ?? '') ?: null, $id]);
+            if (array_key_exists('quotationNote', $d)) {
+                $pdo->prepare("UPDATE work_orders SET quotation_note=? WHERE id=?")->execute([trim((string)$d['quotationNote']) ?: null, $id]);
+            }
             $technicianAssignment = $syncWorkOrderTechnicians($pdo, $id, (string)$currentWorkOrder['branch_id'], $technicianId ?: null, is_array($d['assistantTechnicianIds'] ?? null) ? $d['assistantTechnicianIds'] : []);
             $pdo->prepare("UPDATE work_orders SET technician_name=? WHERE id=?")->execute([$technicianAssignment['primaryName'] ?: null, $id]);
 

@@ -396,6 +396,7 @@ CREATE TABLE IF NOT EXISTS `work_orders` (
   `vehicle_info` VARCHAR(200),
   `description` TEXT,
   `complaint_comment` TEXT,
+  `quotation_note` TEXT,
   `findings` TEXT,
   `diagnosis_temperature` DECIMAL(6,2) DEFAULT NULL,
   `diagnosis_lp` DECIMAL(8,2) DEFAULT NULL,

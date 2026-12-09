@@ -153,6 +153,7 @@ export interface WorkOrder {
   correctionReason?: string;
   description?: string;       // keluhan pelanggan
   complaintComment?: string;  // komentar/diagnosis atas keluhan pelanggan
+  quotationNote?: string;     // keterangan WO/penawaran yang ikut tercetak
   findings?: string;          // hasil pemeriksaan teknisi
   diagnosisTemperature?: number;
   diagnosisLp?: number;

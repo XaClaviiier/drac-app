@@ -501,6 +501,7 @@ function ensureApiSupportTables(PDO $pdo): void {
     if (!in_array('technician_id', $workOrderColumns, true)) $pdo->exec("ALTER TABLE work_orders ADD technician_id VARCHAR(64) NULL AFTER created_by_name");
     if (!in_array('technician_name', $workOrderColumns, true)) $pdo->exec("ALTER TABLE work_orders ADD technician_name VARCHAR(150) NULL AFTER technician_id");
     if (!in_array('complaint_comment', $workOrderColumns, true)) $pdo->exec("ALTER TABLE work_orders ADD complaint_comment TEXT NULL AFTER description");
+    if (!in_array('quotation_note', $workOrderColumns, true)) $pdo->exec("ALTER TABLE work_orders ADD quotation_note TEXT NULL AFTER complaint_comment");
     if (!in_array('estimated_duration_minutes', $workOrderColumns, true)) $pdo->exec("ALTER TABLE work_orders ADD estimated_duration_minutes SMALLINT UNSIGNED NULL AFTER estimate_total");
     if (!in_array('work_started_at', $workOrderColumns, true)) $pdo->exec("ALTER TABLE work_orders ADD work_started_at DATETIME NULL AFTER estimated_duration_minutes");
     if (!in_array('estimated_completion_at', $workOrderColumns, true)) $pdo->exec("ALTER TABLE work_orders ADD estimated_completion_at DATETIME NULL AFTER work_started_at");

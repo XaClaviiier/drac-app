@@ -103,6 +103,7 @@ const workOrderEditorFingerprint = (source: Partial<WorkOrder>) => JSON.stringif
   billingContactId: source.billingContactId || '',
   description: source.description || '',
   complaintComment: source.complaintComment || '',
+  quotationNote: source.quotationNote || '',
   diagnosisTemperature: source.diagnosisTemperature ?? null,
   diagnosisLp: source.diagnosisLp ?? null,
   diagnosisHp: source.diagnosisHp ?? null,
@@ -641,6 +642,7 @@ export default function WorkOrders() {
     billingContactId: '',
     description: '',
     complaintComment: '',
+    quotationNote: '',
     diagnosisTemperature: undefined as number | undefined,
     diagnosisLp: undefined as number | undefined,
     diagnosisHp: undefined as number | undefined,
@@ -1273,7 +1275,7 @@ export default function WorkOrders() {
 
   const totalServices = formData.services.reduce((sum, s) => sum + s.price * s.qty, 0);
   const printWorkOrder = (wo: Pick<WorkOrder, 'date' | 'branchId' | 'customerRefId' | 'customerName' | 'plateNumber' | 'vehicleInfo' | 'services' | 'description' | 'total'>
-    & Partial<Pick<WorkOrder, 'id' | 'woNumber' | 'invoiceId' | 'invoiceNumber'>>) => {
+    & Partial<Pick<WorkOrder, 'id' | 'woNumber' | 'invoiceId' | 'invoiceNumber' | 'quotationNote'>>) => {
     const customer = data.customers.find(item => item.id === wo.customerRefId);
     const pic = customer?.primaryContactId ? activeContactsById.get(customer.primaryContactId) : undefined;
     const invoice = wo.id && hasPermission('invoice:view') ? data.invoices.find(item =>
@@ -1289,7 +1291,7 @@ export default function WorkOrders() {
       customer: customer?.name || wo.customerName, customerCompany: customer?.companyName, customerAccountType: customer?.accountType,
       customerContact: pic?.name, customerContactPhone: pic?.phone,
       vehicle: [wo.plateNumber, wo.vehicleInfo].filter(Boolean).join(' · '), workOrder: wo.woNumber,
-      receipt: invoice?.manualReceiptNumber, printNote: wo.description, lines,
+      receipt: invoice?.manualReceiptNumber, printNote: wo.description, quotationNote: wo.quotationNote, lines,
       subtotal: wo.total, discount: 0, total: wo.total, payment: invoice?.payment ?? null,
       remainingBalance: invoice ? invoice.total - invoice.payment : undefined, status: invoice ? invoiceStatusLabel(invoice) : '',
     }, 'a4');
@@ -1324,6 +1326,7 @@ export default function WorkOrders() {
       driverContactId: '', driverName: '', driverPhone: '', approvalContactId: '', billingContactId: '',
       description: '',
       complaintComment: '',
+      quotationNote: '',
       diagnosisTemperature: undefined,
       diagnosisLp: undefined,
       diagnosisHp: undefined,
@@ -1403,6 +1406,7 @@ export default function WorkOrders() {
         billingContactId: wo.billingContactId || '',
         description: wo.description || '',
         complaintComment: wo.complaintComment || '',
+        quotationNote: wo.quotationNote || '',
         diagnosisTemperature: wo.diagnosisTemperature,
         diagnosisLp: wo.diagnosisLp,
         diagnosisHp: wo.diagnosisHp,
@@ -1544,7 +1548,7 @@ export default function WorkOrders() {
     if (!editingWO) {
       return Boolean(
         formData.customerRefId || formData.vehicleRefId || formData.description ||
-        formData.complaintComment || formData.notes || formData.findings ||
+        formData.complaintComment || formData.notes || formData.findings || formData.quotationNote ||
         formData.technicianId || formData.assistantTechnicianIds.length > 0 ||
         formData.services.length > 0
       );
@@ -4687,6 +4691,12 @@ export default function WorkOrders() {
                   </div>
                 </>
 
+                <div className="mt-2 flex flex-col gap-3 lg:flex-row lg:items-stretch">
+                <div className="flex min-w-0 flex-1 flex-col rounded border border-gray-200 bg-gray-50 p-3">
+                  <label htmlFor="wo-quotation-note" className="mb-1 text-sm font-medium text-gray-700">Keterangan WO / Penawaran</label>
+                  <textarea id="wo-quotation-note" rows={3} maxLength={2000} value={formData.quotationNote || ''} disabled={serviceEditorReadOnly} onChange={event => setFormData(current => ({ ...current, quotationNote: event.target.value }))} placeholder="Tampil di cetakan Order Kerja / Penawaran" className="min-h-[72px] w-full flex-1 resize-y rounded border border-gray-300 bg-white px-3 py-2 text-sm disabled:bg-gray-100" />
+                </div>
+                <div className="flex w-full flex-col lg:w-[700px] lg:shrink-0">
                 <BillingTreatmentSelect id="wo-billing-treatment" value={formData.billingTreatment} disabled={serviceEditorReadOnly || Boolean(editingWO?.invoiceId)} onChange={billingTreatment => setFormData(current => ({ ...current, billingTreatment, services: billingTreatment === 'goodwill' ? current.services.map(service => ({ ...service, price: 0 })) : current.services }))} />
                 <div data-wo-total-summary className="ml-auto mt-2 hidden w-full max-w-[700px] grid-cols-3 divide-x divide-gray-300 border border-gray-400 bg-white shadow-[0_2px_7px_rgba(15,23,42,0.2)] sm:grid">
                   <div className="flex min-h-[72px] flex-col justify-between px-4 py-2.5">
@@ -4707,6 +4717,8 @@ export default function WorkOrders() {
                     <span className="text-sm font-medium text-gray-900">Total</span>
                     <strong className="text-right text-base font-bold tabular-nums text-gray-950">Rp {totalServices.toLocaleString('id-ID')}</strong>
                   </div>
+                </div>
+                </div>
                 </div>
               </div>
 

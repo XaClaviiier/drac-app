@@ -110,6 +110,7 @@ try {
         ['work_orders','pending_reason','VARCHAR(255) NULL AFTER pending_until'],
         ['work_orders','diagnosis_temperature','DECIMAL(6,2) NULL AFTER findings'],
         ['work_orders','complaint_comment','TEXT NULL AFTER description'],
+        ['work_orders','quotation_note','TEXT NULL AFTER complaint_comment'],
     ] as [$table,$column,$definition]) ensureTableColumn($pdo,$table,$column,$definition);
     $pdo->exec("UPDATE work_orders SET transaction_time=TIME(created_at) WHERE transaction_time='00:00:00' AND created_at IS NOT NULL");
     $pdo->exec("CREATE TABLE IF NOT EXISTS work_order_technicians (
@@ -424,6 +425,7 @@ try {
         $r['technicianId'] = $r['technician_id'] ?? null;
         $r['technicianName'] = $r['technician_name'] ?? null;
         $r['complaintComment'] = $r['complaint_comment'] ?? null;
+        $r['quotationNote'] = $r['quotation_note'] ?? null;
         $r['backdateReason'] = $r['backdate_reason'] ?? null;
         $r['invoiceId'] = $r['invoice_id'];
         $r['billingTreatment'] = $r['billing_treatment'] ?? 'normal';
