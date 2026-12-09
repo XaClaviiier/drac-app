@@ -319,6 +319,8 @@ export interface Item {
   unit: string;
   stock: number;
   minimumStock?: number;
+  /** Target default semua cabang; cabang tanpa target sendiri memakai ini. */
+  targetStock?: number | null;
   /** Minimum/target khusus cabang. Cabang tanpa baris memakai `minimumStock` global. */
   branchMinimums?: ItemBranchMinimum[];
   sellableStock: number;

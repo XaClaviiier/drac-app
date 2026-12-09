@@ -39,3 +39,11 @@ test('suggested quantity tops up to target, never below one, minus what is alrea
   assert.equal(suggestedOrderQty(3, 10, 2, 20), 0);
   assert.equal(suggestedOrderQty(3, 10, -4, 0), 14, 'negative stock is covered too');
 });
+
+test('default target applies to branches without their own target', () => {
+  const item = { minimumStock: 2, targetStock: 6, branchMinimums: [{ branchId: 'A', minimumStock: 3, targetStock: null }, { branchId: 'C', minimumStock: 1, targetStock: 10 }] };
+  assert.deepEqual(effectiveMinimum(item, 'A'), { minimum: 3, target: 6 }, 'branch row without target uses default');
+  assert.deepEqual(effectiveMinimum(item, 'B'), { minimum: 2, target: 6 }, 'branch without row uses default');
+  assert.deepEqual(effectiveMinimum(item, 'C'), { minimum: 1, target: 10 }, 'branch target wins');
+  assert.equal(effectiveMinimum({ minimumStock: 8, targetStock: 6 }, 'B').target, null, 'default below minimum is ignored');
+});

@@ -8,12 +8,12 @@ function wholeNonNegative(value: unknown): number | null {
 
 /** Minimum dan target untuk satu cabang. Minimum 0 berarti barang tidak dipantau. */
 export function effectiveMinimum(
-  item: Pick<Item, 'minimumStock' | 'branchMinimums'>,
+  item: Pick<Item, 'minimumStock' | 'targetStock' | 'branchMinimums'>,
   branchId: string,
 ): { minimum: number; target: number | null } {
   const row = item.branchMinimums?.find(entry => entry.branchId === branchId);
   const minimum = wholeNonNegative(row ? row.minimumStock : item.minimumStock) ?? 0;
-  const target = wholeNonNegative(row?.targetStock);
+  const target = wholeNonNegative(row?.targetStock) ?? wholeNonNegative(item.targetStock);
   return { minimum, target: target !== null && target >= minimum ? target : null };
 }
 

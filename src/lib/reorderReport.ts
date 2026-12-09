@@ -49,7 +49,7 @@ type ReorderOptions = {
  */
 export function buildReorderLines(
   rows: BalanceRow[],
-  items: Map<string, Pick<Item, 'minimumStock' | 'branchMinimums'>>,
+  items: Map<string, Pick<Item, 'minimumStock' | 'targetStock' | 'branchMinimums'>>,
   options: ReorderOptions,
 ): ReorderLine[] {
   const keyword = options.keyword.trim().toLocaleLowerCase('id-ID');

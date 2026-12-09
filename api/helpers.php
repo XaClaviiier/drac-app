@@ -323,6 +323,9 @@ function ensureItemMinimumStockSchema(PDO $pdo): void {
     runVersionedApiBootstrap($pdo, 'item_minimum_stock_v1', static function(PDO $pdo): void {
         ensureTableColumn($pdo, 'items', 'minimum_stock', 'INT NOT NULL DEFAULT 0 AFTER stock');
     });
+    runVersionedApiBootstrap($pdo, 'item_target_stock_v1', static function(PDO $pdo): void {
+        ensureTableColumn($pdo, 'items', 'target_stock', 'INT NULL AFTER minimum_stock');
+    });
 }
 
 function ensureOwnedStockOpnameColumn(PDO $pdo, string $table, string $column, string $definition): void {

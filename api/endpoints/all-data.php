@@ -338,6 +338,7 @@ try {
         $r['productTypeName'] = $r['product_type_name'] ?? '';
         $r['sellableStock'] = (int)$r['sellable_stock'];
         $r['minimumStock'] = (int)$r['minimum_stock'];
+        $r['targetStock'] = isset($r['target_stock']) ? (int)$r['target_stock'] : null;
         $r['branchMinimums'] = $branchMinimumsByItem[$r['id']] ?? [];
         $r['purchasePrice'] = (float)$r['purchase_price'];
         $r['sellingPrice'] = (float)$r['selling_price'];
