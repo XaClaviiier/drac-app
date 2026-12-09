@@ -3,7 +3,7 @@ import type { CompanyProfile, Branch } from '../types';
 export type SalesInvoicePrintFormat = 'a4' | 'thermal80';
 
 export interface SalesInvoicePrintData {
-  documentTitle?: 'Order Kerja';
+  documentTitle?: 'Order Kerja' | 'Penawaran';
   number: string;
   date: string;
   customer: string;

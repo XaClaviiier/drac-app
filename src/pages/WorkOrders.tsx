@@ -1275,7 +1275,7 @@ export default function WorkOrders() {
 
   const totalServices = formData.services.reduce((sum, s) => sum + s.price * s.qty, 0);
   const printWorkOrder = (wo: Pick<WorkOrder, 'date' | 'branchId' | 'customerRefId' | 'customerName' | 'plateNumber' | 'vehicleInfo' | 'services' | 'description' | 'total'>
-    & Partial<Pick<WorkOrder, 'id' | 'woNumber' | 'invoiceId' | 'invoiceNumber' | 'quotationNote'>>) => {
+    & Partial<Pick<WorkOrder, 'id' | 'woNumber' | 'invoiceId' | 'invoiceNumber' | 'quotationNote'>>, documentTitle: 'Order Kerja' | 'Penawaran' = 'Order Kerja') => {
     const customer = data.customers.find(item => item.id === wo.customerRefId);
     const pic = customer?.primaryContactId ? activeContactsById.get(customer.primaryContactId) : undefined;
     const invoice = wo.id && hasPermission('invoice:view') ? data.invoices.find(item =>
@@ -1286,7 +1286,7 @@ export default function WorkOrders() {
       members: packageMembersAfterService(wo.services, index).map(member => ({ name: serviceReceiptName(member), qty: member.qty })),
     }]);
     printSalesDocument({
-      documentTitle: 'Order Kerja', number: wo.woNumber || '', date: formatBusinessDate(wo.date),
+      documentTitle, number: wo.woNumber || '', date: formatBusinessDate(wo.date),
       company: data.settings.company, branch: data.branches.find(branch => branch.id === wo.branchId),
       customer: customer?.name || wo.customerName, customerCompany: customer?.companyName, customerAccountType: customer?.accountType,
       customerContact: pic?.name, customerContactPhone: pic?.phone,
@@ -1299,6 +1299,10 @@ export default function WorkOrders() {
   const printEditorWorkOrder = () => {
     setOpenActionRailMenu('');
     printWorkOrder({ ...editingWO, ...formData, branchId: infoBranchId, total: totalServices });
+  };
+  const printEditorQuotation = () => {
+    setOpenActionRailMenu('');
+    printWorkOrder({ ...editingWO, ...formData, branchId: infoBranchId, total: totalServices }, 'Penawaran');
   };
   const canDeleteEditingWorkOrder = Boolean(
     canShowAdminRowActions
@@ -4068,6 +4072,7 @@ export default function WorkOrders() {
               {openActionRailMenu === 'print' && (
                 <div className="absolute right-[104px] top-[74px] z-[60] w-56 rounded border border-slate-300 bg-white py-1 text-sm shadow-xl">
                   <button type="button" onClick={printEditorWorkOrder} className="block w-full px-3 py-2 text-left hover:bg-blue-50">Cetak Work Order (A4)</button>
+                  <button type="button" onClick={printEditorQuotation} className="block w-full px-3 py-2 text-left hover:bg-blue-50">Cetak Penawaran (A4)</button>
                   <button type="button" onClick={printEditorWorkOrder} className="block w-full px-3 py-2 text-left hover:bg-blue-50">Simpan sebagai PDF</button>
                   {editingWO && <button type="button" onClick={() => { setOpenActionRailMenu(''); shareWorkOrderToWhatsApp(editingWO); }} className="block w-full px-3 py-2 text-left hover:bg-blue-50">Bagikan Work Order</button>}
                 </div>
