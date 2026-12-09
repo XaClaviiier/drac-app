@@ -4039,8 +4039,10 @@ export default function WorkOrders() {
                     diagnosisSubmitAction.current = 'save';
                     void handleSubmit();
                   },
-                  disabled: workOrderViewOnly || (!editingWO && isAutoRegistering),
-                  title: editingWO ? 'Simpan & Tutup Work Order' : 'Register Work Order',
+                  disabled: workOrderViewOnly || (editingWO ? !editorHasUnsavedChanges : isAutoRegistering),
+                  title: editingWO
+                    ? (editorHasUnsavedChanges ? 'Simpan & Tutup Work Order' : 'Simpan (belum ada perubahan)')
+                    : 'Register Work Order',
                 }}
                 print={{
                   onClick: () => setOpenActionRailMenu(openActionRailMenu === 'print' ? '' : 'print'),
@@ -4991,7 +4993,7 @@ export default function WorkOrders() {
                   type="submit"
                   form="work-order-entry-form"
                   disabled={infoPanelLocked
-                    || Boolean(editingWO && Boolean(editingWO.invoiceId))
+                    || Boolean(editingWO && (Boolean(editingWO.invoiceId) || !editorHasUnsavedChanges))
                     || (!editingWO ? isAutoRegistering : false)}
                   onClick={() => {
                     diagnosisSubmitAction.current = 'save';

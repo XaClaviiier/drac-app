@@ -813,7 +813,7 @@ test('form WO memakai header Accurate, keluhan multi pilih, dan tab dokumen samp
   assert.match(page, /Lanjutkan di Cabang Ini/);
   assert.match(page, /activeWorkOrderActionLabel\(conflict, sameBranch\)/);
   assert.match(page, /Pelanggan harus diisi/);
-  assert.match(page, /Boolean\(editingWO && Boolean\(editingWO\.invoiceId\)\)/);
+  assert.match(page, /Boolean\(editingWO && \(Boolean\(editingWO\.invoiceId\) \|\| !editorHasUnsavedChanges\)\)/);
   assert.doesNotMatch(page, /statusLabel\(editingWO\.status\) === 'Lost Sales' && !customerVehicleCorrectionUnlocked/);
   assert.match(page, /AccurateFormActionRail/);
   assert.match(page, /title: 'Cetak \/ simpan sebagai'/);
@@ -1209,7 +1209,7 @@ test('semua jalur buka WO memakai form Data Baru sebagai kanvas baku', () => {
 
   assert.match(page, /const openWorkOrderStandard = \(wo: WorkOrder\) => \{[\s\S]*?handleOpenModal\(wo, true, false\)/);
   assert.doesNotMatch(page, /const openWorkOrderStandard = \(wo: WorkOrder\) => \{[\s\S]*?if \(readOnly\) \{\s*openDetailTab\(wo\)/);
-  assert.match(page, /workOrderViewOnly \|\| \(!editingWO && isAutoRegistering\)/);
+  assert.match(page, /workOrderViewOnly \|\| \(editingWO \? !editorHasUnsavedChanges : isAutoRegistering\)/);
   assert.match(page, />Pembayaran \/ Saldo<\/button>/);
 });
 
