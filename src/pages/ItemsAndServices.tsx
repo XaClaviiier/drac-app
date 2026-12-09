@@ -1612,7 +1612,7 @@ export default function ItemsAndServices() {
                           <p className="mb-2 text-xs text-slate-600">Isi untuk minimum stok masing masing cabang</p>
                           <div className="app-table-scroll overflow-x-auto rounded border border-slate-300">
                             <table className="w-full border-collapse text-sm">
-                              <thead className="bg-[#637c93] text-left text-white"><tr><th className="px-2 py-2">Cabang</th><th className="px-2 py-2 text-right">Minimum</th><th className="px-2 py-2 text-right">Target</th><th className="px-2 py-2 text-right leading-tight">Terpakai<br />90 hari</th><th className="px-2 py-2 text-right leading-tight">Rata-rata<br />/minggu</th></tr></thead>
+                              <thead className="bg-[#637c93] text-left text-white"><tr><th className="px-2 py-2">Cabang</th><th className="px-2 py-2 text-right">Minimum</th><th className="px-2 py-2 text-right">Target</th><th className="px-2 py-2 text-right leading-tight">Terpakai<br />90 hari</th><th className="px-2 py-2 text-right leading-tight">Stok gudang<br />existing</th></tr></thead>
                               <tbody>{branchMinimumForm.map(input => {
                                 const branch = formBranches.find(entry => entry.id === input.branchId);
                                 const usage = editingItem ? usageRows.find(row => row.itemId === editingItem.id && row.branchId === input.branchId) : undefined;
@@ -1622,7 +1622,7 @@ export default function ItemsAndServices() {
                                   <td className="px-2 py-2 text-right"><input aria-label={`Minimum ${branch?.name || input.branchId}`} type="number" min="0" max="2147483647" step="1" inputMode="numeric" value={input.minimum} placeholder="default" onChange={event => update({ minimum: event.target.value })} className="h-8 w-20 rounded border border-slate-300 bg-white px-2 text-right tabular-nums" /></td>
                                   <td className="px-2 py-2 text-right"><input aria-label={`Target ${branch?.name || input.branchId}`} type="number" min="0" max="2147483647" step="1" inputMode="numeric" value={input.target} placeholder="default" onChange={event => update({ target: event.target.value })} className="h-8 w-20 rounded border border-slate-300 bg-white px-2 text-right tabular-nums" /></td>
                                   <td className="px-2 py-2 text-right tabular-nums">{editingItem ? (usage?.usedQty ?? 0) : '—'}</td>
-                                  <td className="px-2 py-2 text-right tabular-nums">{editingItem ? (usage?.avgPerWeek ?? 0) : '—'}</td>
+                                  <td className="px-2 py-2 text-right tabular-nums">{editingItem ? itemStockForBranch(editingItem, input.branchId) : '—'}</td>
                                 </tr>;
                               })}</tbody>
                             </table>
