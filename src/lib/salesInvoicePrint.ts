@@ -126,7 +126,6 @@ tr { break-inside:avoid }
 .complaint { margin:3mm 0 0; white-space:pre-wrap; overflow-wrap:anywhere }
 .print-note h2 { margin-bottom:1mm } .print-note p { margin:0; white-space:pre-wrap; overflow-wrap:anywhere }
 .signatures { margin-top:5mm; display:grid; grid-template-columns:1fr 1fr; gap:5mm; text-align:center; font-size:8pt }
-.signatures.single { grid-template-columns:minmax(0,60mm); justify-content:end }
 .signatures span { display:block; margin-top:18mm; border-top:.25mm solid #68737c; padding-top:1mm; color:#505b63 }
 footer { margin-top:7mm; padding-top:2.5mm; border-top:.25mm solid #cbd1d4; white-space:pre-line; color:#56616b; font-size:8pt; break-inside:avoid }
 @media screen { body { max-width:210mm; margin:auto; padding:15mm; box-shadow:0 0 18px #0002 } }
