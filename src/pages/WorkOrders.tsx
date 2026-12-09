@@ -4039,9 +4039,7 @@ export default function WorkOrders() {
                     diagnosisSubmitAction.current = 'save';
                     void handleSubmit();
                   },
-                  disabled: workOrderViewOnly || (editingWO
-                    ? (statusLabel(editingWO.status) === 'Lost Sales' && !customerVehicleCorrectionUnlocked)
-                    : isAutoRegistering),
+                  disabled: workOrderViewOnly || (!editingWO && isAutoRegistering),
                   title: editingWO ? 'Simpan & Tutup Work Order' : 'Register Work Order',
                 }}
                 print={{
@@ -4993,7 +4991,7 @@ export default function WorkOrders() {
                   type="submit"
                   form="work-order-entry-form"
                   disabled={infoPanelLocked
-                    || Boolean(editingWO && (Boolean(editingWO.invoiceId) || (statusLabel(editingWO.status) === 'Lost Sales' && !customerVehicleCorrectionUnlocked)))
+                    || Boolean(editingWO && Boolean(editingWO.invoiceId))
                     || (!editingWO ? isAutoRegistering : false)}
                   onClick={() => {
                     diagnosisSubmitAction.current = 'save';
