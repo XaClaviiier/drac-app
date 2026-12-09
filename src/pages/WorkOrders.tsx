@@ -1291,7 +1291,7 @@ export default function WorkOrders() {
       customer: customer?.name || wo.customerName, customerCompany: customer?.companyName, customerAccountType: customer?.accountType,
       customerContact: pic?.name, customerContactPhone: pic?.phone,
       vehicle: [wo.plateNumber, wo.vehicleInfo].filter(Boolean).join(' · '), workOrder: wo.woNumber,
-      receipt: invoice?.manualReceiptNumber, printNote: wo.description, quotationNote: wo.quotationNote, lines,
+      receipt: invoice?.manualReceiptNumber, complaint: wo.description, quotationNote: wo.quotationNote, lines,
       subtotal: wo.total, discount: 0, total: wo.total, payment: invoice?.payment ?? null,
       remainingBalance: invoice ? invoice.total - invoice.payment : undefined, status: invoice ? invoiceStatusLabel(invoice) : '',
     }, 'a4');

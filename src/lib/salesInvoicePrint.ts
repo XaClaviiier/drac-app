@@ -16,6 +16,7 @@ export interface SalesInvoicePrintData {
   receipt?: string;
   description?: string;
   printNote?: string;
+  complaint?: string;
   quotationNote?: string;
   draft?: boolean;
   company: Pick<CompanyProfile, 'name' | 'address' | 'invoiceFooter' | 'city' | 'province'> & Partial<Pick<CompanyProfile, 'phone'>>;
@@ -121,6 +122,7 @@ tr { break-inside:avoid }
 .print-note { margin-top:4mm; padding:2.5mm; border:.25mm solid #afb7bc; }
 .print-note:first-child { margin-top:0 }
 .print-note.quotation-note { margin-top:0; margin-bottom:4mm }
+.complaint { margin:3mm 0 0; white-space:pre-wrap; overflow-wrap:anywhere }
 .print-note h2 { margin-bottom:1mm } .print-note p { margin:0; white-space:pre-wrap; overflow-wrap:anywhere }
 .signatures { margin-top:5mm; display:grid; grid-template-columns:1fr 1fr; gap:5mm; text-align:center; font-size:8pt }
 .signatures span { display:block; margin-top:18mm; border-top:.25mm solid #68737c; padding-top:1mm; color:#505b63 }
@@ -156,6 +158,7 @@ ${[address, locality, phone].map(clean).filter(Boolean).map(value => `<div class
 <div class="heading"><h1>${title}</h1>${data.number ? `<div class="ref">${escape(data.number)}</div>` : ''}${thermal ? '' : branchLine}<div class="date">${escape(data.date)}</div></div></header>
 <dl class="identity">${customerIdentity}${field('Kendaraan', data.vehicle)}
 <div>${field('Work order', data.workOrder)}${field('Nota fisik', data.receipt)}</div></dl>
+${data.complaint?.trim() ? `<p class="complaint"><strong>Keluhan:</strong> ${escape(data.complaint.trim())}</p>` : ''}
 <h2>Rincian barang dan jasa</h2>
 ${thermal ? `<ol class="items">${rows || `<li class="item">${fallback}</li>`}</ol>` : `<table><colgroup><col class="seq"><col><col class="qty"><col class="price"><col class="amount"></colgroup>
 <thead><tr><th class="seq">No.</th><th>Uraian</th><th class="qty">Qty</th><th class="num">Harga (Rp)</th><th class="num">Jumlah (Rp)</th></tr></thead>
