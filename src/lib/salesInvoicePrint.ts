@@ -3,7 +3,7 @@ import type { CompanyProfile, Branch } from '../types';
 export type SalesInvoicePrintFormat = 'a4' | 'thermal80';
 
 export interface SalesInvoicePrintData {
-  documentTitle?: 'Order Kerja' | 'Penawaran';
+  documentTitle?: 'Order Kerja' | 'Estimasi';
   number: string;
   date: string;
   customer: string;
@@ -183,7 +183,7 @@ ${thermal ? `<ol class="items">${rows || `<li class="item">${fallback}</li>`}</o
 ${showPaymentStatus ? `<h2>Status pembayaran</h2><span class="status">${escape(data.status)}</span>` : ''}
 ${!thermal && data.quotationNote?.trim() ? `<div class="print-note quotation-note"><h2>Keterangan</h2><p>${escape(data.quotationNote.trim())}</p></div>` : ''}
 ${!thermal && data.printNote?.trim() ? `<div class="print-note"><h2>Catatan</h2><p>${escape(data.printNote.trim())}</p></div>` : ''}
-${thermal ? '' : data.documentTitle === 'Penawaran'
+${thermal ? '' : data.documentTitle === 'Estimasi'
   ? `<div class="signatures single"><div>Dibuat oleh<span>${escape(data.createdByName?.trim() || 'Nama petugas')}</span></div></div>`
   : '<div class="signatures"><div>Dibuat oleh<span>Nama petugas</span></div><div>Diterima oleh<span>Nama penerima</span></div></div>'}</div>
 <dl class="totals">${field('Subtotal', money(data.subtotal))}${field('Diskon', money(data.discount))}

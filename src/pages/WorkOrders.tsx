@@ -1279,7 +1279,7 @@ export default function WorkOrders() {
 
   const totalServices = formData.services.reduce((sum, s) => sum + s.price * s.qty, 0);
   const printWorkOrder = (wo: Pick<WorkOrder, 'date' | 'branchId' | 'customerRefId' | 'customerName' | 'plateNumber' | 'vehicleInfo' | 'services' | 'description' | 'total'>
-    & Partial<Pick<WorkOrder, 'id' | 'woNumber' | 'invoiceId' | 'invoiceNumber' | 'quotationNote' | 'createdByName'>>, documentTitle: 'Order Kerja' | 'Penawaran' = 'Order Kerja') => {
+    & Partial<Pick<WorkOrder, 'id' | 'woNumber' | 'invoiceId' | 'invoiceNumber' | 'quotationNote' | 'createdByName'>>, documentTitle: 'Order Kerja' | 'Estimasi' = 'Order Kerja') => {
     const customer = data.customers.find(item => item.id === wo.customerRefId);
     const pic = customer?.primaryContactId ? activeContactsById.get(customer.primaryContactId) : undefined;
     const invoice = wo.id && hasPermission('invoice:view') ? data.invoices.find(item =>
@@ -1306,7 +1306,7 @@ export default function WorkOrders() {
   };
   const printEditorQuotation = () => {
     setOpenActionRailMenu('');
-    printWorkOrder({ ...editingWO, ...formData, branchId: infoBranchId, total: totalServices }, 'Penawaran');
+    printWorkOrder({ ...editingWO, ...formData, branchId: infoBranchId, total: totalServices }, 'Estimasi');
   };
   const canDeleteEditingWorkOrder = Boolean(
     canShowAdminRowActions
@@ -4072,7 +4072,7 @@ export default function WorkOrders() {
               {openActionRailMenu === 'print' && (
                 <div className="absolute right-[104px] top-[74px] z-[60] w-56 rounded border border-slate-300 bg-white py-1 text-sm shadow-xl">
                   <button type="button" onClick={printEditorWorkOrder} className="block w-full px-3 py-2 text-left hover:bg-blue-50">Cetak Work Order (A4)</button>
-                  <button type="button" onClick={printEditorQuotation} className="block w-full px-3 py-2 text-left hover:bg-blue-50">Cetak Penawaran (A4)</button>
+                  <button type="button" onClick={printEditorQuotation} className="block w-full px-3 py-2 text-left hover:bg-blue-50">Cetak Estimasi (A4)</button>
                   <button type="button" onClick={printEditorWorkOrder} className="block w-full px-3 py-2 text-left hover:bg-blue-50">Simpan sebagai PDF</button>
                   {editingWO && <button type="button" onClick={() => { setOpenActionRailMenu(''); shareWorkOrderToWhatsApp(editingWO); }} className="block w-full px-3 py-2 text-left hover:bg-blue-50">Bagikan Work Order</button>}
                 </div>
@@ -4698,8 +4698,8 @@ export default function WorkOrders() {
 
                 <div className="mt-2 flex flex-col gap-3 lg:flex-row lg:items-stretch">
                 <div className="flex min-w-0 flex-1 flex-col rounded border border-gray-200 bg-gray-50 p-3">
-                  <label htmlFor="wo-quotation-note" className="mb-1 text-sm font-medium text-gray-700">Keterangan WO / Penawaran</label>
-                  <textarea id="wo-quotation-note" rows={3} maxLength={2000} value={formData.quotationNote || ''} disabled={serviceEditorReadOnly} onChange={event => setFormData(current => ({ ...current, quotationNote: event.target.value }))} placeholder="Tampil di cetakan Order Kerja / Penawaran" className="min-h-[72px] w-full flex-1 resize-y rounded border border-gray-300 bg-white px-3 py-2 text-sm disabled:bg-gray-100" />
+                  <label htmlFor="wo-quotation-note" className="mb-1 text-sm font-medium text-gray-700">Keterangan WO / Estimasi</label>
+                  <textarea id="wo-quotation-note" rows={3} maxLength={2000} value={formData.quotationNote || ''} disabled={serviceEditorReadOnly} onChange={event => setFormData(current => ({ ...current, quotationNote: event.target.value }))} placeholder="Tampil di cetakan Order Kerja / Estimasi" className="min-h-[72px] w-full flex-1 resize-y rounded border border-gray-300 bg-white px-3 py-2 text-sm disabled:bg-gray-100" />
                 </div>
                 <div className="flex w-full flex-col lg:w-[700px] lg:shrink-0">
                 <BillingTreatmentSelect id="wo-billing-treatment" value={formData.billingTreatment} disabled={serviceEditorReadOnly || Boolean(editingWO?.invoiceId)} onChange={billingTreatment => setFormData(current => ({ ...current, billingTreatment, services: billingTreatment === 'goodwill' ? current.services.map(service => ({ ...service, price: 0 })) : current.services }))} />
