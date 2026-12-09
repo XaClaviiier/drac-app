@@ -797,7 +797,7 @@ test('form WO memakai header Accurate, keluhan multi pilih, dan tab dokumen samp
   assert.match(page, /bottom-4 right-4 top-4/);
   assert.match(page, /\[&>button:first-child\]:mb-1\.5/);
   assert.match(page, /const openWorkOrderStandard = \(wo: WorkOrder\)/);
-  assert.match(page, /const readOnly = !sameBranch \|\| !hasPermission\('wo:edit'\)/);
+  assert.match(page, /const workOrderViewOnly = explicitWorkOrderViewOnly\s*\|\|\s*Boolean\(editingWO && !canEditWorkOrderInActiveBranch\(editingWO\)\)/);
   assert.match(page, /handleOpenModal\(wo, true\)/);
   assert.match(page, /onClick=\{\(\) => openWorkOrderStandard\(wo\)\}/);
   assert.doesNotMatch(page, /EDIT PEKERJAAN \{editingWO\.woNumber\}/);
@@ -813,7 +813,8 @@ test('form WO memakai header Accurate, keluhan multi pilih, dan tab dokumen samp
   assert.match(page, /Lanjutkan di Cabang Ini/);
   assert.match(page, /activeWorkOrderActionLabel\(conflict, sameBranch\)/);
   assert.match(page, /Pelanggan harus diisi/);
-  assert.match(page, /Boolean\(editingWO\.invoiceId\) \|\| \(statusLabel\(editingWO\.status\) === 'Lost Sales' && !customerVehicleCorrectionUnlocked\)/);
+  assert.match(page, /Boolean\(editingWO && Boolean\(editingWO\.invoiceId\)\)/);
+  assert.doesNotMatch(page, /statusLabel\(editingWO\.status\) === 'Lost Sales' && !customerVehicleCorrectionUnlocked/);
   assert.match(page, /AccurateFormActionRail/);
   assert.match(page, /title: 'Cetak \/ simpan sebagai'/);
   assert.match(page, /title: 'Lain-lain'/);
@@ -1206,9 +1207,9 @@ test('Closed dan status lama selalu memakai label baku Lost Sales', () => {
 test('semua jalur buka WO memakai form Data Baru sebagai kanvas baku', () => {
   const page = source('src/pages/WorkOrders.tsx');
 
-  assert.match(page, /const openWorkOrderStandard = \(wo: WorkOrder\) => \{[\s\S]*?handleOpenModal\(wo, true, readOnly\)/);
+  assert.match(page, /const openWorkOrderStandard = \(wo: WorkOrder\) => \{[\s\S]*?handleOpenModal\(wo, true, false\)/);
   assert.doesNotMatch(page, /const openWorkOrderStandard = \(wo: WorkOrder\) => \{[\s\S]*?if \(readOnly\) \{\s*openDetailTab\(wo\)/);
-  assert.match(page, /workOrderViewOnly \|\| \(editingWO/);
+  assert.match(page, /workOrderViewOnly \|\| \(!editingWO && isAutoRegistering\)/);
   assert.match(page, />Pembayaran \/ Saldo<\/button>/);
 });
 
