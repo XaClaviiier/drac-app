@@ -11,6 +11,16 @@ export type UsageRow = {
 
 export type UsageSummary = { usedQty: number; avgPerWeek: number; lastUsedAt: string | null };
 
+/** Query rentang untuk inventory-reports/usage: 'all' = total keseluruhan, selain itu N hari terakhir termasuk hari ini. */
+export function usageRangeQuery(period: 'all' | '30' | '90' | '365', today = new Date()): string {
+  if (period === 'all') return 'all=1';
+  const pad = (value: number) => String(value).padStart(2, '0');
+  const format = (date: Date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+  const from = new Date(today);
+  from.setDate(from.getDate() - (Number(period) - 1));
+  return `dateFrom=${format(from)}&dateTo=${format(today)}`;
+}
+
 /** Pemakaian per barang untuk satu cabang, atau dijumlahkan semua cabang bila `branchId` = 'ALL'. */
 export function usageForBranch(rows: UsageRow[], branchId: string): Map<string, UsageSummary> {
   const result = new Map<string, UsageSummary>();

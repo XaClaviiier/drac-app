@@ -61,7 +61,7 @@ test('red stock follows the branch minimum, falling back to the global one', () 
 });
 
 test('usage column is optional: labelled, not default, and legacy preferences stay intact', () => {
-  assert.equal(itemColumnLabels.used90d, 'Terpakai 90 hari');
+  assert.equal(itemColumnLabels.used90d, 'Terjual/Terpakai');
   assert.equal(defaultItemColumns.includes('used90d'), false);
   assert.deepEqual(restoreItemColumns(['name', 'used90d', 'actions']), ['name', 'used90d', 'actions']);
   assert.deepEqual(restoreItemColumns(['name', 'actions'], true).includes('used90d'), false);

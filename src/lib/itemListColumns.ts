@@ -12,7 +12,7 @@ export const itemColumnLabels: Record<ItemColumn, string> = {
   price: 'Harga Jual',
   stock: 'KTS/Stok',
   minimumStock: 'Min. Stok',
-  used90d: 'Terpakai 90 hari',
+  used90d: 'Terjual/Terpakai',
   unit: 'Satuan',
   brand: 'Merek',
   purchasePrice: 'Harga Beli',

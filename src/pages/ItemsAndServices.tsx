@@ -20,7 +20,7 @@ import { ITEM_COMPATIBILITY_TEMPLATES } from '../lib/itemCompatibilityTemplates'
 import { stockMovementSource } from '../lib/stockMovementSource';
 import { itemMinimumStock, itemStockForBranch } from '../lib/itemStock';
 import { effectiveMinimum, isBelowBranchMinimum } from '../lib/reorderRules';
-import { branchMinimumInputs, branchMinimumsPayload, usageForBranch, validateBranchMinimumInputs, type BranchMinimumInput, type UsageRow } from '../lib/itemUsage';
+import { branchMinimumInputs, branchMinimumsPayload, usageForBranch, usageRangeQuery, validateBranchMinimumInputs, type BranchMinimumInput, type UsageRow } from '../lib/itemUsage';
 import { defaultItemColumns, defaultItemColumnWidths, itemColumnLabels, restoreItemColumns, type ItemColumn } from '../lib/itemListColumns';
 
 const allItemTypes: ItemType[] = ['Persediaan', 'Jasa', 'Non Persediaan', 'Group'];
@@ -166,6 +166,7 @@ export default function ItemsAndServices() {
   const [filterType, setFilterType] = useState(stockCardMode ? 'Persediaan' : '');
   const [filterBrand, setFilterBrand] = useState('');
   const [filterStock, setFilterStock] = useState('');
+  const [usagePeriod, setUsagePeriod] = useState<'all' | '30' | '90' | '365'>('all');
   const [compactMobile, setCompactMobile] = useState(true);
   const [showPrintOptions, setShowPrintOptions] = useState(false);
   const [printOrientation, setPrintOrientation] = useState<'portrait' | 'landscape'>('landscape');
@@ -331,6 +332,7 @@ export default function ItemsAndServices() {
 
   // Master barang bersifat global. Hanya saldo stok yang mengikuti cabang aktif.
   const displayStock = (item: Item) => itemStockForBranch(item, currentBranchId);
+  const usagePeriodSuffix = usagePeriod === 'all' ? ' (total)' : ` (${usagePeriod}h)`;
   const usageByItem = useMemo(() => usageForBranch(usageRows, currentBranchId), [usageRows, currentBranchId]);
   const branchMinimum = (item: Item) => effectiveMinimum(item, currentBranchId).minimum;
   const stockColor = (item: Item) => isBelowBranchMinimum(item, currentBranchId, displayStock(item)) ? 'text-red-600' : 'text-black';
@@ -426,11 +428,11 @@ export default function ItemsAndServices() {
   useEffect(() => {
     if (!hasPermission('report:inventory')) { setUsageRows([]); return; }
     let active = true;
-    void api.get<{ rows: UsageRow[] }>('inventory-reports/usage?branchId=ALL').then(response => {
+    void api.get<{ rows: UsageRow[] }>(`inventory-reports/usage?branchId=ALL&${usageRangeQuery(usagePeriod)}`).then(response => {
       if (active && response.success && response.data) setUsageRows(response.data.rows || []);
     });
     return () => { active = false; };
-  }, [currentUser?.id, data.items.length]);
+  }, [currentUser?.id, data.items.length, usagePeriod]);
 
   const openItemModal = (item?: Item) => {
     setItemFormTab(item && stockCardMode ? 'movement' : 'general');
@@ -791,7 +793,7 @@ export default function ItemsAndServices() {
     };
     const numericColumns = new Set<ItemColumn>(['stock', 'minimumStock', 'used90d', 'purchasePrice', 'price']);
     const headers = printableColumns.map(column => (
-      `<th class="${numericColumns.has(column) ? 'numeric' : ''}">${escapeHtml(column === 'code' ? 'Kode Barang' : itemColumnLabels[column])}</th>`
+      `<th class="${numericColumns.has(column) ? 'numeric' : ''}">${escapeHtml(column === 'code' ? 'Kode Barang' : column === 'used90d' ? `Terjual/Terpakai${usagePeriodSuffix}` : itemColumnLabels[column])}</th>`
     )).join('');
     const itemRow = (item: Item) => `<tr>${printableColumns.map(column => (
       `<td class="${numericColumns.has(column) ? 'numeric' : ''}${column === 'stock' ? isBelowBranchMinimum(item, currentBranchId, displayStock(item)) ? ' stock-low' : ' stock-normal' : ''}">${escapeHtml(columnValue(item, column))}</td>`
@@ -1389,6 +1391,7 @@ export default function ItemsAndServices() {
         filters={<>
             <label>Status<select aria-label="Status" value={filterActive} onChange={(e) => setFilterActive(e.target.value)}><option value="all">Semua status</option><option value="active">Aktif</option><option value="inactive">Nonaktif</option></select></label>
             <label>Merek<select aria-label="Merek" value={filterBrand} onChange={(e) => setFilterBrand(e.target.value)}><option value="">Semua merek</option>{brands.map((brand) => <option key={brand} value={brand}>{brand}</option>)}</select></label>
+            <label>Periode terjual<select aria-label="Periode terjual" value={usagePeriod} onChange={(e) => setUsagePeriod(e.target.value as typeof usagePeriod)}><option value="all">Semua (total)</option><option value="30">30 hari terakhir</option><option value="90">90 hari terakhir</option><option value="365">1 tahun terakhir</option></select></label>
             <label>Stok<select aria-label="Stok" value={filterStock} onChange={(e) => setFilterStock(e.target.value)}><option value="">Semua stok</option><option value="stok=0">Stok = 0</option><option value="stok!=0">Stok ≠ 0</option><option value="stok=1">Stok = 1</option><option value="stok>0">Stok &gt; 0</option><option value="stok<0">Stok &lt; 0</option><option value="stok<=1">Stok ≤ 1</option></select></label>
         </>}
         actions={<>
@@ -1431,7 +1434,7 @@ export default function ItemsAndServices() {
         <table style={{minWidth: tableMinWidth}}>
           <colgroup><col style={{width: 40}}/>{itemTableColumns.map(column => <col key={column} style={{width: columnWidths[column]}}/>)}</colgroup>
           <thead><tr><th scope="col" aria-label="Isi paket"/>
-            {itemTableColumns.map(column => <InventoryColumnHeader key={column} column={column} label={column === 'code' ? 'Kode Barang' : itemColumnLabels[column]}
+            {itemTableColumns.map(column => <InventoryColumnHeader key={column} column={column} label={column === 'code' ? 'Kode Barang' : column === 'used90d' ? `Terjual/Terpakai${usagePeriodSuffix}` : itemColumnLabels[column]}
               className={['price', 'purchasePrice', 'stock', 'minimumStock', 'used90d'].includes(column) ? 'numeric' : undefined}
               sort={sortConfig} onMove={moveColumn} onResize={beginColumnResize} onResetWidth={resetColumnWidth}
               onSort={column === 'actions' ? undefined : key => setSortConfig(current => ({key, direction: current.key === key && current.direction === 'asc' ? 'desc' : 'asc'}))}/>)}

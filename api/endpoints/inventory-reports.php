@@ -74,9 +74,10 @@ try {
         require_once __DIR__.'/../inventory-usage-report.php';
         // Default 90 hari terakhir; rentang dibatasi 1 tahun agar query tetap ringan.
         $dateTo = trim((string)($_GET['dateTo'] ?? '')) !== '' ? itemUsageDate($_GET['dateTo']) : date('Y-m-d');
-        $dateFrom = trim((string)($_GET['dateFrom'] ?? '')) !== '' ? itemUsageDate($_GET['dateFrom']) : date('Y-m-d', strtotime($dateTo . ' -89 days'));
+        $allTime = ($_GET['all'] ?? '') === '1';
+        $dateFrom = $allTime ? '2000-01-01' : (trim((string)($_GET['dateFrom'] ?? '')) !== '' ? itemUsageDate($_GET['dateFrom']) : date('Y-m-d', strtotime($dateTo . ' -89 days')));
         if ($dateFrom > $dateTo) throw new InvalidArgumentException('Tanggal awal harus sebelum atau sama dengan tanggal akhir');
-        if (strtotime($dateTo) - strtotime($dateFrom) > 366 * 86400) throw new InvalidArgumentException('Rentang pemakaian maksimal 1 tahun');
+        if (!$allTime && strtotime($dateTo) - strtotime($dateFrom) > 366 * 86400) throw new InvalidArgumentException('Rentang pemakaian maksimal 1 tahun');
         $payload += ['dateFrom' => $dateFrom, 'dateTo' => $dateTo,
             'rows' => inventoryUsageReport($pdo, $warehouses, $warehouseId, $dateFrom, $dateTo)];
     } elseif ($id === 'movements') {
