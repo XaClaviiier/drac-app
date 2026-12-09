@@ -167,7 +167,7 @@ ${(() => {
     ? `<span>${label}: <strong>${escape(value)}</strong></span>` : '';
   const refFields = thermal
     ? `${field('Work order', data.workOrder)}${field('Nota fisik', data.receipt)}`
-    : `${inlineRef('Work order', data.workOrder)}${inlineRef('Nota fisik', data.receipt)}`;
+    : `${clean(data.workOrder) === clean(data.number) ? '' : inlineRef('Work order', data.workOrder)}${inlineRef('Nota fisik', data.receipt)}`;
   const docRefs = refFields ? `<div${thermal ? '' : ' class="doc-refs"'}>${refFields}</div>` : '';
   // A4: plat di baris pertama, merek/model/warna di baris kedua.
   const vehicleDisplay = thermal ? data.vehicle : clean(data.vehicle).split(' · ').map(clean).filter(Boolean).join('\n');
