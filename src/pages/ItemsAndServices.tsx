@@ -1584,15 +1584,15 @@ export default function ItemsAndServices() {
                         {units.map((unit) => <option key={unit} value={unit}>{unit}</option>)}
                       </select>
                       {itemForm.type === 'Persediaan' && <>
-                        <label htmlFor="item-minimum-stock">Stok Minimum (default)</label>
+                        <label htmlFor="item-minimum-stock" className="flex h-9 items-center self-start">Stok Minimum (default)</label>
                         <div>
-                          <div className="flex items-center gap-2"><input id="item-minimum-stock" type="number" min="0" max="2147483647" step="1" value={itemForm.minimumStock > 0 ? itemForm.minimumStock : ''} placeholder="Kosongkan jika tidak dipantau" onChange={event => setItemForm({ ...itemForm, minimumStock: event.target.value === '' ? 0 : Number(event.target.value) })} className="h-9 w-72 rounded border border-slate-300 bg-white px-3 text-right tabular-nums" /><span className="text-sm text-slate-600">{itemForm.unit}</span></div>
-                          <p className="mt-1 text-xs text-slate-600">Dipakai semua cabang yang tidak punya pengaturan sendiri di bawah. Bila kosong, barang tidak masuk laporan Stok Kurang. Stok di bawah atau sama dengan angka ini berwarna merah.</p>
-                        </div>
-                        <label htmlFor="item-target-stock">Target Stok (default)</label>
-                        <div>
-                          <div className="flex items-center gap-2"><input id="item-target-stock" type="number" min="0" max="2147483647" step="1" value={itemForm.targetStock ?? ''} placeholder="Opsional" onChange={event => setItemForm({ ...itemForm, targetStock: event.target.value === '' ? null : Number(event.target.value) })} className="h-9 w-72 rounded border border-slate-300 bg-white px-3 text-right tabular-nums" /><span className="text-sm text-slate-600">{itemForm.unit}</span></div>
-                          <p className="mt-1 text-xs text-slate-600">Stok yang ingin dicapai saat memesan ulang. Dipakai semua cabang tanpa target sendiri. Bila kosong, saran pesan mengisi sampai minimum.</p>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <input id="item-minimum-stock" type="number" min="0" max="2147483647" step="1" value={itemForm.minimumStock > 0 ? itemForm.minimumStock : ""} placeholder="Opsional" onChange={event => setItemForm({ ...itemForm, minimumStock: event.target.value === "" ? 0 : Number(event.target.value) })} className="h-9 w-32 rounded border border-slate-300 bg-white px-3 text-right text-sm tabular-nums text-slate-900" />
+                            <label htmlFor="item-target-stock" className="ml-2 text-sm">Target</label>
+                            <input id="item-target-stock" type="number" min="0" max="2147483647" step="1" value={itemForm.targetStock ?? ""} placeholder="Opsional" onChange={event => setItemForm({ ...itemForm, targetStock: event.target.value === "" ? null : Number(event.target.value) })} className="h-9 w-32 rounded border border-slate-300 bg-white px-3 text-right text-sm tabular-nums text-slate-900" />
+                            <span className="text-sm text-slate-600">{itemForm.unit}</span>
+                          </div>
+                          <p className="mt-1 text-xs text-slate-600">Target: stok tujuan saat pesan ulang</p>
                         </div>
                       </>}
                     </div>
@@ -1609,20 +1609,20 @@ export default function ItemsAndServices() {
                     </div>
                         {itemForm.type === "Persediaan" && formBranches.length > 0 && <div className="mt-6">
                           <p className="mb-1 text-sm font-medium text-slate-800">Minimum per cabang (opsional)</p>
-                          <p className="mb-2 text-xs text-slate-600">Kosongkan minimum atau target untuk memakai default. Isi 0 pada minimum bila barang tidak dipantau di cabang itu. Target dipakai untuk saran jumlah pesan.</p>
+                          <p className="mb-2 text-xs text-slate-600">Isi untuk minimum stok masing masing cabang</p>
                           <div className="app-table-scroll overflow-x-auto rounded border border-slate-300">
                             <table className="w-full border-collapse text-sm">
-                              <thead className="bg-[#637c93] text-left text-white"><tr><th className="px-3 py-2">Cabang</th><th className="px-3 py-2 text-right">Minimum</th><th className="px-3 py-2 text-right">Target</th><th className="px-3 py-2 text-right">Terpakai 90 hari</th><th className="px-3 py-2 text-right">Rata-rata/minggu</th></tr></thead>
+                              <thead className="bg-[#637c93] text-left text-white"><tr><th className="px-2 py-2">Cabang</th><th className="px-2 py-2 text-right">Minimum</th><th className="px-2 py-2 text-right">Target</th><th className="px-2 py-2 text-right leading-tight">Terpakai<br />90 hari</th><th className="px-2 py-2 text-right leading-tight">Rata-rata<br />/minggu</th></tr></thead>
                               <tbody>{branchMinimumForm.map(input => {
                                 const branch = formBranches.find(entry => entry.id === input.branchId);
                                 const usage = editingItem ? usageRows.find(row => row.itemId === editingItem.id && row.branchId === input.branchId) : undefined;
                                 const update = (patch: Partial<BranchMinimumInput>) => setBranchMinimumForm(rows => rows.map(row => row.branchId === input.branchId ? { ...row, ...patch } : row));
                                 return <tr key={input.branchId} className="border-b border-slate-200 odd:bg-white even:bg-slate-50">
-                                  <td className="px-3 py-2 font-medium text-slate-900">{branch?.name || input.branchId}</td>
-                                  <td className="px-3 py-2 text-right"><input aria-label={`Minimum ${branch?.name || input.branchId}`} type="number" min="0" max="2147483647" step="1" inputMode="numeric" value={input.minimum} placeholder="default" onChange={event => update({ minimum: event.target.value })} className="h-8 w-28 rounded border border-slate-300 bg-white px-2 text-right tabular-nums" /></td>
-                                  <td className="px-3 py-2 text-right"><input aria-label={`Target ${branch?.name || input.branchId}`} type="number" min="0" max="2147483647" step="1" inputMode="numeric" value={input.target} placeholder="default" onChange={event => update({ target: event.target.value })} className="h-8 w-28 rounded border border-slate-300 bg-white px-2 text-right tabular-nums" /></td>
-                                  <td className="px-3 py-2 text-right tabular-nums">{editingItem ? (usage?.usedQty ?? 0) : '—'}</td>
-                                  <td className="px-3 py-2 text-right tabular-nums">{editingItem ? (usage?.avgPerWeek ?? 0) : '—'}</td>
+                                  <td className="px-2 py-2 font-medium text-slate-900">{branch?.name || input.branchId}</td>
+                                  <td className="px-2 py-2 text-right"><input aria-label={`Minimum ${branch?.name || input.branchId}`} type="number" min="0" max="2147483647" step="1" inputMode="numeric" value={input.minimum} placeholder="default" onChange={event => update({ minimum: event.target.value })} className="h-8 w-20 rounded border border-slate-300 bg-white px-2 text-right tabular-nums" /></td>
+                                  <td className="px-2 py-2 text-right"><input aria-label={`Target ${branch?.name || input.branchId}`} type="number" min="0" max="2147483647" step="1" inputMode="numeric" value={input.target} placeholder="default" onChange={event => update({ target: event.target.value })} className="h-8 w-20 rounded border border-slate-300 bg-white px-2 text-right tabular-nums" /></td>
+                                  <td className="px-2 py-2 text-right tabular-nums">{editingItem ? (usage?.usedQty ?? 0) : '—'}</td>
+                                  <td className="px-2 py-2 text-right tabular-nums">{editingItem ? (usage?.avgPerWeek ?? 0) : '—'}</td>
                                 </tr>;
                               })}</tbody>
                             </table>
