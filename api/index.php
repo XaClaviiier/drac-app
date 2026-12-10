@@ -22,7 +22,6 @@ try {
     ensureApiSupportTablesVersioned($pdo, 'api_support_20260910_coa_details_v1');
     ensureApiSupportTablesVersioned($pdo, 'api_support_20261209_work_order_quotation_note_v1');
     runVersionedApiBootstrap($pdo, 'api_support_20261116_branch_usage_account_mapping_v1', 'ensureBranchUsageAccountMappingSchema');
-    ensureCashAccountDetails($pdo);
     runVersionedApiBootstrap($pdo, 'api_support_20261116_item_usage_schema_v1', 'ensureItemUsageSchema');
     // v2 juga memperbaiki role pegawai yang sudah ada agar dapat mengisi dan
     // mem-posting Pemakaian Barang tanpa memberi akses koreksi HPP.
@@ -54,6 +53,9 @@ try {
     if (!in_array('idx_journal_party', $journalIndexes, true)) $pdo->exec("CREATE INDEX idx_journal_party ON journal_entries (party_type, party_id)");
     $pdo->exec("CREATE TABLE IF NOT EXISTS journal_lines (id VARCHAR(64) PRIMARY KEY,journal_id VARCHAR(64) NOT NULL,account_id VARCHAR(64) NOT NULL,debit DECIMAL(18,2) NOT NULL DEFAULT 0,credit DECIMAL(18,2) NOT NULL DEFAULT 0,memo VARCHAR(500) NULL,INDEX idx_journal_line_journal(journal_id),INDEX idx_journal_line_account(account_id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
     $pdo->exec("CREATE TABLE IF NOT EXISTS journal_postings (id VARCHAR(64) PRIMARY KEY,journal_id VARCHAR(64) NOT NULL,source_type VARCHAR(40) NOT NULL,source_id VARCHAR(64) NULL,posting_key VARCHAR(60) NOT NULL,status VARCHAR(20) NOT NULL DEFAULT 'Posted',created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,UNIQUE KEY uq_journal_posting(source_type,source_id,posting_key)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    // Perbaikan akun kas membaca journal_lines, jadi harus setelah tabel jurnal dibuat
+    // (database baru) dan sebelum migrasi ledger pembayaran yang memakai pemetaannya.
+    ensureCashAccountDetails($pdo);
     runVersionedApiBootstrap($pdo, 'api_support_20261013_customer_payment_ledger_v1', static function(PDO $pdo): void {
         $pdo->beginTransaction();
         try {
