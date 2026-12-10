@@ -49,9 +49,13 @@ function autoCloseExpiredDiagnoses(PDO $pdo, ?DateTimeImmutable $now = null): in
  */
 function autoCloseDue(string $stampFile, ?int $now = null, int $interval = 300): bool {
     $now = $now ?? time();
+    // PHP < 8.3.19 tidak membersihkan cache stat setelah touch() (bug #72666),
+    // jadi mtime dibaca segar dan cache dibersihkan lagi setelah stempel ditulis.
+    clearstatcache(true, $stampFile);
     $last = is_file($stampFile) ? (int)@filemtime($stampFile) : 0;
     if ($last > 0 && ($now - $last) < $interval) return false;
     @touch($stampFile, $now);
+    clearstatcache(true, $stampFile);
     return true;
 }
 
