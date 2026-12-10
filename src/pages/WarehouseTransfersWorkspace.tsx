@@ -13,6 +13,7 @@ import AccurateDocumentSideTabs from '../components/AccurateDocumentSideTabs';
 import './WarehouseTransfersWorkspace.css';
 import { InventoryDocumentTable, InventoryListToolbar, matchesInventoryPeriod, useInventoryColumns, useInventoryPeriod } from '../components/InventoryList';
 import { transferWorkspacePrefix,readTransferWorkspace,writeTransferWorkspace } from '../lib/transferWorkspaceSession';
+import useAccurateDialogs from '../hooks/useAccurateDialogs';
 
 type Process='Kirim Barang'|'Terima Barang';
 type TransferItem={itemId:string;itemCode:string;itemName:string;categoryName:string;unit:string;qtySent:number;qtyReceived:number};
@@ -88,7 +89,7 @@ export default function WarehouseTransfersWorkspace(){
  return <WarehouseTransferSession key={workspaceKey} workspaceKey={workspaceKey}/>;
 }
 function WarehouseTransferSession({workspaceKey}:{workspaceKey:string}){
- const{data,currentBranchId,currentUser,refreshData,hasPermission}=useApp();
+ const{data,currentBranchId,currentUser,refreshData,hasPermission}=useApp();const{askAccurateConfirmation,accurateDialogs}=useAccurateDialogs();
  const navigate=useNavigate();
  const [searchParams,setSearchParams]=useSearchParams();
  const requestedTransfer=searchParams.get('view');
@@ -190,9 +191,9 @@ function WarehouseTransferSession({workspaceKey}:{workspaceKey:string}){
  const newTransfer=()=>openEditor(createEditor(userId,activeWarehouse?.id||''));
  const chooseTransfer=(transfer:Transfer)=>openEditor(createEditor(userId,transfer.sourceWarehouseId,transfer));
  const resetDocument=(transfer:Transfer)=>changeEditor(()=>createEditor(userId,transfer.sourceWarehouseId,transfer));
- const closeTab=(tab:Editor)=>{
+ const closeTab=async(tab:Editor)=>{
    const id=tabId(tab);
-   if(hasChanges(tab,userId) && !window.confirm('Buang isian yang belum disimpan pada '+(tab.selectedTransfer?.transferNumber||'Data Baru')+'?'))return;
+   if(hasChanges(tab,userId) && !await askAccurateConfirmation({title:'Perubahan Belum Disimpan',message:'Buang isian yang belum disimpan pada '+(tab.selectedTransfer?.transferNumber||'Data Baru')+'?',confirmLabel:'Buang'}))return;
    if(id===session.active)clearPopups();
    setSession(current=>{
      const index=current.tabs.findIndex(value=>tabId(value)===id);
@@ -216,9 +217,9 @@ function WarehouseTransferSession({workspaceKey}:{workspaceKey:string}){
    setSession(current=>({active:'doc:'+savedId,tabs:current.tabs.filter(tab=>tab.selectedTransfer?.id!==savedId).map(tab=>tabId(tab)==='new'?createEditor(userId,savedDoc.sourceWarehouseId,savedDoc):tab)}));
    await Promise.all([load(),refreshData()])};
  const receive=async()=>{if(!selectedTransfer)return;const receiver=data.users.find(item=>item.id===(form.sentById||currentUser?.id));const items=selectedTransfer.items.filter(item=>(receiveQty[item.itemId]||0)>0).map(item=>({itemId:item.itemId,qtyReceived:receiveQty[item.itemId]}));const result=await api.update('warehouse-transfers',selectedTransfer.id,{action:'receive',receivedById:receiver?.id||currentUser?.id,receivedByName:receiver?.name||currentUser?.name,items});if(!result.success)return alert(result.message||'Penerimaan gagal');setReceiveQty({});setMessage('Transfer berhasil diterima.');const [updated]=await Promise.all([load(),refreshData()]);const saved=updated.find(item=>item.id===selectedTransfer.id);if(saved)resetDocument(saved)};
- const sendDraft=async(transfer:Transfer)=>{if(!confirm(`Kirim transfer ${transfer.transferNumber}? Stok gudang asal akan berkurang.`))return;const result=await api.update('warehouse-transfers',transfer.id,{action:'send',sentById:currentUser?.id});if(!result.success)return alert(result.message||'Draft gagal dikirim');setMessage(`${transfer.transferNumber} berhasil dikirim.`);await Promise.all([load(),refreshData()])};
+ const sendDraft=async(transfer:Transfer)=>{if(!await askAccurateConfirmation({title:'Kirim Transfer',message:`Kirim transfer ${transfer.transferNumber}? Stok gudang asal akan berkurang.`,confirmLabel:'Kirim'}))return;const result=await api.update('warehouse-transfers',transfer.id,{action:'send',sentById:currentUser?.id});if(!result.success)return alert(result.message||'Draft gagal dikirim');setMessage(`${transfer.transferNumber} berhasil dikirim.`);await Promise.all([load(),refreshData()])};
  const cancel=async(transfer:Transfer)=>{const reason=prompt(`Alasan pembatalan ${transfer.transferNumber}:`)?.trim();if(!reason)return;const result=await api.update('warehouse-transfers',transfer.id,{action:'cancel',reason});if(!result.success)return alert(result.message||'Transfer gagal dibatalkan');setMessage(`${transfer.transferNumber} dibatalkan.`);await Promise.all([load(),refreshData()])};
- const remove=async(transfer:Transfer)=>{if(!confirm(`Hapus Draft ${transfer.transferNumber}?`))return;const result=await api.remove('warehouse-transfers',transfer.id);if(!result.success)return alert(result.message||'Draft gagal dihapus');setMessage(`${transfer.transferNumber} dihapus.`);await load()};
+ const remove=async(transfer:Transfer)=>{if(!await askAccurateConfirmation({title:'Konfirmasi Penghapusan',message:`Hapus Draft ${transfer.transferNumber}?`,confirmLabel:'Hapus',destructive:true}))return;const result=await api.remove('warehouse-transfers',transfer.id);if(!result.success)return alert(result.message||'Draft gagal dihapus');setMessage(`${transfer.transferNumber} dihapus.`);await load()};
  const newShipment = !selectedTransfer && process === 'Kirim Barang' && hasPermission('item:create');
  const inBranch = (id: string) => currentBranchId === 'ALL'
    ? Boolean(currentUser?.isOwner || currentUser?.branchId === id || currentUser?.branchIds?.includes(id))
@@ -258,7 +259,7 @@ function WarehouseTransferSession({workspaceKey}:{workspaceKey:string}){
    popup.print();
  };
  const users=data.users.filter(user=>user.isActive&&(user.branchId===activeBranchId||user.branchIds?.includes(activeBranchId)||user.isOwner));
- return <div className={view === 'list' ? 'app-module-page inventory-list-page' : 'app-module-page'} aria-busy={busy}>
+ return <div className={view === 'list' ? 'app-module-page inventory-list-page' : 'app-module-page'} aria-busy={busy}>{accurateDialogs}
   <DocumentTabBar label="Tab Transfer Antar Gudang" activeKey={session.active}>
     <button type="button" aria-label="Daftar Transfer Gudang" title="Daftar Transfer Gudang" disabled={busy}
       aria-current={view==='list'?'page':undefined} className={`${ui.childListTab} !sticky left-0 !z-10`} onClick={()=>activate('list')}><List size={20}/></button>

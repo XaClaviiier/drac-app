@@ -12,6 +12,7 @@ import { receiptDeliveryLabel, receiptDeliveryOptions } from '../lib/goodsReceip
 import ReceiptSupplierSelect from '../components/ReceiptSupplierSelect';
 import { receiptDateLabel, receiptDescription, receiptQuantitySummary, receiptStatusLabel } from '../lib/goodsReceiptPresentation';
 import { buildGoodsReceiptListPrintHtml, defaultReceiptColumns, receiptColumnLabels, type ReceiptColumn } from '../lib/goodsReceiptListPrint';
+import useAccurateDialogs from '../hooks/useAccurateDialogs';
 
 const receiptListWidths: Record<ReceiptColumn, number> = {
   number: 138, date: 102, notes: 200, receivedBy: 142, itemCount: 142, warehouse: 145, status: 94, supplier: 142,
@@ -31,6 +32,7 @@ export default function GoodsReceiptPage({ mode = 'receipt', visible = true, tab
     addPurchaseInvoice, generatePurchaseInvoiceNumber,
     currentBranchId, hasPermission, currentUser, addItem, refreshData,
   } = useApp();
+  const { askAccurateConfirmation, accurateDialogs } = useAccurateDialogs();
   const receiptColumnStorageKey = `drac.receipts.columns.v2.${currentUser?.id || currentUser?.username || 'default'}`;
 
   const [search, setSearch] = useState('');
@@ -176,7 +178,7 @@ export default function GoodsReceiptPage({ mode = 'receipt', visible = true, tab
     if (!invoiceReceipt) return;
     if (invoiceForm.items.length === 0) { window.alert('Tidak ada item untuk difakturkan'); return; }
     if (invoiceForm.items.some(it => it.unitPrice <= 0)) {
-      if (!window.confirm('Ada barang dengan harga 0. Lanjutkan?')) return;
+      if (!await askAccurateConfirmation({ title: 'Harga Barang Rp0', message: 'Ada barang dengan harga 0. Lanjutkan?', confirmLabel: 'Lanjutkan' })) return;
     }
     const branchId = invoiceReceipt.branchId;
     const payload: PurchaseInvoice = {
@@ -383,7 +385,7 @@ export default function GoodsReceiptPage({ mode = 'receipt', visible = true, tab
     await refreshData();
   };
 
-  const handleDelete = (r: GoodsReceipt) => {
+  const handleDelete = async (r: GoodsReceipt) => {
     if (r.status === 'Difakturkan' || r.status === 'Sebagian') {
       window.alert(`Tidak bisa dihapus. Penerimaan ${r.receiptNumber} sudah difakturkan.`);
       return;
@@ -391,11 +393,11 @@ export default function GoodsReceiptPage({ mode = 'receipt', visible = true, tab
     const msg = r.status === 'Diterima'
       ? `Hapus penerimaan ${r.receiptNumber}? Stok akan dikurangi kembali.`
       : `Hapus penerimaan ${r.receiptNumber}?`;
-    if (window.confirm(msg)) deleteGoodsReceipt(r.id);
+    if (await askAccurateConfirmation({ title: 'Konfirmasi Penghapusan', message: msg, confirmLabel: 'Hapus', destructive: true })) deleteGoodsReceipt(r.id);
   };
 
-  const handleReceive = (r: GoodsReceipt) => {
-    if (window.confirm(`Terima barang ${r.receiptNumber}? Stok akan otomatis bertambah.`)) receiveGoods(r.id);
+  const handleReceive = async (r: GoodsReceipt) => {
+    if (await askAccurateConfirmation({ title: 'Terima Barang', message: `Terima barang ${r.receiptNumber}? Stok akan otomatis bertambah.`, confirmLabel: 'Terima' })) receiveGoods(r.id);
   };
 
   const statusColors: Record<string, string> = {
@@ -435,6 +437,7 @@ export default function GoodsReceiptPage({ mode = 'receipt', visible = true, tab
 
   return (
     <div className={visible ? "app-module-page inventory-list-page" : "hidden"}>
+      {accurateDialogs}
       {tabs ?? <DocumentTabBar label="Tab Daftar Penerimaan" activeKey="list"><div aria-current="page" className="app-child-list-tab" title="Daftar Penerimaan"><List size={20}/></div></DocumentTabBar>}
       <section className="app-fill-stack">
         <InventoryListToolbar name="Penerimaan Barang" {...period} search={search} onSearch={setSearch}

@@ -17,6 +17,7 @@ import {
 import { buildWorkOrderAttentionItems, countWorkOrderAttentionByKind } from '../lib/workOrderAttention';
 
 import { workOrderDay, witaDate, witaMinute, type DailySegment } from '../lib/workOrderTimelineHistory';
+import useAccurateDialogs from '../hooks/useAccurateDialogs';
 
 type BoardStageKey = TimelineStageKey | 'done';
 type Segment = DailySegment;
@@ -72,6 +73,7 @@ export default function WorkOrderTimeline() {
     data, currentBranchId, currentUser, hasPermission, isLoading, refreshData,
     changeWorkOrderStatus, changeWorkOrderTimelineStage, changeWorkOrderOverTime,
   } = useApp();
+  const { askAccurateConfirmation, accurateDialogs } = useAccurateDialogs();
   const [date, setDate] = useState(localDateKey());
   const [selectedId, setSelectedId] = useState('');
   const [stageFilter, setStageFilter] = useState<BoardStageKey | null>(null);
@@ -230,9 +232,9 @@ export default function WorkOrderTimeline() {
     setActionBusy(false);
     if (!result.ok) window.alert(result.message || 'Konfirmasi progress gagal disimpan.');
   };
-  const completeSelectedWorkOrder = () => {
+  const completeSelectedWorkOrder = async () => {
     if (!selected || actionBusy) return;
-    const confirmed = window.confirm([
+    const confirmed = await askAccurateConfirmation({ title: 'Selesaikan Pekerjaan', confirmLabel: 'Selesaikan', message: [
       'Selesaikan pekerjaan ini?',
       '',
       'Pastikan sebelum melanjutkan:',
@@ -240,7 +242,7 @@ export default function WorkOrderTimeline() {
       '✓ Hasil pengukuran dan catatan sudah lengkap',
       '✓ Pemeriksaan akhir sudah dilakukan',
       '✓ Kendaraan siap diserahkan',
-    ].join('\n'));
+    ].join('\n') });
     if (confirmed) void setCoreStatus('Selesai');
   };
 
@@ -414,6 +416,7 @@ export default function WorkOrderTimeline() {
 
   return (
     <div className="min-w-0 space-y-3">
+      {accurateDialogs}
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-gray-400">

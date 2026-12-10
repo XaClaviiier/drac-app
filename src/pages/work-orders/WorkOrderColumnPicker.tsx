@@ -1,4 +1,4 @@
-import { Settings2, X } from 'lucide-react';
+import { SlidersHorizontal, X } from 'lucide-react';
 import { COMPACT_WORK_ORDER_COLUMNS, DEFAULT_WORK_ORDER_COLUMNS, WORK_ORDER_COLUMNS, type WorkOrderColumnKey } from './workOrderListColumns';
 
 interface WorkOrderColumnPickerProps {
@@ -15,8 +15,8 @@ interface WorkOrderColumnPickerProps {
 export default function WorkOrderColumnPicker({ open, isColumnVisible, onToggleOpen, onClose, onToggleColumn, onShowColumns, onResetLayout }: WorkOrderColumnPickerProps) {
   return (
     <div className="relative flex-shrink-0" tabIndex={-1} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) onClose(); }}>
-      <button type="button" onClick={onToggleOpen} className={`inline-flex h-9 w-9 items-center justify-center rounded border ${open ? 'border-blue-500 bg-blue-50 text-blue-700' : 'border-gray-300 bg-white text-gray-600 hover:bg-gray-50'}`} title="Pilih kolom">
-        <Settings2 className="h-4 w-4" />
+      <button type="button" onClick={onToggleOpen} aria-expanded={open} aria-label="Atur kolom Order Kerja" className="stock-movement-tool-button" title="Pilih kolom">
+        <SlidersHorizontal size={18} />
       </button>
       {open && (
         <div className="absolute right-0 top-[calc(100%+6px)] z-30 w-64 rounded-xl border border-gray-200 bg-white p-3 shadow-xl">

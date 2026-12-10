@@ -65,7 +65,7 @@ test('ringkasan HP WO menampilkan keluhan, layanan, cabang, dan aksi sesuai izin
   assert.match(html, /aria-label="Buka WO-001"/);
   assert.doesNotMatch(html, /aria-label="Edit WO-001"/);
   assert.match(render(WorkOrderMobileList, { ...shared({ canShowAdminRowActions: true }), workOrders: [wo] }), /aria-label="Edit WO-001"/);
-  assert.match(render(WorkOrderMobileList, { ...shared(), workOrders: [] }), /Tidak ada Servis Job/);
+  assert.match(render(WorkOrderMobileList, { ...shared(), workOrders: [] }), /Tidak ada order kerja/);
 });
 
 test('halaman WO memakai komponen daftar desktop dan HP', () => {

@@ -36,7 +36,7 @@ export default function WorkOrderActionRail({
   return (
     <>
       <AccurateFormActionRail
-        ariaLabel="Aksi Work Order"
+        ariaLabel="Aksi Order Kerja"
         className={ui.documentRail}
         save={{
           type: 'button',
@@ -47,8 +47,8 @@ export default function WorkOrderActionRail({
           },
           disabled: workOrderViewOnly || (editingWO ? !editorHasUnsavedChanges : isAutoRegistering),
           title: editingWO
-            ? (editorHasUnsavedChanges ? 'Simpan & Tutup Work Order' : 'Simpan (belum ada perubahan)')
-            : 'Register Work Order',
+            ? (editorHasUnsavedChanges ? 'Simpan & Tutup Order Kerja' : 'Simpan (belum ada perubahan)')
+            : 'Simpan Order Kerja',
         }}
         print={{
           onClick: () => setOpenActionRailMenu(openActionRailMenu === 'print' ? '' : 'print'),
@@ -56,7 +56,7 @@ export default function WorkOrderActionRail({
         }}
         attachment={{
           disabled: true,
-          title: 'Lampiran belum tersedia untuk Work Order',
+          title: 'Lampiran belum tersedia untuk Order Kerja',
         }}
         more={{
           onClick: () => setOpenActionRailMenu(openActionRailMenu === 'more' ? '' : 'more'),
@@ -71,16 +71,16 @@ export default function WorkOrderActionRail({
               ? 'Hapus faktur terlebih dahulu'
               : !isDeletableWorkOrderStatus(editingWO.status)
                 ? `WO berstatus ${workOrderDocumentStatus(editingWO)} tidak dapat dihapus`
-                : 'Hapus Work Order',
+                : 'Hapus Order Kerja',
         } : undefined}
       />
       {openActionRailMenu && <button type="button" aria-label="Tutup menu aksi" onClick={() => setOpenActionRailMenu('')} className="fixed inset-0 z-[55] cursor-default" />}
       {openActionRailMenu === 'print' && (
         <div className="absolute right-[104px] top-[74px] z-[60] w-56 rounded border border-slate-300 bg-white py-1 text-sm shadow-xl">
-          <button type="button" onClick={printEditorWorkOrder} className="block w-full px-3 py-2 text-left hover:bg-blue-50">Cetak Work Order (A4)</button>
+          <button type="button" onClick={printEditorWorkOrder} className="block w-full px-3 py-2 text-left hover:bg-blue-50">Cetak Order Kerja (A4)</button>
           <button type="button" onClick={printEditorQuotation} className="block w-full px-3 py-2 text-left hover:bg-blue-50">Cetak Estimasi (A4)</button>
           <button type="button" onClick={printEditorWorkOrder} className="block w-full px-3 py-2 text-left hover:bg-blue-50">Simpan sebagai PDF</button>
-          {editingWO && <button type="button" onClick={() => { setOpenActionRailMenu(''); shareWorkOrderToWhatsApp(editingWO); }} className="block w-full px-3 py-2 text-left hover:bg-blue-50">Bagikan Work Order</button>}
+          {editingWO && <button type="button" onClick={() => { setOpenActionRailMenu(''); shareWorkOrderToWhatsApp(editingWO); }} className="block w-full px-3 py-2 text-left hover:bg-blue-50">Bagikan Order Kerja</button>}
         </div>
       )}
       {openActionRailMenu === 'more' && (

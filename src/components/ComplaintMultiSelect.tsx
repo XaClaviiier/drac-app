@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Check, Edit, Search, X } from 'lucide-react';
+import { useDismissOnOutside } from '../hooks/useDismissOnOutside';
 
 type ComplaintMultiSelectProps = {
   value: string;
@@ -34,13 +35,7 @@ export default function ComplaintMultiSelect({
     !query.trim() || option.toLocaleLowerCase('id-ID').includes(query.trim().toLocaleLowerCase('id-ID'))
   ));
 
-  useEffect(() => {
-    const closeFromOutside = (event: PointerEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
-    };
-    document.addEventListener('pointerdown', closeFromOutside);
-    return () => document.removeEventListener('pointerdown', closeFromOutside);
-  }, []);
+  useDismissOnOutside(open, rootRef, () => setOpen(false), { focusOut: false, escape: false });
 
   const commit = (entries: string[]) => onChange(entries.join(', '));
   const addValue = (rawValue: string) => {

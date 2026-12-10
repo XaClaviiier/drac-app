@@ -6,6 +6,7 @@ import { useConfigurableTable, type TableSort } from './ConfigurableTable';
 import '../pages/InventoryReports.css';
 import '../pages/StockMovementReport.css';
 import './InventoryList.css';
+import { useDismissOnOutside } from '../hooks/useDismissOnOutside';
 
 export function matchesInventoryPeriod(date: string, from: string, to: string) {
   return !from || (date >= from && date <= (to || from));
@@ -35,7 +36,8 @@ type ToolbarProps = (DateFields | { [K in keyof DateFields]?: never }) & {
   clearFilters: () => void;
   actions: ReactNode;
   tools?: ReactNode;
-  columns: ReactNode;
+  /** Isi menu kolom. Kosongkan bila daftar tidak punya kolom yang bisa diatur. */
+  columns?: ReactNode;
   applyLabel?: string;
   onApply?: () => void;
   applyDisabled?: boolean;
@@ -45,24 +47,19 @@ export function InventoryListToolbar(props: ToolbarProps) {
   const [menu, setMenu] = useState<'filter' | 'columns' | null>(null);
   const filterRef = useRef<HTMLDivElement>(null);
   const columnsRef = useRef<HTMLDivElement>(null);
+  useDismissOnOutside(Boolean(menu), menu === 'filter' ? filterRef : columnsRef, () => setMenu(null), { escape: false });
+  // Escape ditangani sendiri: selain menutup, fokus dikembalikan ke tombol pemicu menu.
   useEffect(() => {
     if (!menu) return;
     const region = (menu === 'filter' ? filterRef : columnsRef).current;
-    const outside = (event: Event) => { if (!region?.contains(event.target as Node)) setMenu(null); };
     const escape = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         setMenu(null);
         region?.querySelector('button')?.focus();
       }
     };
-    document.addEventListener('pointerdown', outside);
-    document.addEventListener('focusin', outside);
     document.addEventListener('keydown', escape);
-    return () => {
-      document.removeEventListener('pointerdown', outside);
-      document.removeEventListener('focusin', outside);
-      document.removeEventListener('keydown', escape);
-    };
+    return () => document.removeEventListener('keydown', escape);
   }, [menu]);
   const clear = () => { props.clearFilters(); setMenu(null); };
   return <div className="inventory-list-toolbar stock-movement-header-shell">
@@ -91,10 +88,10 @@ export function InventoryListToolbar(props: ToolbarProps) {
       <div className="stock-movement-action-left">{props.actions}</div>
       <div className="stock-movement-table-tools">
         {props.tools}
-        <div ref={columnsRef} className="stock-movement-column-settings">
+        {props.columns != null && <div ref={columnsRef} className="stock-movement-column-settings">
           <button type="button" className="stock-movement-tool-button" aria-label={`Atur kolom ${props.name}`} title="Atur kolom yang ditampilkan" aria-expanded={menu === 'columns'} onClick={() => setMenu(menu === 'columns' ? null : 'columns')}><SlidersHorizontal size={18}/></button>
           {menu === 'columns' && <div className="stock-movement-column-menu">{props.columns}</div>}
-        </div>
+        </div>}
         <div className="inventory-list-search-tools">
           <label className="stock-movement-quick-search"><Search size={17}/><input aria-label={`Cari ${props.name}`} title={props.searchHint} placeholder={props.placeholder} value={props.search} onChange={event => props.onSearch(event.target.value)}/></label>
         <output className="stock-movement-record-count" aria-label="Jumlah hasil">{props.count.toLocaleString('id-ID')}</output>

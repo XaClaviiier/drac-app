@@ -7,6 +7,7 @@ import { api } from '../lib/apiClient';
 import { availableTransitions, formatPurchaseRequestText, purchaseRequestStatusLabels } from '../lib/purchaseRequestText';
 import type { PurchaseRequest, PurchaseRequestStatus } from '../types';
 import './InventoryReports.css';
+import useAccurateDialogs from '../hooks/useAccurateDialogs';
 
 type DraftLine = { itemId: string; code: string; name: string; unit: string; quantity: string; note: string };
 
@@ -21,6 +22,7 @@ export default function PurchaseRequestDetail() {
   const { id = '' } = useParams();
   const navigate = useNavigate();
   const { data, hasPermission } = useApp();
+  const { askAccurateConfirmation, accurateDialogs } = useAccurateDialogs();
   const [request, setRequest] = useState<PurchaseRequest | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -64,7 +66,7 @@ export default function PurchaseRequestDetail() {
 
   const changeStatus = async (next: PurchaseRequestStatus) => {
     if (!request) return;
-    if (next === 'cancelled' && !window.confirm(`Batalkan permintaan ${request.requestNumber}? Tindakan ini tidak dapat dibatalkan.`)) return;
+    if (next === 'cancelled' && !await askAccurateConfirmation({ title: 'Batalkan Permintaan', message: `Batalkan permintaan ${request.requestNumber}? Tindakan ini tidak dapat dibatalkan.`, confirmLabel: 'Batalkan Permintaan', destructive: true })) return;
     setBusy(true); setError(''); setNotice('');
     const response = await api.create(`purchase-requests/${encodeURIComponent(request.id)}/status`, { status: next });
     setBusy(false);
@@ -72,7 +74,7 @@ export default function PurchaseRequestDetail() {
   };
 
   const remove = async () => {
-    if (!request || !window.confirm(`Hapus draft ${request.requestNumber}?`)) return;
+    if (!request || !await askAccurateConfirmation({ title: 'Konfirmasi Penghapusan', message: `Hapus draft ${request.requestNumber}?`, confirmLabel: 'Hapus', destructive: true })) return;
     setBusy(true); setError('');
     const response = await api.remove('purchase-requests', request.id);
     setBusy(false);
@@ -84,7 +86,7 @@ export default function PurchaseRequestDetail() {
     supplierName: suppliers.find(supplier => supplier.id === supplierId)?.name ?? request.supplierName,
   }) : '';
 
-  return <div className="inventory-report app-fill-stack">
+  return <div className="inventory-report app-fill-stack">{accurateDialogs}
     <header className="inventory-report-header">
       <div>
         <h1>{request?.requestNumber || 'Permintaan Barang'}</h1>

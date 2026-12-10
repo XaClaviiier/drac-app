@@ -1,11 +1,12 @@
 import { useState, useMemo, useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Wrench, X, FileText, CheckCircle2, ListPlus, Lightbulb } from 'lucide-react';
+import { Wrench, X, FileText, CheckCircle2, List, Lightbulb } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import type { BillingTreatment, Customer, Vehicle, WorkOrder, WorkOrderService } from '../types';
 import { isGoodwill, validBillingTotal, invoiceStatusLabel } from '../lib/billingTreatment';
 import { printSalesDocument } from '../lib/salesInvoicePrint';
 import { localDateKey } from '../lib/date';
+import { lockedBackdateValues, type BackdateValues } from '../lib/backdateLock';
 import { childTabClass, ui } from '../components/ui/interfaceStandards';
 import { DEFAULT_LOST_SALES_REASONS } from '../lib/workOrderRules';
 import type { AccurateDocumentTab } from '../components/AccurateDocumentSideTabs';
@@ -79,7 +80,7 @@ const DEFAULT_WORK_ORDER_DOCUMENT_TAB: AccurateDocumentTab = 'details';
 
 // Kontrak UI WO ini disengaja: tampilan WO baru, buka, dan edit memakai satu
 // kanvas baku. Ubah versinya hanya jika perubahan standar WO memang disetujui.
-const WORK_ORDER_UI_STANDARD_VERSION = 'wo-canonical-2026-12-10';
+const WORK_ORDER_UI_STANDARD_VERSION = 'wo-canonical-2026-12-10b';
 const WO_ENTRY_GUIDANCE_ISSUES = ['Pelanggan harus diisi', 'Kendaraan harus diisi', 'Keluhan pelanggan harus diisi'] as const;
 const OPERATIONAL_TIMELINE_STAGES = {
   diagnosis: { title: 'Diagnosa', tone: 'bg-orange-500' },
@@ -317,6 +318,14 @@ export default function WorkOrders() {
     status: 'Register' as WorkOrder['status'],
   });
   const editorBaselineFingerprint = useRef('');
+  // Tanggal/waktu tersimpan WO yang sedang diedit; tombol tanggal mundur yang dikunci lagi kembali ke sini.
+  const woDateBaseline = useRef<BackdateValues | null>(null);
+  const lockWoDate = () => {
+    const { date, time } = lockedBackdateValues(woDateBaseline.current, { date: localDateKey(), time: localTimeKey() });
+    setWoDateUnlocked(false);
+    setFormData(current => ({ ...current, date, transactionTime: time }));
+  };
+  const woDateLockHint = editingWO ? 'Kunci dan kembalikan ke tanggal dan waktu tersimpan' : 'Kunci ke tanggal dan waktu sekarang';
 
   const openComplaintEditor = () => {
     setShowComplaintEditor(true);
@@ -734,6 +743,7 @@ export default function WorkOrders() {
     setIsAutoRegistering(false);
     autoRegisteringRef.current = false;
     setWoDateUnlocked(false);
+    woDateBaseline.current = null;
     setWoBackdateReason('');
     resetCustomerVehicleCorrection();
     setDocumentTab(DEFAULT_WORK_ORDER_DOCUMENT_TAB);
@@ -798,7 +808,9 @@ export default function WorkOrders() {
       } satisfies typeof formData;
       setFormData(nextFormData);
       editorBaselineFingerprint.current = workOrderEditorFingerprint(nextFormData);
-      setWoDateUnlocked(wo.date !== localDateKey());
+      // WO lama dibuka terkunci; tombol buka tetap tersedia bagi yang punya hak tanggal mundur.
+      setWoDateUnlocked(false);
+      woDateBaseline.current = { date: nextFormData.date, time: nextFormData.transactionTime };
       setWoBackdateReason(wo.backdateReason || '');
     } else {
       resetWorkNotes(null);
@@ -929,7 +941,7 @@ export default function WorkOrders() {
     if (hasUnsavedChanges && !await askAccurateConfirmation({
       title: editingWO ? `Tutup ${editingWO.woNumber}` : 'Tutup Data Baru',
       message: editingWO
-        ? 'Perubahan yang belum disimpan akan hilang. Tutup Work Order sekarang?'
+        ? 'Perubahan yang belum disimpan akan hilang. Tutup Order Kerja sekarang?'
         : 'Data yang belum disimpan akan hilang. Tutup Data Baru sekarang?',
       confirmLabel: 'Tutup',
       cancelLabel: 'Batal',
@@ -2040,7 +2052,7 @@ export default function WorkOrders() {
     <div className="app-module-page">
       <div className={`${ui.childBar} ${showModal ? '!hidden lg:!flex' : ''}`}>
         <button type="button" onClick={() => { void requestCloseEditor(); }} className={ui.childListTab} title="Daftar Order Kerja">
-          <ListPlus className="h-5 w-5" />
+          <List size={20} />
         </button>
         {showModal && diagnosisMode && editingWO ? (
           <button
@@ -2084,7 +2096,7 @@ export default function WorkOrders() {
           </div>
         )}
         <div className="ml-auto flex h-10 items-center gap-2 border-b-0 px-2">
-          <button type="button" onClick={() => window.open('/help?article=alur-order-kerja', '_blank')} className="flex h-8 w-10 items-center justify-center rounded bg-amber-500 text-white" title="Panduan Work Order"><Lightbulb className="h-4 w-4" /></button>
+          <button type="button" onClick={() => window.open('/help?article=alur-order-kerja', '_blank')} className="flex h-8 w-10 items-center justify-center rounded bg-amber-500 text-white" title="Panduan Order Kerja"><Lightbulb className="h-4 w-4" /></button>
         </div>
       </div>
       <div className="app-module-panel app-fill-stack">
@@ -2294,6 +2306,8 @@ export default function WorkOrders() {
                   setShowQuickContact={setShowQuickContact}
                   woDateUnlocked={woDateUnlocked}
                   setWoDateUnlocked={setWoDateUnlocked}
+                  lockWoDate={lockWoDate}
+                  woDateLockHint={woDateLockHint}
                   hasPermission={hasPermission}
                   showAccurateNotice={showAccurateNotice}
                 />
@@ -2323,6 +2337,8 @@ export default function WorkOrders() {
                   setFormData={setFormData}
                   woDateUnlocked={woDateUnlocked}
                   setWoDateUnlocked={setWoDateUnlocked}
+                  lockWoDate={lockWoDate}
+                  woDateLockHint={woDateLockHint}
                   hasPermission={hasPermission}
                   showAccurateNotice={showAccurateNotice}
                 />

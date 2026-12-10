@@ -554,8 +554,8 @@ test('daftar Order Kerja memakai kepadatan desktop dan field standar Accurate', 
   assert.match(workspace, /\.app-child-bar\s*\{[^}]*gap: 4px/);
   assert.match(styles, /\.app-control,[\s\S]*height: 36px/);
   assert.match(workspace, /\.app-table-scroll > table > thead\s*\{[^}]*position: sticky !important;[^}]*top: 0 !important;/);
-  assert.match(page, /className=\{`\$\{ui\.search\} w-full pl-9 pr-3`\}/);
-  assert.match(page, /className="h-9 min-w-0 w-full text-xs sm:text-sm lg:w-36"/);
+  // Standar header daftar 2026-12-10 (wo-canonical-2026-12-10b): cari dan rentang tanggal dari InventoryListToolbar.
+  assert.match(page, /<InventoryListToolbar name="Order Kerja"/);
   assert.match(page, /className=\{"app-fill-stack " \+ \(`\$\{ui\.tableShell\} mx-3 mt-0\.5 hidden shadow-sm lg:block`\)\}/);
   assert.match(page, /className="app-module-page"/);
   assert.match(page, /app-workorder-mobile-toolbar border-y/);
@@ -579,20 +579,18 @@ test('filter daftar WO memakai rentang tanggal di luar menu filter', () => {
   // Toolbar daftar WO kini komponen sendiri (src/pages/work-orders/WorkOrderListToolbar.tsx).
   const toolbar = source('src/pages/work-orders/WorkOrderListToolbar.tsx');
   assert.match(source('src/pages/WorkOrders.tsx'), /<WorkOrderListToolbar/);
-  assert.match(toolbar, /Tanggal awal Order Kerja/);
-  assert.match(toolbar, /Tanggal akhir Order Kerja/);
-  assert.match(toolbar, /absolute right-0 top-\[calc\(100%\+6px\)\] z-40 w-\[min\(360px,calc\(100vw-16px\)\)\]/);
-  assert.match(toolbar, /ActiveFilterResetButton active=\{activeFilterCount > 0\} onReset=\{resetWorkOrderFilters\}/);
+  // Standar header daftar 2026-12-10: rentang tanggal ("Tanggal awal/akhir Order Kerja"), panel Filter,
+  // dan Clear Filter kini dirender InventoryListToolbar; WO hanya mengisi slot.
+  assert.match(toolbar, /<InventoryListToolbar name="Order Kerja"/);
+  assert.match(toolbar, /from=\{dateFrom\} to=\{dateTo\} onFrom=\{setWorkOrderFromDate\} onTo=\{setWorkOrderToDate\}/);
+  assert.match(toolbar, /filterCount=\{activeFilterCount\} clearFilters=\{resetWorkOrderFilters\}/);
   assert.match(source('src/lib/workOrderListFilter.ts'), /to: dateTo \|\| dateFrom/);
-  const filterPanel = toolbar.slice(toolbar.indexOf('Filter Order Kerja'), toolbar.indexOf('Terapkan Filter'));
+  const filterPanel = toolbar.slice(toolbar.indexOf('filters={'), toolbar.indexOf('actions={'));
   assert.ok(filterPanel.length > 0, 'panel filter ditemukan');
+  assert.match(filterPanel, /Status WO/);
   assert.doesNotMatch(filterPanel, /Tanggal|Dari Tanggal|Sampai Tanggal/);
   assert.doesNotMatch(toolbar, /Status: Semua/);
   assert.doesNotMatch(toolbar, /Tanggal: Semua/);
-  assert.match(toolbar, /grid-cols-\[auto_auto_minmax\(0,1fr\)_auto\]/);
-  assert.match(toolbar, /order-5 col-span-4 relative min-w-0 w-full/);
-  assert.match(toolbar, /order-6 hidden flex-wrap items-center gap-2 lg:flex/);
-  assert.match(toolbar, /order-6 hidden h-9 min-w-14/);
 });
 
 test('perubahan status WO lama tidak diblokir warna kendaraan historis', () => {
@@ -626,7 +624,8 @@ test('semua daftar utama memakai tombol X Clear Filter hanya saat filter aktif',
     'src/pages/WorkOrderReport.tsx',
     'src/pages/SalesReport.tsx',
     'src/pages/PurchaseReport.tsx',
-  ].forEach(file => assert.match(source(file), /ActiveFilterResetButton/, file));
+  // InventoryListToolbar (standar header daftar) sudah memuat ActiveFilterResetButton.
+  ].forEach(file => assert.match(source(file), /ActiveFilterResetButton|<InventoryListToolbar/, file));
 });
 
 test('daftar Barang dan Jasa mengikuti filter dan tabel persediaan', () => {
@@ -666,20 +665,23 @@ test('daftar Faktur Penjualan mengikuti kepadatan dan perataan Order Kerja', () 
   assert.match(page, /className="app-module-page"/);
   assert.match(page, /className="app-module-panel app-fill-stack"/);
   assert.match(page, /app-table-scroll app-table-scroll--fill/);
-  assert.match(page, /\$\{ui\.toolbar\} border border-gray-300 p-3 shadow-sm lg:border-x-0 lg:border-y lg:px-3 lg:py-2/);
-  assert.match(page, /className="flex flex-wrap items-center gap-x-2 gap-y-1\.5"/);
-  assert.match(page, /title="Filter daftar faktur"/);
-  assert.match(page, /Filter Faktur Penjualan/);
+  // Standar header daftar 2026-12-10: tab daftar, rentang tanggal, panel Filter, aksi, alat, kolom,
+  // cari, dan jumlah kini dirender DocumentTabBar + InventoryListToolbar.
+  assert.match(page, /<DocumentTabBar label="Tab Daftar Faktur Penjualan"/);
+  assert.match(page, /className="app-child-list-tab"[\s\S]{0,40}<List size=\{20\} \/>/);
+  assert.match(page, /<InventoryListToolbar name="Faktur Penjualan" \{\.\.\.invoicePeriod\}/);
+  assert.match(page, /filterCount=\{activeFilterCount\} clearFilters=\{resetInvoiceFilters\}/);
   assert.match(page, /activeFilterCount/);
   assert.match(page, /resetInvoiceFilters/);
   assert.doesNotMatch(page, /<option value="">Pelanggan: Semua<\/option>/);
-  assert.match(page, /className="order-4 inline-flex h-9 w-11 items-center justify-center rounded border border-blue-600/);
-  assert.match(page, /ariaLabel="Filter satu tanggal faktur"/);
-  assert.match(page, /title="Buat faktur penjualan baru"/);
-  assert.match(page, /title=\{`Buat faktur dari WO/);
-  assert.match(page, /className="order-3 inline-flex h-9 w-14/);
-  assert.match(page, /className="order-3 relative inline-flex h-9 w-14/);
-  assert.match(page, /className="order-5 relative ml-auto min-w-\[260px\] flex-\[0_1_360px\]/);
+  const filterPanel = page.slice(page.indexOf('filters={<>'), page.indexOf('actions={<>'));
+  assert.match(filterPanel, /Pelanggan<select/);
+  assert.match(filterPanel, /Umur piutang minimal/);
+  assert.doesNotMatch(filterPanel, /Tanggal/);
+  assert.doesNotMatch(page, /ariaLabel="Filter satu tanggal faktur"/);
+  assert.match(page, /title="Faktur Baru" aria-label="Faktur Baru"><Plus size=\{20\} \/>[\s\S]*?aria-label="Faktur dari Order Kerja"[\s\S]*?title="Perbarui daftar faktur"/);
+  assert.match(page, /title=\{`Faktur dari Order Kerja/);
+  assert.match(page, /title="Unduh daftar faktur"[\s\S]*?title="Cetak daftar faktur"/);
   assert.match(page, /\$\{ui\.tableShell\} mx-1 shadow-sm lg:mx-3 lg:mt-0\.5/);
   assert.match(page, /<thead className="sticky top-0 z-20 bg-blue-800 text-white">/);
   assert.doesNotMatch(page, /<th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider">Tanggal<\/th>/);
@@ -726,15 +728,19 @@ test('daftar Pembayaran Pelanggan mengikuti kepadatan dan perataan Order Kerja',
   assert.match(page, /className="app-module-page"/);
   assert.match(page, /className="app-module-panel app-fill-stack"/);
   assert.match(page, /app-table-scroll app-table-scroll--fill/);
-  assert.match(page, /className=\{`\$\{ui\.childBar\} hidden lg:flex`\}/);
-  assert.match(page, /\$\{ui\.toolbar\} border border-gray-300 p-3 shadow-sm lg:border-x-0 lg:border-y lg:px-3 lg:py-2/);
-  assert.match(page, /title="Pembayaran Baru" aria-label="Pembayaran Baru" className="flex h-9 w-14/);
-  assert.match(page, /title="Muat ulang" className="flex h-9 w-11/);
-  assert.match(page, /title="Filter daftar pembayaran"/);
-  assert.match(page, /Filter Pembayaran/);
+  // Standar header daftar 2026-12-10: tab daftar, rentang tanggal (bawaan bulan berjalan), panel Filter,
+  // aksi, cari, dan jumlah kini dirender DocumentTabBar + InventoryListToolbar.
+  assert.match(page, /<DocumentTabBar label="Tab Daftar Pembayaran Pelanggan"/);
+  assert.match(page, /className="app-child-list-tab"[\s\S]{0,40}<List size=\{20\} \/>/);
+  assert.match(page, /useInventoryPeriod\(monthStart\(\), monthEnd\(\)\)/);
+  assert.match(page, /<InventoryListToolbar name="Pembayaran Pelanggan" \{\.\.\.period\}/);
+  assert.match(page, /filterCount=\{activeFilterCount\} clearFilters=\{resetPaymentFilters\}/);
+  const filterPanel = page.slice(page.indexOf('filters={<>'), page.indexOf('actions={<>'));
+  for (const label of ['Metode<select', 'Status<select', 'Akun<select', 'Diinput Oleh<select']) assert.ok(filterPanel.includes(label), label);
+  assert.doesNotMatch(page, /<option value="this_month">/);
+  assert.match(page, /className="stock-movement-tool-button" onClick=\{openForm\} title="Pembayaran Baru" aria-label="Pembayaran Baru"><Plus size=\{20\} \/>/);
+  assert.match(page, /title="Perbarui daftar pembayaran"/);
   assert.match(page, /activeFilterCount/);
-  assert.match(page, /setShowFilterPanel\(false\)/);
-  assert.match(page, /className="relative w-full min-w-\[240px\] sm:w-\[360px\]"/);
   assert.match(page, /\$\{ui\.tableShell\} mx-1 hidden overflow-x-auto shadow-sm md:block lg:mx-3 lg:mt-0\.5/);
   assert.match(page, /<thead className="bg-blue-800 text-white">/);
   assert.doesNotMatch(page, /label="Total Diterima"/);
@@ -791,7 +797,7 @@ test('form WO memakai header Accurate, keluhan multi pilih, dan tab dokumen samp
   assert.match(page, /data-wo-inline-actions className="hidden items-center justify-end gap-1\.5 lg:col-span-3 lg:col-start-5 lg:row-start-2 lg:flex"/);
   assert.doesNotMatch(page, /<span>Nomor: <strong className="text-gray-900">\{editingWO\?\.woNumber/);
   assert.doesNotMatch(page, /<span>Cabang: <strong className="text-gray-900">\{data\.branches\.find\(branch/);
-  assert.match(page, /ariaLabel="Aksi Work Order"/);
+  assert.match(page, /ariaLabel="Aksi Order Kerja"/);
   assert.match(page, /lg:pr-\[104px\]/);
   // Kelas posisi rail kini di ui.documentRail (dikunci di tests/document-sheet.test.mjs).
   assert.match(page, /className=\{ui\.documentRail\}/);
@@ -816,7 +822,7 @@ test('form WO memakai header Accurate, keluhan multi pilih, dan tab dokumen samp
   assert.match(page, /AccurateFormActionRail/);
   assert.match(page, /title: 'Cetak \/ simpan sebagai'/);
   assert.match(page, /title: 'Lain-lain'/);
-  assert.match(page, /Cetak Work Order/);
+  assert.match(page, /Cetak Order Kerja/);
   assert.match(page, /Simpan sebagai PDF/);
   assert.doesNotMatch(page, /title: 'Pembayaran dan pilihan lainnya'/);
   assert.match(page, /lg:pr-\[104px\]/);
@@ -825,7 +831,7 @@ test('form WO memakai header Accurate, keluhan multi pilih, dan tab dokumen samp
   assert.match(page, /setEditingWO\(created\);[\s\S]*?setIsAutoRegisteredDraft\(true\);[\s\S]*?setShowServiceForm\(true\)/);
   assert.match(page, /diagnosisMode && editingWO \? 'Diagnosa' : editingWO \? 'Rincian WO' : 'Data Baru'/);
   assert.match(page, /disabled=\{!editingWO \|\| !customerVehicleReady \|\| isAutoRegistering\}/);
-  assert.match(page, /'Hapus Work Order'/);
+  assert.match(page, /'Hapus Order Kerja'/);
   assert.match(page, /Hapus Baris/);
   assert.match(page, /<td colSpan=\{6\} className="h-48/);
   assert.match(page, /setSelectedServiceId\(service\.id\)/);
@@ -1225,7 +1231,7 @@ test('modul WO dikunci pada kontrak tampilan kanvas baku', () => {
   const tabs = source('src/components/AccurateDocumentSideTabs.tsx');
   const rail = source('src/components/AccurateFormActionRail.tsx');
 
-  assert.match(page, /const WORK_ORDER_UI_STANDARD_VERSION = 'wo-canonical-2026-12-10'/);
+  assert.match(page, /const WORK_ORDER_UI_STANDARD_VERSION = 'wo-canonical-2026-12-10b'/);
   assert.match(page, /data-wo-ui-standard=\{WORK_ORDER_UI_STANDARD_VERSION\}/);
   assert.match(page, /const DEFAULT_WORK_ORDER_DOCUMENT_TAB: AccurateDocumentTab = 'details'/);
   assert.match(page, /const \[showQuickServices, setShowQuickServices\] = useState\(false\)/);

@@ -128,7 +128,8 @@ test('payment range navigation resets old filters and remains editable after con
   const { context, state } = navigationContext('source=dashboard&from=2026-09-01&to=2026-09-25&method=nonCash&view=PAY1');
   const apply = pageCallback('CustomerPayments');
   apply(context);
-  assert.equal(state.Period, 'custom');
+  // Standar header daftar 2026-12-10: pilihan periode diganti rentang tanggal; tautan cukup mengisi awal/akhir.
+  assert.equal(state.Period, undefined);
   assert.equal(state.DateFrom, '2026-09-01');
   assert.equal(state.DateTo, '2026-09-25');
   assert.equal(state.MethodFilter, 'nonCash');
@@ -137,9 +138,11 @@ test('payment range navigation resets old filters and remains editable after con
   assert.equal(state.StatusFilter, 'ALL');
   assert.equal(state.UserFilter, 'ALL');
   assert.equal(context.searchParams.toString(), 'view=PAY1');
-  state.Period = 'all';
+  state.DateFrom = '';
+  state.DateTo = '';
   apply(context);
-  assert.equal(state.Period, 'all');
+  assert.equal(state.DateFrom, '');
+  assert.equal(state.DateTo, '');
 });
 
 test('payment list includes end-date timestamps and all non-cash payment methods', () => {

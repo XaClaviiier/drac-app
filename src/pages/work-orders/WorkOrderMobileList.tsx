@@ -33,8 +33,8 @@ export default function WorkOrderMobileList({
       {workOrders.length === 0 ? (
         <div className="rounded-xl border border-gray-200 bg-white px-4 py-10 text-center shadow-sm">
           <Wrench className="mx-auto mb-2 h-9 w-9 text-gray-300" />
-          <p className="font-semibold text-gray-900">Tidak ada Servis Job</p>
-          <p className="mt-1 text-xs text-gray-500">Ubah filter atau tekan + New untuk registrasi kendaraan masuk.</p>
+          <p className="font-semibold text-gray-900">Tidak ada order kerja</p>
+          <p className="mt-1 text-xs text-gray-500">Ubah filter atau tekan + untuk membuat Order Kerja baru.</p>
         </div>
       ) : workOrders.map(wo => {
         const serviceNames = wo.services.map(service => service.name);

@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect } from 'react';
-import { Plus, Search, Edit, Trash2, Car, X, Save, Database, Power, ArrowDownAZ, ChevronUp, ChevronDown, Eye, Clock3, GitBranch, ChartNoAxesColumnIncreasing, Combine, ScrollText } from 'lucide-react';
+import { Plus, Search, Edit, Trash2, Car, X, Save, Database, Power, ArrowDownAZ, ChevronUp, ChevronDown, Eye, Clock3, GitBranch, ChartNoAxesColumnIncreasing, Combine, ScrollText, List, RefreshCw } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { Vehicle } from '../types';
 import CustomerPicker from '../components/CustomerPicker';
@@ -7,7 +7,9 @@ import { vehicleBrands, vehicleColors, vehicleModels, vehicleYears } from '../li
 import { api } from '../lib/apiClient';
 import { localDateKey } from '../lib/date';
 import { formatAuditTime, formatBusinessDate } from '../lib/format';
-import ActiveFilterResetButton from '../components/ActiveFilterResetButton';
+import DocumentTabBar from '../components/DocumentTabBar';
+import { InventoryListToolbar } from '../components/InventoryList';
+import useAccurateDialogs from '../hooks/useAccurateDialogs';
 
 type CatalogGeneration = { id: string; modelId: string; name: string; aliases: string; yearFrom?: number | null; yearTo?: number | null; engineCcs: number[]; isActive: boolean };
 type CatalogModel = { id: string; name: string; isActive: boolean; brandId: string; sortOrder: number; usageCount: number; generations?: CatalogGeneration[] };
@@ -23,6 +25,7 @@ type CatalogData = {
 
 export default function VehicleRegister() {
   const { data, addVehicle, updateVehicle, deleteVehicle, resolveBranchId, hasPermission, currentUser, refreshData } = useApp();
+  const { askAccurateConfirmation, accurateDialogs } = useAccurateDialogs();
   const [showModal, setShowModal] = useState(false);
   const [showTechnicalDetails, setShowTechnicalDetails] = useState(false);
   const [editingVehicle, setEditingVehicle] = useState<Vehicle | null>(null);
@@ -108,7 +111,7 @@ export default function VehicleRegister() {
       window.alert(`${item.name} masih memiliki ${(item as CatalogBrand).models.length} tipe. Hapus atau gabungkan seluruh tipe terlebih dahulu.`);
       return;
     }
-    if (!window.confirm(`Hapus permanen ${label} "${item.name}"? Tindakan ini tidak dapat dibatalkan.`)) return;
+    if (!await askAccurateConfirmation({ title: 'Konfirmasi Penghapusan', message: `Hapus permanen ${label} "${item.name}"? Tindakan ini tidak dapat dibatalkan.`, confirmLabel: 'Hapus', destructive: true })) return;
     const response = await api.deleteVehicleCatalogItem(item.id, entity);
     if (!response.success) { window.alert(response.message || `Gagal menghapus ${label}.`); return; }
     if (entity === 'brand') setSelectedBrandId('');
@@ -122,7 +125,7 @@ export default function VehicleRegister() {
     const target = candidates.find(candidate => candidate.id !== item.id && candidate.name.localeCompare(targetName, 'id', { sensitivity: 'base' }) === 0);
     if (!target) { window.alert(`Target "${targetName}" tidak ditemukan pada daftar yang sama.`); return; }
     if (!target.isActive) { window.alert('Target penggabungan harus dalam keadaan aktif.'); return; }
-    if (!window.confirm(`Gabungkan "${item.name}" ke "${target.name}"? Kendaraan akan dipindahkan ke target dan data sumber dinonaktifkan. Histori kendaraan tidak dihapus.`)) return;
+    if (!await askAccurateConfirmation({ title: 'Gabungkan Master Kendaraan', message: `Gabungkan "${item.name}" ke "${target.name}"? Kendaraan akan dipindahkan ke target dan data sumber dinonaktifkan. Histori kendaraan tidak dihapus.`, confirmLabel: 'Gabungkan' })) return;
     const response = await api.update('vehicle-catalog', item.id, { entity, action: 'merge', targetId: target.id });
     if (!response.success) { window.alert(response.message || 'Gagal menggabungkan master kendaraan.'); return; }
     await loadCatalog();
@@ -324,8 +327,8 @@ export default function VehicleRegister() {
     }));
   };
 
-  const handleDelete = (id: string) => {
-    if (window.confirm('Apakah Anda yakin ingin menghapus data kendaraan ini?')) {
+  const handleDelete = async (id: string) => {
+    if (await askAccurateConfirmation({ title: 'Konfirmasi Penghapusan', message: 'Apakah Anda yakin ingin menghapus data kendaraan ini?', confirmLabel: 'Hapus', destructive: true })) {
       deleteVehicle(id);
     }
   };
@@ -368,32 +371,37 @@ export default function VehicleRegister() {
   ].sort((left, right) => left.at.localeCompare(right.at)) : [];
 
   return (
-    <div className="app-fill-stack space-y-3">
-      {/* Toolbar */}
-      <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-4">
-        <div className="flex items-center gap-3 overflow-x-auto">
-          <div className="relative min-w-[280px] flex-1">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-            <input
-              type="text"
-              placeholder="Cari nomor plat, nama pelanggan, merek..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-10 pr-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
-            />
-          </div>
-          <select value={filterBrand} onChange={(e) => { setFilterBrand(e.target.value); setFilterModel(''); }} className="min-w-[150px] px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none bg-white">
-            <option value="">Semua Merek</option>
-            {[...new Set(data.vehicles.map(vehicle => vehicle.brand))].sort().map((brand) => (
-              <option key={brand} value={brand}>{brand}</option>
-            ))}
-          </select>
-          <select value={filterModel} onChange={e => setFilterModel(e.target.value)} className="min-w-[170px] px-3 py-2.5 border border-gray-300 rounded-lg bg-white">
-            <option value="">Semua Tipe</option>
-            {[...new Set(data.vehicles.filter(v => !filterBrand || v.brand === filterBrand).map(v => v.model))].sort().map(model => <option key={model} value={model}>{model}</option>)}
-          </select>
-          <ActiveFilterResetButton active={Boolean(filterBrand || filterModel)} onReset={() => { setFilterBrand(''); setFilterModel(''); }} className="h-11 w-11" />
-          <button
+    <div className="app-module-page inventory-list-page">
+      {accurateDialogs}
+      <DocumentTabBar label="Tab Daftar Kendaraan" activeKey="list"><div aria-current="page" className="app-child-list-tab" title="Daftar Kendaraan"><List size={20}/></div></DocumentTabBar>
+      <section className="app-fill-stack">
+      <InventoryListToolbar name="Kendaraan" search={searchTerm} onSearch={setSearchTerm}
+        placeholder="Cari nomor plat, nama pelanggan, merek..." count={filteredVehicles.length}
+        filterCount={[filterBrand, filterModel].filter(Boolean).length} clearFilters={() => { setFilterBrand(''); setFilterModel(''); }}
+        primaryFilters={<div className="item-master-primary-filters">
+          <label>Merek
+            <select aria-label="Merek" value={filterBrand} onChange={(e) => { setFilterBrand(e.target.value); setFilterModel(''); }}>
+              <option value="">Semua Merek</option>
+              {[...new Set(data.vehicles.map(vehicle => vehicle.brand))].sort().map((brand) => (
+                <option key={brand} value={brand}>{brand}</option>
+              ))}
+            </select>
+          </label>
+          <label>Tipe
+            <select aria-label="Tipe" value={filterModel} onChange={e => setFilterModel(e.target.value)}>
+              <option value="">Semua Tipe</option>
+              {[...new Set(data.vehicles.filter(v => !filterBrand || v.brand === filterBrand).map(v => v.model))].sort().map(model => <option key={model} value={model}>{model}</option>)}
+            </select>
+          </label>
+        </div>}
+        filters={null}
+        actions={<>
+          {hasPermission('vehicle:create') && <button type="button" className="stock-movement-tool-button" onClick={() => handleOpenModal()} title="Kendaraan Baru" aria-label="Kendaraan Baru"><Plus size={20}/></button>}
+          <button type="button" className="stock-movement-tool-button" onClick={() => void refreshData()} title="Perbarui kendaraan" aria-label="Perbarui kendaraan"><RefreshCw size={18}/></button>
+        </>}
+        tools={<button
+            type="button"
+            className="stock-movement-tool-button"
             onClick={() => {
               if (!canManageCatalog) {
                 window.alert('Anda memerlukan hak Tambah atau Edit Kendaraan untuk mengelola master merek dan tipe.');
@@ -402,21 +410,12 @@ export default function VehicleRegister() {
               setMasterOpen(true);
               void loadCatalog();
             }}
-            title={canManageCatalog ? 'Kelola merek, tipe, dan warna kendaraan' : 'Memerlukan hak Tambah atau Edit Kendaraan'}
-            className={`inline-flex shrink-0 items-center gap-2 rounded-lg border bg-white px-4 py-2.5 font-medium ${canManageCatalog ? 'border-blue-300 text-blue-700 hover:bg-blue-50' : 'border-gray-300 text-gray-500'}`}
-          >
-            <Database className="h-5 w-5" /> Master Kendaraan{!canManageCatalog && ' 🔒'}
-          </button>
-          {hasPermission('vehicle:create') && (
-            <button onClick={() => handleOpenModal()} className="inline-flex shrink-0 items-center gap-2 rounded-lg bg-blue-600 px-5 py-2.5 font-medium text-white shadow-lg shadow-blue-600/20 transition-colors hover:bg-blue-700">
-              <Plus className="h-5 w-5" /> Tambah Kendaraan
-            </button>
-          )}
-        </div>
-      </div>
+            title={canManageCatalog ? 'Master Kendaraan' : 'Master Kendaraan (memerlukan hak Tambah atau Edit Kendaraan)'}
+            aria-label="Master Kendaraan"
+          ><Database size={18}/></button>}/>
 
       {/* Table */}
-      <div className="app-fill-stack bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+      <div className="app-fill-stack mt-2.5 bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
         <div className="app-table-scroll app-table-scroll--fill max-h-[calc(100vh-225px)] overflow-auto">
           <table className="w-full">
             <thead className="sticky top-0 z-10 bg-gradient-to-r from-blue-800 to-blue-900 text-white">
@@ -438,7 +437,7 @@ export default function VehicleRegister() {
                   <td colSpan={9} className="px-6 py-12 text-center text-gray-500">
                     <Car className="w-12 h-12 mx-auto mb-3 text-gray-300" />
                     <p className="text-lg font-medium">Tidak ada data kendaraan</p>
-                    <p className="text-sm">Klik "Tambah Kendaraan" untuk menambahkan data baru</p>
+                    <p className="text-sm">Klik tombol + (Kendaraan Baru) untuk menambahkan data baru</p>
                   </td>
                 </tr>
               ) : (
@@ -508,6 +507,7 @@ export default function VehicleRegister() {
           Menampilkan {filteredVehicles.length} dari {data.vehicles.length} kendaraan
         </div>
       </div>
+      </section>
 
       {detailVehicle && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">

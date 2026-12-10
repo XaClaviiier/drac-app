@@ -1,6 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Search } from 'lucide-react';
+import { useDismissOnOutside } from '../hooks/useDismissOnOutside';
 
 export type AccountSearchOption = {
   id: string;
@@ -74,15 +75,7 @@ export default function AccountSearch({ accounts, disabled = false, onSelect }: 
     };
   }, [expanded]);
 
-  useEffect(() => {
-    if (!expanded) return;
-    const dismiss = (event: PointerEvent) => {
-      const target = event.target as Node;
-      if (!fieldRef.current?.contains(target) && !listRef.current?.contains(target)) setOpen(false);
-    };
-    document.addEventListener('pointerdown', dismiss);
-    return () => document.removeEventListener('pointerdown', dismiss);
-  }, [expanded]);
+  useDismissOnOutside(expanded, [fieldRef, listRef], () => setOpen(false), { focusOut: false, escape: false });
 
   useEffect(() => {
     if (!expanded || activeIndex < 0) return;

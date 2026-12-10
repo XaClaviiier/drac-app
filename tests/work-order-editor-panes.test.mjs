@@ -297,11 +297,11 @@ const railProps = (overrides = {}) => ({
 test('rail aksi editor WO: menu cetak dan lain-lain', async () => {
   const Rail = await loadComponent('src/pages/work-orders/WorkOrderActionRail.tsx');
   const closed = render(Rail, railProps());
-  assert.match(closed, /aria-label="Aksi Work Order"/);
+  assert.match(closed, /aria-label="Aksi Order Kerja"/);
   assert.doesNotMatch(closed, /Tutup menu aksi/);
   const print = render(Rail, railProps({ openActionRailMenu: 'print' }));
   assert.match(print, /Cetak Estimasi \(A4\)/);
-  assert.match(print, /Bagikan Work Order/);
+  assert.match(print, /Bagikan Order Kerja/);
   const more = render(Rail, railProps({ openActionRailMenu: 'more' }));
   assert.match(more, />Info lainnya</);
   assert.match(more, /Salin ringkasan WO/);

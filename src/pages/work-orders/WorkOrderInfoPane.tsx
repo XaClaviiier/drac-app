@@ -40,7 +40,7 @@ export default function WorkOrderInfoPane({
     <div data-wo-info-panel className="grid items-start gap-3 p-3 text-sm lg:grid-cols-[minmax(0,1.2fr)_minmax(360px,.8fr)] lg:p-4">
       <header className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 lg:col-span-2">
         <div className="min-w-0">
-          <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Work Order</p>
+          <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Order Kerja</p>
           <p className="truncate font-mono text-sm font-bold text-slate-900">{editingWO?.woNumber || 'Nomor dibuat saat Register'}</p>
         </div>
         <div className="hidden h-8 w-px bg-slate-200 sm:block" />

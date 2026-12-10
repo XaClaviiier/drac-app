@@ -22,6 +22,8 @@ import { itemMinimumStock, itemStockForBranch } from '../lib/itemStock';
 import { effectiveMinimum, isBelowBranchMinimum } from '../lib/reorderRules';
 import { branchMinimumInputs, branchMinimumsPayload, usageForBranch, usageRangeQuery, validateBranchMinimumInputs, type BranchMinimumInput, type UsageRow } from '../lib/itemUsage';
 import { defaultItemColumns, defaultItemColumnWidths, itemColumnLabels, restoreItemColumns, type ItemColumn } from '../lib/itemListColumns';
+import { useDismissOnOutside } from '../hooks/useDismissOnOutside';
+import useAccurateDialogs from '../hooks/useAccurateDialogs';
 
 const allItemTypes: ItemType[] = ['Persediaan', 'Jasa', 'Non Persediaan', 'Group'];
 const units = ['PCS', 'SET', 'CAN', 'BOTOL', 'LITER', 'JASA', 'UNIT', 'PAKET'];
@@ -96,18 +98,7 @@ function ItemCategoryFilter({ categories, selected, onChange }: {
   const [open, setOpen] = useState(false);
   const container = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const closeOutside = (event: Event) => {
-      if (!container.current?.contains(event.target as Node)) setOpen(false);
-    };
-    document.addEventListener('pointerdown', closeOutside);
-    document.addEventListener('focusin', closeOutside);
-    return () => {
-      document.removeEventListener('pointerdown', closeOutside);
-      document.removeEventListener('focusin', closeOutside);
-    };
-  }, [open]);
+  useDismissOnOutside(open, container, () => setOpen(false), { escape: false });
 
   const selectedCategories = selected.flatMap(id => {
     const category = categories.find(option => option.id === id);
@@ -160,6 +151,7 @@ export default function ItemsAndServices() {
     currentUser,
     refreshData,
   } = useApp();
+  const { askAccurateConfirmation, accurateDialogs } = useAccurateDialogs();
 
   const [search, setSearch] = useState('');
   const [filterActive, setFilterActive] = useState('all');
@@ -714,14 +706,14 @@ export default function ItemsAndServices() {
     setShowCategoryModal(false);
   };
 
-  const removeItem = (item: Item) => {
+  const removeItem = async (item: Item) => {
     // Check if used as group member
     const usedInGroup = data.items.some((i) => i.groupMembers?.some((m) => m.itemId === item.id));
     if (usedInGroup) {
       window.alert('Item ini masih digunakan di dalam Group lain. Hapus dari Group terlebih dahulu.');
       return;
     }
-    if (window.confirm(`Hapus barang/jasa "${item.name}"?`)) deleteItem(item.id);
+    if (await askAccurateConfirmation({ title: 'Konfirmasi Penghapusan', message: `Hapus barang/jasa "${item.name}"?`, confirmLabel: 'Hapus', destructive: true })) deleteItem(item.id);
   };
 
   // ==================== IMPORT / EXPORT CSV ====================
@@ -1301,7 +1293,7 @@ export default function ItemsAndServices() {
   const movementClosing = itemMovementRows.length ? Number(itemMovementRows[0].balance ?? 0) : null;
 
   const saveItemBrand=async(e:React.FormEvent)=>{e.preventDefault();const payload={...brandForm,code:brandForm.code.trim().toUpperCase(),name:brandForm.name.trim().toUpperCase()};if(!payload.name)return window.alert('Nama merek wajib diisi');if(payload.id&&!hasPermission('item:edit'))return window.alert('Anda tidak memiliki izin mengubah merek barang');if(!payload.id&&!hasPermission('item:create'))return window.alert('Anda tidak memiliki izin menambah merek barang');const result=payload.id?await api.update('item-brands',payload.id,payload):await api.create('item-brands',{...payload,id:`IB-${Date.now()}`});if(!result.success)return window.alert(result.message||'Merek gagal disimpan');setBrandForm({id:'',code:'',name:'',description:'',isActive:true});await loadItemBrands();};
-  const removeItemBrand=async(brand:ItemBrandMaster)=>{if(!hasPermission('item:delete'))return window.alert('Anda tidak memiliki izin menghapus merek barang');if(!window.confirm(`Hapus merek ${brand.name}?`))return;const result=await api.remove('item-brands',brand.id);if(!result.success)return window.alert(result.message||'Merek gagal dihapus');await loadItemBrands();};
+  const removeItemBrand=async(brand:ItemBrandMaster)=>{if(!hasPermission('item:delete'))return window.alert('Anda tidak memiliki izin menghapus merek barang');if(!await askAccurateConfirmation({title:'Konfirmasi Penghapusan',message:`Hapus merek ${brand.name}?`,confirmLabel:'Hapus',destructive:true}))return;const result=await api.remove('item-brands',brand.id);if(!result.success)return window.alert(result.message||'Merek gagal dihapus');await loadItemBrands();};
   const reloadVehicleBrands=async()=>{const result=await api.get<any>('vehicle-catalog');setVehicleBrands(result.data?.brands||[]);};
   const addVehicleBrand=async(e:React.FormEvent)=>{e.preventDefault();if(!newVehicleBrand.trim())return;const result=await api.create('vehicle-catalog',{entity:'brand',name:newVehicleBrand.trim()});if(!result.success)return window.alert(result.message||'Merek kendaraan gagal ditambahkan');setNewVehicleBrand('');await reloadVehicleBrands();};
   const editVehicleBrand=async(brand:{id:string;name:string;isActive:boolean})=>{const name=window.prompt('Ubah nama merek kendaraan:',brand.name)?.trim();if(!name||name===brand.name)return;const result=await api.update('vehicle-catalog',brand.id,{entity:'brand',name,isActive:brand.isActive});if(!result.success)return window.alert(result.message||'Merek kendaraan gagal diperbarui');await reloadVehicleBrands();await refreshData();};
@@ -1316,7 +1308,7 @@ export default function ItemsAndServices() {
   const verifyPendingItem = async (itemId: string, targetItemId?: string) => {
     const item = pendingItems.find(row => row.id === itemId);
     const target = targetItemId ? data.items.find(row => row.id === targetItemId) : undefined;
-    if (targetItemId && !window.confirm(`Gabungkan ${item?.code || 'barang ini'} ke ${target?.code || 'master tujuan'}? Stok dan referensi transaksi akan dipindahkan ke master tujuan.`)) return;
+    if (targetItemId && !await askAccurateConfirmation({ title: 'Gabungkan Barang', message: `Gabungkan ${item?.code || 'barang ini'} ke ${target?.code || 'master tujuan'}? Stok dan referensi transaksi akan dipindahkan ke master tujuan.`, confirmLabel: 'Gabungkan' })) return;
     setVerifyingItemId(itemId);
     setVerificationFeedback({ type: 'info', message: targetItemId ? 'Sedang menggabungkan barang dan memindahkan stok…' : 'Sedang memverifikasi barang…' });
     try {
@@ -1333,7 +1325,7 @@ export default function ItemsAndServices() {
   };
   const deletePendingItem = async (itemId: string) => {
     const item = pendingItems.find(row => row.id === itemId);
-    if (!item || !window.confirm(`Hapus barang Pending ${item.code} — ${item.name}?\n\nTindakan ini hanya berhasil jika barang belum dipakai dalam penerimaan/transaksi dan tidak memiliki stok.`)) return;
+    if (!item || !await askAccurateConfirmation({ title: 'Konfirmasi Penghapusan', message: `Hapus barang Pending ${item.code} — ${item.name}?\n\nTindakan ini hanya berhasil jika barang belum dipakai dalam penerimaan/transaksi dan tidak memiliki stok.`, confirmLabel: 'Hapus', destructive: true })) return;
     setVerifyingItemId(itemId);
     setVerificationFeedback({ type: 'info', message: 'Sedang memeriksa dan menghapus barang Pending…' });
     try {
@@ -1351,6 +1343,7 @@ export default function ItemsAndServices() {
 
   return (
     <div className={!showItemModal && itemListTab === 'list' ? 'app-module-page inventory-list-page' : 'app-module-page'}>
+      {accurateDialogs}
       <DocumentTabBar label="Tab Barang & Jasa" activeKey={showItemModal ? editingItem?.id ?? 'entry' : itemListTab}>
         <button type="button" onClick={() => { setShowItemModal(false); setItemListTab('list'); }} aria-current={!showItemModal && itemListTab === 'list' ? 'page' : undefined} title="Daftar Barang & Jasa" className={ui.childListTab}>
           <List className="h-5 w-5" />

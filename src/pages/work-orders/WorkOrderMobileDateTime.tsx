@@ -1,8 +1,7 @@
 import type { Dispatch, SetStateAction } from 'react';
-import { LockKeyhole, Undo2 } from 'lucide-react';
+import BackdateLockButton from '../../components/BackdateLockButton';
 import IndonesianDateInput from '../../components/IndonesianDateInput';
 import { localDateKey } from '../../lib/date';
-import { localTimeKey } from '../../lib/format';
 import type { Permission } from '../../types';
 import type { WorkOrderEditorForm } from './workOrderEditorTypes';
 
@@ -11,13 +10,16 @@ export interface WorkOrderMobileDateTimeProps {
   setFormData: Dispatch<SetStateAction<WorkOrderEditorForm>>;
   woDateUnlocked: boolean;
   setWoDateUnlocked: Dispatch<SetStateAction<boolean>>;
+  /** Kunci lagi: tanggal/waktu kembali ke nilai tersimpan (WO lama) atau sekarang (WO baru). */
+  lockWoDate: () => void;
+  woDateLockHint: string;
   hasPermission: (perm: Permission) => boolean;
   showAccurateNotice: (message: string, title?: string) => void;
 }
 
 /** Tanggal dan waktu WO versi HP beserta tombol buka/kunci tanggal mundur. */
 export default function WorkOrderMobileDateTime({
-  formData, setFormData, woDateUnlocked, setWoDateUnlocked, hasPermission, showAccurateNotice,
+  formData, setFormData, woDateUnlocked, setWoDateUnlocked, lockWoDate, woDateLockHint, hasPermission, showAccurateNotice,
 }: WorkOrderMobileDateTimeProps) {
   return (
     <div className="lg:hidden">
@@ -36,19 +38,16 @@ export default function WorkOrderMobileDateTime({
           className={`h-10 w-full rounded-lg border border-gray-400 bg-white px-2 text-sm text-gray-900 outline-none focus:ring-2 focus:ring-blue-500 ${!woDateUnlocked ? 'app-locked-field' : ''}`}
           aria-label="Waktu WO"
         />
-        <button
-          type="button"
-          onClick={() => hasPermission('wo:backdate') ? setWoDateUnlocked(value => {
-            const next = !value;
-            if (!next) setFormData(current => ({ ...current, date: localDateKey(), transactionTime: localTimeKey() }));
-            return next;
-          }) : showAccurateNotice('Anda tidak memiliki hak Ubah Tanggal/Waktu WO.')}
-          className={`inline-flex h-10 w-10 items-center justify-center rounded-lg border transition-colors ${woDateUnlocked ? 'border-blue-500 bg-blue-50 text-blue-700' : 'border-gray-300 bg-white text-blue-600 hover:bg-blue-50'}`}
-          title={woDateUnlocked ? 'Kunci ke tanggal dan waktu sekarang' : 'Buka tanggal dan waktu mundur'}
-          aria-label={woDateUnlocked ? 'Kunci tanggal dan waktu WO' : 'Buka tanggal dan waktu mundur'}
-        >
-          {woDateUnlocked ? <LockKeyhole className="h-4 w-4" /> : <Undo2 className="h-4 w-4" />}
-        </button>
+        <BackdateLockButton
+          unlocked={woDateUnlocked}
+          canBackdate={hasPermission('wo:backdate')}
+          subject="tanggal dan waktu"
+          documentLabel="WO"
+          lockHint={woDateLockHint}
+          onUnlock={() => setWoDateUnlocked(true)}
+          onLock={lockWoDate}
+          onDenied={() => showAccurateNotice('Anda tidak memiliki hak Ubah Tanggal/Waktu WO.')}
+        />
         </div>
       </div>
     </div>

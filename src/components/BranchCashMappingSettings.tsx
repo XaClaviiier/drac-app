@@ -2,6 +2,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AlertCircle, Banknote, Check, CircleDollarSign, Landmark, LoaderCircle, RefreshCw, Save, Search, X } from 'lucide-react';
 import { api } from '../lib/apiClient';
+import { useDismissOnOutside } from '../hooks/useDismissOnOutside';
 import './BranchCashMappingSettings.css';
 
 interface Branch { id: string; name: string; isActive?: boolean }
@@ -48,15 +49,7 @@ function AccountPicker({ label, branchId, type, value, accounts, disabled, onCha
     && (type === 'cash' ? account.branchId === branchId : type === 'bank' ? !account.branchId || account.branchId === branchId : true)
     && [account.code, account.name, account.ledgerAccountCode, account.ledgerAccountName].join(' ').toLocaleLowerCase('id').includes(search.trim().toLocaleLowerCase('id')));
 
-  useEffect(() => {
-    if (!open) return;
-    const dismiss = (event: PointerEvent) => {
-      const target = event.target as Node;
-      if (!container.current?.contains(target) && !dropdown.current?.contains(target)) setOpen(false);
-    };
-    document.addEventListener('pointerdown', dismiss);
-    return () => document.removeEventListener('pointerdown', dismiss);
-  }, [open]);
+  useDismissOnOutside(open, [container, dropdown], () => setOpen(false), { focusOut: false, escape: false });
 
   useLayoutEffect(() => {
     if (!open) return;

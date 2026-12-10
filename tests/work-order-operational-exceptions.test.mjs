@@ -123,7 +123,9 @@ test('penyelesaian WO memakai checklist operasional sebelum mutasi status', () =
   assert.match(page, /Layanan dan barang sudah final/);
   assert.match(page, /Pemeriksaan akhir sudah dilakukan/);
   assert.match(page, /Kendaraan siap diserahkan/);
-  assert.match(page, /window\.confirm/);
+  // Checklist kini tampil di modal Accurate (useAccurateDialogs), bukan confirm bawaan browser.
+  assert.match(page, /const confirmed = await askAccurateConfirmation\(\{ title: 'Selesaikan Pekerjaan'/);
+  assert.doesNotMatch(page, /window\.confirm/);
   assert.match(page, /void completeSelectedWorkOrder\(\)/);
   assert.match(endpoint, /WO tidak dapat diselesaikan\. Tambahkan minimal satu layanan\. Untuk total Rp0, pilih Gratis \/ Goodwill/);
   assert.match(endpoint, /Teknisi utama wajib dipilih sebelum WO dikerjakan atau diselesaikan/);

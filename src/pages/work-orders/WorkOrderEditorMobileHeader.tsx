@@ -38,7 +38,7 @@ export default function WorkOrderEditorMobileHeader({
         </div>
         <button
           onClick={() => { void requestCloseEditor(); }}
-          aria-label="Tutup editor Work Order"
+          aria-label="Tutup editor Order Kerja"
           className="grid h-10 w-10 flex-shrink-0 place-items-center rounded-lg transition-colors hover:bg-gray-100"
         >
           <X className="w-5 h-5 text-gray-500" />
@@ -55,7 +55,7 @@ export default function WorkOrderEditorMobileHeader({
         </button>
         <div className="ml-auto flex h-10 items-center border-b-0 px-2">
           <button type="button" title="Cetak Order Kerja" aria-label="Cetak Order Kerja" onClick={printEditorWorkOrder} className="mr-2 grid h-8 w-10 place-items-center rounded border bg-white text-gray-700"><Printer className="h-4 w-4" /></button>
-          <button type="button" onClick={() => window.open('/help?article=alur-order-kerja', '_blank')} className="flex h-8 w-10 items-center justify-center rounded bg-amber-500 text-white" title="Panduan Work Order" aria-label="Panduan Work Order"><Lightbulb className="h-4 w-4" /></button>
+          <button type="button" onClick={() => window.open('/help?article=alur-order-kerja', '_blank')} className="flex h-8 w-10 items-center justify-center rounded bg-amber-500 text-white" title="Panduan Order Kerja" aria-label="Panduan Order Kerja"><Lightbulb className="h-4 w-4" /></button>
         </div>
       </div>
     </>

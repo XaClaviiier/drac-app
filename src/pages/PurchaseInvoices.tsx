@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
-import { FileText, Plus, Search, Edit, Trash2, X, Save, CheckCircle2, Wallet, Eye, CreditCard, Receipt, Filter, Download, Printer } from 'lucide-react';
+import { FileText, Plus, Edit, Trash2, X, Save, CheckCircle2, Wallet, Eye, CreditCard, Receipt, Download, Printer, List, RefreshCw } from 'lucide-react';
 import DocumentTotals from '../components/document/DocumentTotals';
 import { useApp } from '../context/AppContext';
 import type { PurchaseInvoice, PurchaseInvoiceItem, PurchasePayment, GoodsReceipt } from '../types';
 import { addLocalDays, localDateKey } from '../lib/date';
 import { api } from '../lib/apiClient';
 import IndonesianDateInput from '../components/IndonesianDateInput';
-import ActiveFilterResetButton from '../components/ActiveFilterResetButton';
+import DocumentTabBar from '../components/DocumentTabBar';
+import { InventoryListToolbar, matchesInventoryPeriod, useInventoryPeriod } from '../components/InventoryList';
+import useAccurateDialogs from '../hooks/useAccurateDialogs';
 
 type CashAccount = {
   id: string;
@@ -22,20 +24,24 @@ export default function PurchaseInvoicesPage() {
   const {
     data, addPurchaseInvoice, updatePurchaseInvoice, deletePurchaseInvoice,
     generatePurchaseInvoiceNumber, addPurchasePayment, deletePurchasePayment,
-    currentBranchId, hasPermission, currentUser,
+    currentBranchId, hasPermission, currentUser, refreshData,
   } = useApp();
+  const { askAccurateConfirmation, accurateDialogs } = useAccurateDialogs();
 
   const [search, setSearch] = useState('');
   const [filterStatus, setFilterStatus] = useState('');
-  const [periodFilter, setPeriodFilter] = useState<'this_month' | 'last_month' | '7_days' | '30_days' | 'custom' | 'all'>('this_month');
-  const [dateFrom, setDateFrom] = useState('');
-  const [dateTo, setDateTo] = useState('');
-  const purchaseFiltersActive = Boolean(periodFilter !== 'this_month' || filterStatus || dateFrom || dateTo);
+  // Periode bawaan tetap "Bulan Ini": tanggal 1 bulan berjalan s/d hari ini.
+  const [defaultPeriod] = useState(() => {
+    const now = new Date();
+    return { from: localDateKey(new Date(now.getFullYear(), now.getMonth(), 1)), to: localDateKey(now) };
+  });
+  const period = useInventoryPeriod(defaultPeriod.from, defaultPeriod.to);
+  const periodChanged = period.from !== defaultPeriod.from || period.to !== defaultPeriod.to;
+  const activeFilterCount = [filterStatus, periodChanged].filter(Boolean).length;
   const resetPurchaseFilters = () => {
-    setPeriodFilter('this_month');
+    period.onFrom(defaultPeriod.from);
+    period.onTo(defaultPeriod.to);
     setFilterStatus('');
-    setDateFrom('');
-    setDateTo('');
   };
   const [cashAccounts, setCashAccounts] = useState<CashAccount[]>([]);
 
@@ -75,41 +81,12 @@ export default function PurchaseInvoicesPage() {
     notes: '',
   });
 
-  const periodRange = useMemo(() => {
-    const now = new Date();
-    const toKey = (date: Date) => {
-      const year = date.getFullYear();
-      const month = String(date.getMonth() + 1).padStart(2, '0');
-      const day = String(date.getDate()).padStart(2, '0');
-      return `${year}-${month}-${day}`;
-    };
-    const startOfThisMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-
-    if (periodFilter === 'this_month') return { from: toKey(startOfThisMonth), to: toKey(now) };
-    if (periodFilter === 'last_month') {
-      return {
-        from: toKey(new Date(now.getFullYear(), now.getMonth() - 1, 1)),
-        to: toKey(new Date(now.getFullYear(), now.getMonth(), 0)),
-      };
-    }
-    if (periodFilter === '7_days' || periodFilter === '30_days') {
-      const days = periodFilter === '7_days' ? 7 : 30;
-      const from = new Date(now);
-      from.setDate(from.getDate() - (days - 1));
-      return { from: toKey(from), to: toKey(now) };
-    }
-    if (periodFilter === 'custom') return { from: dateFrom, to: dateTo };
-    return { from: '', to: '' };
-  }, [periodFilter, dateFrom, dateTo]);
-
   const periodInvoices = useMemo(() => {
     return data.purchaseInvoices.filter((p) => {
       const branchMatch = currentBranchId === 'ALL' || p.branchId === currentBranchId;
-      const fromMatch = !periodRange.from || p.date >= periodRange.from;
-      const toMatch = !periodRange.to || p.date <= periodRange.to;
-      return branchMatch && fromMatch && toMatch;
+      return branchMatch && matchesInventoryPeriod(p.date, period.from, period.to);
     });
-  }, [data.purchaseInvoices, currentBranchId, periodRange]);
+  }, [data.purchaseInvoices, currentBranchId, period.from, period.to]);
 
   const filtered = useMemo(() => {
     return periodInvoices
@@ -212,7 +189,7 @@ export default function PurchaseInvoicesPage() {
     if (savingInvoice) return;
     if (form.items.length === 0) { window.alert('Pilih minimal 1 penerimaan barang'); return; }
     if (form.items.some(it => it.unitPrice <= 0)) {
-      if (!window.confirm('Ada barang dengan harga 0. Lanjutkan?')) return;
+      if (!await askAccurateConfirmation({ title: 'Harga Barang Rp0', message: 'Ada barang dengan harga 0. Lanjutkan?', confirmLabel: 'Lanjutkan' })) return;
     }
     const supplier = data.suppliers.find(s => s.id === form.supplierId);
     if (!supplier) return;
@@ -247,12 +224,12 @@ export default function PurchaseInvoicesPage() {
     } finally { setSavingInvoice(false); }
   };
 
-  const handleDelete = (inv: PurchaseInvoice) => {
+  const handleDelete = async (inv: PurchaseInvoice) => {
     if (inv.paidAmount > 0) {
       window.alert('Faktur sudah ada pembayaran. Hapus pembayaran terlebih dahulu.');
       return;
     }
-    if (window.confirm(`Hapus faktur ${inv.invoiceNumber}? Status penerimaan terkait akan dikembalikan.`)) {
+    if (await askAccurateConfirmation({ title: 'Konfirmasi Penghapusan', message: `Hapus faktur ${inv.invoiceNumber}? Status penerimaan terkait akan dikembalikan.`, confirmLabel: 'Hapus', destructive: true })) {
       deletePurchaseInvoice(inv.id);
     }
   };
@@ -277,7 +254,7 @@ export default function PurchaseInvoicesPage() {
     if (!paymentForm.bankAccount) { window.alert('Pilih akun kas/bank pembayaran.'); return; }
     const remaining = payingInvoice.total - payingInvoice.paidAmount;
     if (paymentForm.amount > remaining) {
-      if (!window.confirm(`Pembayaran melebihi sisa tagihan (Rp ${remaining.toLocaleString('id-ID')}). Lanjutkan?`)) return;
+      if (!await askAccurateConfirmation({ title: 'Pembayaran Melebihi Tagihan', message: `Pembayaran melebihi sisa tagihan (Rp ${remaining.toLocaleString('id-ID')}). Lanjutkan?`, confirmLabel: 'Lanjutkan' })) return;
     }
     const payment: PurchasePayment = {
       id: Date.now().toString(),
@@ -297,8 +274,8 @@ export default function PurchaseInvoicesPage() {
     }
   };
 
-  const removePayment = (invId: string, paymentId: string) => {
-    if (window.confirm('Hapus pembayaran ini?')) {
+  const removePayment = async (invId: string, paymentId: string) => {
+    if (await askAccurateConfirmation({ title: 'Konfirmasi Penghapusan', message: 'Hapus pembayaran ini?', confirmLabel: 'Hapus', destructive: true })) {
       deletePurchasePayment(invId, paymentId);
       setTimeout(() => {
         setViewing(prev => prev ? data.purchaseInvoices.find(p => p.id === prev.id) || null : prev);
@@ -319,107 +296,53 @@ export default function PurchaseInvoicesPage() {
   const totalPaid = reportInvoices.reduce((s, p) => s + p.paidAmount, 0);
 
   return (
-    <div className="app-fill-stack space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h2 className="text-2xl font-bold text-gray-900">Faktur Pembelian</h2>
-          <p className="text-gray-500 mt-1">Kelola faktur pembelian & pembayaran hutang ke supplier</p>
-        </div>
-        {hasPermission('purchase:create') && (
-          <button
-            onClick={() => openModal()}
-            className="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-5 py-2.5 rounded-lg font-medium transition-colors shadow-lg shadow-blue-600/20"
-          >
-            <Plus className="w-5 h-5" />
-            Buat Faktur Pembelian
-          </button>
-        )}
-      </div>
+    <div className="app-module-page inventory-list-page">
+      {accurateDialogs}
+      <DocumentTabBar label="Tab Daftar Faktur Pembelian" activeKey="list"><div aria-current="page" className="app-child-list-tab" title="Daftar Faktur Pembelian"><List size={20}/></div></DocumentTabBar>
+      <section className="app-fill-stack">
+      <InventoryListToolbar name="Faktur Pembelian" {...period} search={search} onSearch={setSearch}
+        placeholder="Cari nomor faktur, supplier, no. inv supplier..." count={filtered.length}
+        filterCount={activeFilterCount} clearFilters={resetPurchaseFilters}
+        filters={<label>Status Faktur
+          <select aria-label="Status Faktur" value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)}>
+            <option value="">Semua Status</option>
+            <option value="Belum Lunas">Belum Lunas</option>
+            <option value="Sebagian">Sebagian Lunas</option>
+            <option value="Lunas">Lunas</option>
+            <option value="Batal">Batal</option>
+          </select>
+        </label>}
+        actions={<>
+          {hasPermission('purchase:create') && <button type="button" className="stock-movement-tool-button" onClick={() => openModal()} title="Faktur Pembelian Baru" aria-label="Faktur Pembelian Baru"><Plus size={20}/></button>}
+          <button type="button" className="stock-movement-tool-button" onClick={() => void refreshData()} title="Perbarui faktur pembelian" aria-label="Perbarui faktur pembelian"><RefreshCw size={18}/></button>
+        </>}
+        tools={<>
+          <button type="button" className="stock-movement-tool-button" title="Unduh daftar faktur pembelian" aria-label="Unduh daftar faktur pembelian"><Download size={18}/></button>
+          <button type="button" className="stock-movement-tool-button" title="Cetak daftar faktur pembelian" aria-label="Cetak daftar faktur pembelian"><Printer size={18}/></button>
+        </>}/>
 
-      {/* Summary Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-4">
-          <p className="text-sm text-gray-500">Total Faktur</p>
-          <p className="text-2xl font-bold text-gray-900">{reportInvoices.length}</p>
+      {/* Summary Cards: ringkasan periode terpilih (tidak terpengaruh status/pencarian) */}
+      <div className="mt-2.5 grid shrink-0 grid-cols-2 gap-2 xl:grid-cols-4" role="group" aria-label="Ringkasan faktur pembelian">
+        <div className="rounded border border-gray-200 bg-white px-3 py-1.5">
+          <p className="text-xs text-gray-500">Total Faktur</p>
+          <p className="text-base font-semibold text-gray-900">{reportInvoices.length}</p>
         </div>
-        <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-4">
-          <p className="text-sm text-gray-500">Total Pembelian</p>
-          <p className="text-2xl font-bold text-blue-600">Rp {totalPurchases.toLocaleString('id-ID')}</p>
+        <div className="rounded border border-gray-200 bg-white px-3 py-1.5">
+          <p className="text-xs text-gray-500">Total Pembelian</p>
+          <p className="text-base font-semibold text-blue-600">Rp {totalPurchases.toLocaleString('id-ID')}</p>
         </div>
-        <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-4">
-          <p className="text-sm text-gray-500">Total Terbayar</p>
-          <p className="text-2xl font-bold text-green-600">Rp {totalPaid.toLocaleString('id-ID')}</p>
+        <div className="rounded border border-gray-200 bg-white px-3 py-1.5">
+          <p className="text-xs text-gray-500">Total Terbayar</p>
+          <p className="text-base font-semibold text-green-600">Rp {totalPaid.toLocaleString('id-ID')}</p>
         </div>
-        <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-4">
-          <p className="text-sm text-gray-500">Hutang Belum Lunas</p>
-          <p className="text-2xl font-bold text-red-600">Rp {totalUnpaid.toLocaleString('id-ID')}</p>
-        </div>
-      </div>
-
-      {/* Filters */}
-      <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-4">
-        <div className="flex flex-col lg:flex-row gap-4">
-          <div className="flex-1 relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-            <input
-              type="text"
-              placeholder="Cari nomor faktur, supplier, no. inv supplier..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-10 pr-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
-            />
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <div className="flex items-center gap-2">
-              <Filter className="w-4 h-4 text-gray-400" />
-              <select
-                value={periodFilter}
-                onChange={(e) => setPeriodFilter(e.target.value as typeof periodFilter)}
-                className="px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none bg-white text-sm"
-                aria-label="Periode laporan pembelian"
-              >
-                <option value="this_month">Bulan Ini</option>
-                <option value="last_month">Bulan Lalu</option>
-                <option value="7_days">7 Hari Terakhir</option>
-                <option value="30_days">30 Hari Terakhir</option>
-                <option value="custom">Pilih Tanggal</option>
-                <option value="all">Semua Tanggal</option>
-              </select>
-              <select
-                value={filterStatus}
-                onChange={(e) => setFilterStatus(e.target.value)}
-                className="px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none bg-white text-sm"
-              >
-                <option value="">Semua Status</option>
-                <option value="Belum Lunas">Belum Lunas</option>
-                <option value="Sebagian">Sebagian Lunas</option>
-                <option value="Lunas">Lunas</option>
-                <option value="Batal">Batal</option>
-              </select>
-              <ActiveFilterResetButton active={purchaseFiltersActive} onReset={resetPurchaseFilters} className="h-10 w-10" />
-            </div>
-            {periodFilter === 'custom' && (
-              <div className="flex items-center gap-2">
-                <IndonesianDateInput value={dateFrom} onChange={setDateFrom} ariaLabel="Tanggal awal" className="h-10 w-36 text-sm"/>
-                <span className="text-sm text-gray-400">s.d.</span>
-                <IndonesianDateInput value={dateTo} min={dateFrom||undefined} onChange={setDateTo} ariaLabel="Tanggal akhir" className="h-10 w-36 text-sm"/>
-              </div>
-            )}
-          </div>
-          <div className="flex gap-2">
-            <button className="p-2.5 border border-gray-300 rounded-lg hover:bg-gray-50 text-gray-600 transition-colors" title="Download">
-              <Download className="w-5 h-5" />
-            </button>
-            <button className="p-2.5 border border-gray-300 rounded-lg hover:bg-gray-50 text-gray-600 transition-colors" title="Print">
-              <Printer className="w-5 h-5" />
-            </button>
-          </div>
+        <div className="rounded border border-gray-200 bg-white px-3 py-1.5">
+          <p className="text-xs text-gray-500">Hutang Belum Lunas</p>
+          <p className="text-base font-semibold text-red-600">Rp {totalUnpaid.toLocaleString('id-ID')}</p>
         </div>
       </div>
 
       {/* Table */}
-      <div className="app-fill-stack overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+      <div className="app-fill-stack mt-2.5 overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
         <div className="app-table-scroll app-table-scroll--fill overflow-x-auto">
           <table className="w-full">
             <thead className="bg-gradient-to-r from-blue-800 to-blue-900 text-white">
@@ -550,6 +473,7 @@ export default function PurchaseInvoicesPage() {
           <span>Total Nilai: Rp {filtered.reduce((s, p) => s + p.total, 0).toLocaleString('id-ID')}</span>
         </div>
       </div>
+      </section>
 
       {/* ===== INVOICE MODAL ===== */}
       {showModal && (

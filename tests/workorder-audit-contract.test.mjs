@@ -281,7 +281,7 @@ test('aksi status mempertahankan editor sedangkan Simpan dan Tutup menutup WO', 
 
   assert.match(submit, /const keepEditorOpenAfterStatusChange = shouldProcessEditing \|\| shouldMarkLostSales/);
   assert.match(submit, /if \(!keepEditorOpenAfterStatusChange\) handleCloseModal\(\)/);
-  assert.match(readWorkOrderSources(), /'Simpan & Tutup Work Order'/);
+  assert.match(readWorkOrderSources(), /'Simpan & Tutup Order Kerja'/);
   assert.match(readWorkOrderSources(), /'Simpan & Tutup'/);
 });
 

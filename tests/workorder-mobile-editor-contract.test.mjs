@@ -31,7 +31,7 @@ test('editor WO mobile menampilkan satu identitas dokumen serta konteks status d
 
   // Batas akhir lama (data-wo-registered-identity) kini di komponen lain; tombol
   // tutup adalah elemen berikutnya setelah konteks di header ini.
-  const context = betweenMarkers(header, 'data-wo-mobile-context', 'Tutup editor Work Order');
+  const context = betweenMarkers(header, 'data-wo-mobile-context', 'Tutup editor Order Kerja');
   assert.match(context, /data\.branches\.find\([\s\S]*?editingWO\?\.branchId[\s\S]*?\)\?\.name/);
 
   // Header lama + tab aktif sama-sama menuliskan nomor WO dan membuat

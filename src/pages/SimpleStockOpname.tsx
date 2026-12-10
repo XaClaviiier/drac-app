@@ -13,6 +13,8 @@ import './OpeningStockImport.css';
 import './SimpleStockOpname.css';
 import { InventoryDocumentTable, InventoryListToolbar, matchesInventoryPeriod, useInventoryColumns, useInventoryPeriod } from '../components/InventoryList';
 import { useBeforeUnloadWarning } from '../hooks/useBeforeUnloadWarning';
+import { useDismissOnOutside } from '../hooks/useDismissOnOutside';
+import useAccurateDialogs from '../hooks/useAccurateDialogs';
 
 type Row = { itemId:string;code:string;name:string;unit:string;categoryName:string;systemQuantity:number;movementIn?:number;movementOut?:number;editVersion:string;finalQuantity:number|null;count:string };
 type Document = {id:string;orderNumber:string;endDate:string;warehouseId:string;warehouseName:string;assignedUserName:string;notes:string;revision:number;entryMode:string;createdAt:string;lastUpdatedAt?:string;rows?:Row[];result?:{id?:string;resultNumber?:string;status?:string;adjustmentId?:string;adjustmentNumber?:string;notes?:string}};
@@ -47,6 +49,7 @@ const readWorkspaceSnapshot = (storageKey:string):WorkspaceSnapshot|null => {
 
 export default function SimpleStockOpname({legacy}:{legacy:ReactNode}) {
   const {data,currentUser,currentBranchId,hasPermission,refreshData}=useApp();
+  const {askAccurateConfirmation,accurateDialogs}=useAccurateDialogs();
   const navigate=useNavigate();
   const [searchParams,setSearchParams]=useSearchParams();
   const requestedDocument=searchParams.get('view');
@@ -91,7 +94,7 @@ export default function SimpleStockOpname({legacy}:{legacy:ReactNode}) {
   const applied=document?.result?.status==='Posted';
   const [saveMenuOpen,setSaveMenuOpen]=useState(false);
   const saveMenuRef=useRef<HTMLDivElement>(null);
-  useEffect(()=>{if(!saveMenuOpen)return;const close=(event:PointerEvent)=>{if(!saveMenuRef.current?.contains(event.target as Node))setSaveMenuOpen(false);};const escape=(event:KeyboardEvent)=>{if(event.key==='Escape')setSaveMenuOpen(false);};window.addEventListener('pointerdown',close);window.addEventListener('keydown',escape);return()=>{window.removeEventListener('pointerdown',close);window.removeEventListener('keydown',escape);};},[saveMenuOpen]);
+  useDismissOnOutside(saveMenuOpen, saveMenuRef, () => setSaveMenuOpen(false), { focusOut: false });
   const clearWorkspaceSnapshot=()=>{try{sessionStorage.removeItem(workspaceKey);}catch{ /* storage tidak tersedia */ }};
   useEffect(()=>{const closeTab=(event:Event)=>{const path=(event as CustomEvent<{path?:string}>).detail?.path;if(path==='/reports/stock-count-sheet')clearWorkspaceSnapshot();};window.addEventListener('drac:workspace-tab-closing',closeTab);return()=>window.removeEventListener('drac:workspace-tab-closing',closeTab);},[workspaceKey]);
   useEffect(()=>{try{sessionStorage.setItem(workspaceKey,JSON.stringify({tab,list,info,document,rows,catalog,date,warehouse,notes,requestKey,dirty} satisfies WorkspaceSnapshot));}catch{ /* storage tidak tersedia */ }},[workspaceKey,tab,list,info,document,rows,catalog,date,warehouse,notes,requestKey,dirty]);
@@ -101,10 +104,10 @@ export default function SimpleStockOpname({legacy}:{legacy:ReactNode}) {
   useEffect(()=>{void loadList().catch(e=>setMessage(e.message));},[]);
   useBeforeUnloadWarning(dirty);
   const run=async(work:()=>Promise<void>)=>{if(lock.current)return;lock.current=true;setBusy(true);setMessage('');try{await work();}catch(e){setMessage(e instanceof Error?e.message:'Proses gagal.');}finally{lock.current=false;setBusy(false);}};
-  const discard=()=>!dirty||window.confirm('Perubahan belum disimpan. Tutup tanpa menyimpan?');
+  const discard=async()=>!dirty||askAccurateConfirmation({title:'Perubahan Belum Disimpan',message:'Perubahan belum disimpan. Tutup tanpa menyimpan?',confirmLabel:'Tutup'});
   const clear=()=>{clearWorkspaceSnapshot();setDetailItemId('');setDocument(null);setRows([]);setCatalog([]);setAddSearch('');setAddOpen(false);setTableSearchOpen(false);setDate(localDateKey());setWarehouse('');setNotes('');setDirty(false);setSearch('');setFilter('all');setRequestKey(key());setInfo(false);setImportOpen(false);setMessage('');setCategoryOpen(false);setSaveMenuOpen(false);};
-  const newDocument=()=>{if(!discard())return;clear();setTab(true);setList(false);};
-  const close=()=>{if(!discard())return;clear();setTab(false);setList(true);};
+  const newDocument=async()=>{if(!await discard())return;clear();setTab(true);setList(false);};
+  const close=async()=>{if(!await discard())return;clear();setTab(false);setList(true);};
   const open=async(id:string)=>{
     const result=await api.get<Document>(`stock-opnames/${encodeURIComponent(id)}`);
     if(!result.success||!result.data)throw new Error(result.message||'Opname tidak ditemukan');
@@ -118,7 +121,7 @@ export default function SimpleStockOpname({legacy}:{legacy:ReactNode}) {
     if(!requestedDocument||!documentsLoaded||busy)return;
     const target=documents.find(row=>row.id===requestedDocument||row.orderNumber===requestedDocument||row.result?.id===requestedDocument||row.result?.resultNumber===requestedDocument);
     if(target&&target.entryMode!=='simple'){setLegacyOpen(true);return;}
-    if(target){if(discard()){setLegacyOpen(false);void run(()=>open(target.id));}}
+    if(target){void discard().then(ok=>{if(ok){setLegacyOpen(false);void run(()=>open(target.id));}});}
     else{setLegacyOpen(false);setList(true);setMessage('Stok opname sumber tidak ditemukan atau sudah tidak dapat diakses.');}
     setSearchParams(params=>{const next=new URLSearchParams(params);next.delete('view');return next;},{replace:true});
   },[requestedDocument,documentsLoaded,documents,busy,setSearchParams]);
@@ -131,11 +134,11 @@ export default function SimpleStockOpname({legacy}:{legacy:ReactNode}) {
     setAddSearch('');setAddOpen(false);
   };
   const changeHeader=(nextWarehouse:string,nextDate:string)=>void run(async()=>{
-    if(dirty&&!window.confirm('Ganti tanggal atau gudang dan kosongkan hasil hitung yang belum disimpan?'))return;
+    if(dirty&&!await askAccurateConfirmation({title:'Ganti Tanggal atau Gudang',message:'Ganti tanggal atau gudang dan kosongkan hasil hitung yang belum disimpan?',confirmLabel:'Ganti'}))return;
     await preview(nextWarehouse,nextDate);setWarehouse(nextWarehouse);setDate(nextDate);setDirty(!!document);
   });
   const reload=()=>void run(async()=>{
-    if(!window.confirm('Muat ulang stok acuan? Hasil hitung yang diketik tetap dipertahankan untuk diperiksa kembali.'))return;
+    if(!await askAccurateConfirmation({title:'Muat Ulang Stok Acuan',message:'Muat ulang stok acuan? Hasil hitung yang diketik tetap dipertahankan untuk diperiksa kembali.',confirmLabel:'Muat Ulang'}))return;
     if(document&&applied){
       const result=await api.get<Document>(`stock-opnames/${document.id}`);if(!result.success||!result.data)throw new Error(result.message);
       if(result.data.revision!==document.revision)throw new Error('Dokumen telah diubah pengguna lain. Tutup lalu buka ulang dokumen.');
@@ -175,7 +178,7 @@ export default function SimpleStockOpname({legacy}:{legacy:ReactNode}) {
   });
   const remove=()=>void run(async()=>{
     if(!document||!hasPermission('stock_opname:delete'))return;
-    if(!window.confirm(`Hapus ${document.orderNumber} beserta penyesuaian terkait? Dampak opname pada stok akan dikembalikan.`))return;
+    if(!await askAccurateConfirmation({title:'Konfirmasi Penghapusan',message:`Hapus ${document.orderNumber} beserta penyesuaian terkait? Dampak opname pada stok akan dikembalikan.`,confirmLabel:'Hapus',destructive:true}))return;
     const result=await api.removeWithBody('stock-opnames',document.id,{target:'simple',revision:document.revision});
     if(!result.success)throw new Error(result.message);clear();setTab(false);setList(true);await loadList();setMessage(result.message||'Opname dihapus.');void refreshData().catch(()=>{});
   });
@@ -230,7 +233,7 @@ export default function SimpleStockOpname({legacy}:{legacy:ReactNode}) {
   };
   const notice = message&&<div role="status" className="adjustment-message">{message}<button className="ml-auto" onClick={()=>setMessage('')} aria-label="Tutup pesan"><X size={16}/></button></div>;
   if(legacyOpen)return <><button className="adjustment-outline mb-3" onClick={()=>setLegacyOpen(false)}>Kembali ke Stok Opname</button>{legacy}</>;
-  return <div className={list ? 'app-module-page inventory-list-page' : 'app-module-page adjustment-workspace opname-workspace'} aria-busy={busy}>
+  return <div className={list ? 'app-module-page inventory-list-page' : 'app-module-page adjustment-workspace opname-workspace'} aria-busy={busy}>{accurateDialogs}
     <DocumentTabBar label="Tab Stok Opname" activeKey={list ? 'list' : document?.id ?? 'entry'}>
       <button type="button" aria-label="Daftar Stok Opname" title="Daftar Stok Opname" aria-current={list ? 'page' : undefined} className={ui.childListTab} onClick={()=>setList(true)}><List size={20}/></button>
       {tab && <div className={childTabClass(!list)}>
@@ -247,12 +250,12 @@ export default function SimpleStockOpname({legacy}:{legacy:ReactNode}) {
         </select></label>}
         actions={<><button className="stock-movement-tool-button" aria-label="Tambah Stok Opname" disabled={!canCreate || busy} onClick={newDocument}><Plus/></button>
           <button className="stock-movement-tool-button" title="Muat ulang daftar" disabled={busy} onClick={() => void run(loadList)}><RefreshCw size={18}/></button></>}
-        tools={<button className="adjustment-outline" disabled={busy} onClick={() => { if (discard()) setLegacyOpen(true); }}>Dokumen Lama</button>} columns={documentTable.menu}/>
+        tools={<button className="adjustment-outline" disabled={busy} onClick={async () => { if (await discard()) setLegacyOpen(true); }}>Dokumen Lama</button>} columns={documentTable.menu}/>
       <InventoryDocumentTable rows={visibleDocuments} layout={documentTable} filterKey={JSON.stringify([currentBranchId, period.from, period.to, listWarehouse, listSearch])}
         empty={documents.some(doc => doc.entryMode === 'simple') ? 'Tidak ada opname yang sesuai filter.' : 'Belum ada Stok Opname. Klik + untuk mulai menghitung.'}
         value={(doc, column) => column === 'adjustment' ? adjustmentLabel(doc) : doc[column] || ''}
         render={(doc, column) => {
-          if (column === 'orderNumber') return <button disabled={busy} className="opname-link" onClick={() => { if (discard()) void run(() => open(doc.id)); }}>{doc.orderNumber}</button>;
+          if (column === 'orderNumber') return <button disabled={busy} className="opname-link" onClick={async () => { if (await discard()) void run(() => open(doc.id)); }}>{doc.orderNumber}</button>;
           if (column === 'endDate') return doc.endDate.split('-').reverse().join('/');
           return column === 'adjustment' ? adjustmentLabel(doc) : doc[column] || '—';
         }}/>

@@ -72,7 +72,7 @@ export default function useAccurateDialogs() {
         onClose={() => respondToDialog(false)}
         onConfirm={() => respondToDialog(true)}
       >
-        <p>{dialog?.message}</p>
+        <p className="whitespace-pre-line">{dialog?.message}</p>
       </AccurateNotificationDialog>
 
       <AccurateNotificationDialog

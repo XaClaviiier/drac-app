@@ -1,6 +1,6 @@
 # Standar Terkunci Modul Work Order
 
-Versi standar: `wo-canonical-2026-12-10`
+Versi standar: `wo-canonical-2026-12-10b`
 
 Versi editor rincian: `wo-item-editor-accurate-2026-12-10`
 
@@ -24,6 +24,8 @@ Dokumen ini menetapkan tampilan dan perilaku Work Order yang aktif saat ini seba
 Perubahan standar 29 Agustus 2026 disetujui Owner untuk memperbaiki tab Pembayaran yang terpotong pada layar pendek/zoom besar. Perubahan dibatasi pada kepadatan dan scroll internal; alur serta data transaksi tidak berubah.
 
 Perubahan standar 10 Desember 2026 disetujui Owner (versi `wo-canonical-2026-12-10`): panel Sub Total/Diskon/Total memakai komponen bersama `DocumentTotals` (dipakai juga Faktur Penjualan, Faktur Pembelian, dan faktur dari Penerimaan), dan lembar dokumen beserta tab samping memakai `DocumentSheet`. Posisi rel aksi memakai `ui.documentRail`. Satu-satunya perbedaan visual: kotak Diskon WO kini memakai garis pemisah setelah label `Rp`, seragam dengan Faktur. Ukuran, posisi, warna, dan alur lain tidak berubah.
+
+Perubahan standar kedua 10 Desember 2026 disetujui Owner (versi `wo-canonical-2026-12-10b`). Alasan: semua halaman daftar memakai satu header yang sama, dan nama modul yang tampil seragam. Isi perubahan: (1) toolbar daftar WO (`WorkOrderListToolbar.tsx`) kini membungkus `InventoryListToolbar`, sama dengan Penerimaan Barang: rentang tanggal + Filter di baris pertama, + dan muat ulang di kiri, lalu unduh, cetak, kolom, cari, dan jumlah di kanan; (2) ikon tab daftar WO memakai `List`; (3) tombol pemilih kolom memakai gaya `stock-movement-tool-button` dan ikon `SlidersHorizontal`; (4) semua teks tampilan "Work Order" menjadi "Order Kerja" (tombol simpan WO baru: "Simpan Order Kerja"), dijaga `tests/order-kerja-naming.test.mjs`. Label periode kustom di toolbar dihapus karena tanggalnya sudah tampil di kotak rentang. Kanvas editor tidak berubah.
 
 ## Kontrak editor rincian barang/jasa
 

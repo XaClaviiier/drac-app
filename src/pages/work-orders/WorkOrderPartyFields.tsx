@@ -1,10 +1,10 @@
 import type { Dispatch, SetStateAction } from 'react';
-import { CalendarClock, Car, LockKeyhole, Plus, User } from 'lucide-react';
+import { Car, LockKeyhole, Plus, User } from 'lucide-react';
+import BackdateLockButton from '../../components/BackdateLockButton';
 import CustomerPicker from '../../components/CustomerPicker';
 import IndonesianDateInput from '../../components/IndonesianDateInput';
 import VehiclePicker from '../../components/VehiclePicker';
 import { localDateKey } from '../../lib/date';
-import { localTimeKey } from '../../lib/format';
 import type { Customer, Permission, Vehicle, WorkOrder } from '../../types';
 import type { WorkOrderEditorForm } from './workOrderEditorTypes';
 import { formatPlateNumber } from './workOrderListParts';
@@ -24,13 +24,16 @@ export interface WorkOrderPartyFieldsProps {
   setShowQuickContact: Dispatch<SetStateAction<boolean>>;
   woDateUnlocked: boolean;
   setWoDateUnlocked: Dispatch<SetStateAction<boolean>>;
+  /** Kunci lagi: tanggal/waktu kembali ke nilai tersimpan (WO lama) atau sekarang (WO baru). */
+  lockWoDate: () => void;
+  woDateLockHint: string;
   hasPermission: (perm: Permission) => boolean;
   showAccurateNotice: (message: string, title?: string) => void;
 }
 
 /** Field pelanggan, kendaraan, serta tanggal dan waktu desktop di baris utama editor WO. Dikembalikan sebagai fragment agar tetap menjadi anak langsung grid. */
 export default function WorkOrderPartyFields({
-  editingWO, formData, setFormData, customerVehicleLocked, selectedCustomer, customerPhoneForWO, handleCustomerSelect, handleVehicleSelect, handleNewCustomerCreated, handleNewVehicleCreated, showQuickContact, setShowQuickContact, woDateUnlocked, setWoDateUnlocked, hasPermission, showAccurateNotice,
+  editingWO, formData, setFormData, customerVehicleLocked, selectedCustomer, customerPhoneForWO, handleCustomerSelect, handleVehicleSelect, handleNewCustomerCreated, handleNewVehicleCreated, showQuickContact, setShowQuickContact, woDateUnlocked, setWoDateUnlocked, lockWoDate, woDateLockHint, hasPermission, showAccurateNotice,
 }: WorkOrderPartyFieldsProps) {
   return (
     <>
@@ -87,19 +90,17 @@ export default function WorkOrderPartyFields({
         <IndonesianDateInput required max={localDateKey()} disabled={!woDateUnlocked} lockedAppearance={!woDateUnlocked} value={formData.date} onChange={date=>setFormData({...formData,date})} className="h-[42px] w-full text-sm"/>
       </div>
       <div className="hidden grid-cols-[42px_82px] justify-end gap-2 lg:col-start-7 lg:row-start-1 lg:grid">
-        <button
-          type="button"
-          onClick={() => hasPermission('wo:backdate') ? setWoDateUnlocked(value => {
-            const next = !value;
-            if (!next) setFormData(current => ({ ...current, date: localDateKey(), transactionTime: localTimeKey() }));
-            return next;
-          }) : showAccurateNotice('Anda tidak memiliki hak Ubah Tanggal/Waktu WO.')}
-          className={`inline-flex h-[42px] w-[42px] items-center justify-center rounded-lg border transition-colors ${woDateUnlocked ? 'border-blue-500 bg-blue-50 text-blue-700' : 'border-gray-300 bg-white text-blue-600 hover:bg-blue-50'}`}
-          title={woDateUnlocked ? 'Kunci ke tanggal dan waktu sekarang' : 'Buka tanggal dan waktu mundur'}
-          aria-label={woDateUnlocked ? 'Kunci tanggal dan waktu WO' : 'Buka tanggal dan waktu mundur'}
-        >
-          {woDateUnlocked ? <LockKeyhole className="h-4 w-4" /> : <CalendarClock className="h-4 w-4" />}
-        </button>
+        <BackdateLockButton
+          size="lg"
+          unlocked={woDateUnlocked}
+          canBackdate={hasPermission('wo:backdate')}
+          subject="tanggal dan waktu"
+          documentLabel="WO"
+          lockHint={woDateLockHint}
+          onUnlock={() => setWoDateUnlocked(true)}
+          onLock={lockWoDate}
+          onDenied={() => showAccurateNotice('Anda tidak memiliki hak Ubah Tanggal/Waktu WO.')}
+        />
         <input
           type="time"
           required

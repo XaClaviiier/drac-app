@@ -3,12 +3,14 @@ import { ArrowLeftRight, Banknote, Edit, Landmark, Plus, RefreshCw, Trash2, X } 
 import { useNavigate } from 'react-router-dom';
 import { api } from '../lib/apiClient';
 import { useApp } from '../context/AppContext';
+import useAccurateDialogs from '../hooks/useAccurateDialogs';
 
 type Account = { id:string; code:string; name:string; accountType:'cash'|'bank'; branchId?:string; branchName?:string; ledgerAccountId?:string; ledgerAccountName?:string; bankName?:string; accountNumber?:string; accountHolder?:string; isActive:boolean; balance:number|null; inTransit:number; unsubmitted:number; mappingError?:string|null; postingEnabled?:boolean };
 type Coa = { id:string; code:string; name:string; accountType:string; detailType:string; normalBalance:string; parentId?:string; isActive:boolean };
 
 export default function CashAccounts({ mode }:{ mode:'cash'|'bank' }) {
   const { data,currentBranchId,hasPermission }=useApp();
+  const { askAccurateConfirmation, accurateDialogs } = useAccurateDialogs();
   const nav=useNavigate();
   const [rows,setRows]=useState<Account[]>([]),[coa,setCoa]=useState<Coa[]>([]),[loading,setLoading]=useState(false);
   const [show,setShow]=useState(false),[editing,setEditing]=useState<Account|null>(null);
@@ -20,8 +22,8 @@ export default function CashAccounts({ mode }:{ mode:'cash'|'bank' }) {
   const visible=useMemo(()=>rows.filter(r=>r.accountType===mode&&(currentBranchId==='ALL'||!r.branchId||r.branchId===currentBranchId)),[rows,mode,currentBranchId]);
   const open=(a?:Account)=>{setEditing(a||null);setForm(a?{...a,isCompanyWide:!a.branchId}:makeBlank());setShow(true)};
   const save=async(e:React.FormEvent)=>{e.preventDefault();const result=editing?await api.update('cash-accounts',editing.id,form):await api.create('cash-accounts',form);if(!result.success)return alert(result.message);setShow(false);await load()};
-  const remove=async(a:Account)=>{if(!confirm(`Hapus ${a.name}?`))return;const result=await api.remove('cash-accounts',a.id);if(!result.success)return alert(result.message);await load()};
-  return <div className="space-y-3">
+  const remove=async(a:Account)=>{if(!await askAccurateConfirmation({title:'Konfirmasi Penghapusan',message:`Hapus ${a.name}?`,confirmLabel:'Hapus',destructive:true}))return;const result=await api.remove('cash-accounts',a.id);if(!result.success)return alert(result.message);await load()};
+  return <div className="space-y-3">{accurateDialogs}
     <div className="flex justify-end gap-2"><button onClick={()=>void load()} className="rounded-lg border p-2.5 text-blue-700"><RefreshCw className={`h-5 w-5 ${loading?'animate-spin':''}`}/></button>{hasPermission('settings:edit')&&<button onClick={()=>open()} className="flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-white"><Plus className="h-4 w-4"/>{mode==='cash'?'Kas Tunai Baru':'Bank / Transfer Baru'}</button>}</div>
     <div className="grid gap-3 md:grid-cols-3">{visible.map(a=><article key={a.id} className={`rounded-xl border bg-white p-4 ${!a.isActive?'opacity-50':''}`}>
       <div className="flex items-start justify-between"><div className="flex gap-3">{a.accountType==='cash'?<Banknote className="text-green-600"/>:<Landmark className="text-blue-600"/>}<div><b>{a.name}</b><small className="block text-gray-500">{a.code} · {a.accountType==='cash'?'TUNAI':'BANK / TRANSFER'} {a.branchName&&`· ${a.branchName}`}</small><small className="text-violet-600">{a.ledgerAccountName||'Belum terkait akun perkiraan'}</small></div></div><div><button onClick={()=>open(a)} className="p-1.5 text-blue-600"><Edit className="h-4 w-4"/></button><button onClick={()=>void remove(a)} className="p-1.5 text-red-600"><Trash2 className="h-4 w-4"/></button></div></div>
