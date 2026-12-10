@@ -58,3 +58,21 @@ test('rows for unknown items are ignored and negative stock is covered by the su
   const negative = buildReorderLines([row('I1', 'A', 'WA1', -4)], items, base);
   assert.equal(negative[0].suggestedQty, 14, 'target 10 - (-4)');
 });
+
+test('default item target drives the suggestion when the branch has no target of its own', () => {
+  const withDefault = new Map([
+    ['D1', { minimumStock: 2, targetStock: 6, branchMinimums: [] }],
+    ['D2', { minimumStock: 2, targetStock: 6, branchMinimums: [{ branchId: 'A', minimumStock: 3, targetStock: 10 }] }],
+    ['D3', { minimumStock: 2, targetStock: null, branchMinimums: [] }],
+    ['D4', { minimumStock: 2, targetStock: 6, branchMinimums: [] }],
+  ]);
+  const lines = buildReorderLines([
+    row('D1', 'A', 'WA1', 1), row('D2', 'A', 'WA1', 1), row('D3', 'A', 'WA1', 1), row('D4', 'A', 'WA1', 5),
+  ], withDefault, { ...base, onOrder: { 'A:D1': 2 } });
+  const byItem = Object.fromEntries(lines.map(line => [line.itemId, line]));
+  assert.deepEqual(Object.keys(byItem), ['D1', 'D2', 'D3'], 'target never pulls a stock above minimum into the report');
+  assert.equal(byItem.D1.targetStock, 6);
+  assert.equal(byItem.D1.suggestedQty, 3, 'default target 6 - stock 1 - on order 2');
+  assert.equal(byItem.D2.suggestedQty, 9, 'branch target 10 wins over default 6');
+  assert.equal(byItem.D3.suggestedQty, 1, 'no target: fill up to minimum 2');
+});
