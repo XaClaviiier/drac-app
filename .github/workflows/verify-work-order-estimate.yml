@@ -295,7 +295,8 @@ jobs:
           SERVER_LOG="$RUNNER_TEMP/drac-transfer-api.log"
           DRAC_DB_HOST=127.0.0.1 DRAC_DB_NAME=drac_rollout DRAC_DB_USER=root DRAC_DB_PASS=root php -S 127.0.0.1:8099 -t . >"$SERVER_LOG" 2>&1 &
           SERVER_PID=$!
-          trap 'kill "$SERVER_PID" 2>/dev/null || true; wait "$SERVER_PID" 2>/dev/null || true' EXIT
+          # Saat gagal, tampilkan log server PHP agar pesan error bootstrap API terlihat.
+          trap 'status=$?; kill "$SERVER_PID" 2>/dev/null || true; wait "$SERVER_PID" 2>/dev/null || true; if [ "$status" -ne 0 ]; then echo "::group::PHP server log"; cat "$SERVER_LOG" || true; echo "::endgroup::"; fi' EXIT
           READY=0
           for _ in $(seq 1 30); do
             if curl --silent --show-error --output /dev/null 'http://127.0.0.1:8099/api/index.php?route=branches'; then

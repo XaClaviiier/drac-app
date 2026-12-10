@@ -3,13 +3,11 @@ import { Link, useSearchParams } from "react-router-dom";
 import {
   Banknote,
   Edit3,
-  Filter,
   LockKeyhole,
   List,
   MessageCircle,
   Plus,
   RefreshCw,
-  Search,
   Trash2,
   X,
 } from "lucide-react";
@@ -17,7 +15,9 @@ import { api } from "../lib/apiClient";
 import { useApp } from "../context/AppContext";
 import IndonesianDateInput from "../components/IndonesianDateInput";
 import { ui } from "../components/ui/interfaceStandards";
-import ActiveFilterResetButton from "../components/ActiveFilterResetButton";
+import DocumentTabBar from "../components/DocumentTabBar";
+import { InventoryListToolbar, useInventoryPeriod } from "../components/InventoryList";
+import useAccurateDialogs from "../hooks/useAccurateDialogs";
 
 type PaymentRow = {
   id: string;
@@ -58,7 +58,6 @@ type BranchAccountSetting = {
   bankAccountId?: string;
 };
 type PaymentMode = "cash" | "transfer" | "multi";
-type Period = "today" | "this_month" | "last_month" | "custom" | "all";
 
 const rupiah = (value: number) =>
   `Rp ${Number(value || 0).toLocaleString("id-ID")}`;
@@ -68,6 +67,9 @@ const parseAmountInput = (value: string) =>
   Number(value.replace(/\D/g, "")) || 0;
 const localDate = (date = new Date()) =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+// Periode bawaan daftar = bulan berjalan (dulu pilihan "Bulan Ini").
+const monthStart = (date = new Date()) => localDate(new Date(date.getFullYear(), date.getMonth(), 1));
+const monthEnd = (date = new Date()) => localDate(new Date(date.getFullYear(), date.getMonth() + 1, 0));
 const displayDate = (value: string) =>
   value
     ? new Intl.DateTimeFormat("id-ID", {
@@ -108,6 +110,7 @@ const accountIssue = (account: CashAccount) => account.isActive === false
 export default function CustomerPayments() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { data, currentBranchId, hasPermission, refreshData } = useApp();
+  const { askAccurateConfirmation, accurateDialogs } = useAccurateDialogs();
   const [loadedRows, setRows] = useState<PaymentRow[]>([]),
     [accounts, setAccounts] = useState<CashAccount[]>([]),
     [accountSettings, setAccountSettings] = useState<BranchAccountSetting[]>([]);
@@ -125,11 +128,10 @@ export default function CustomerPayments() {
     });
   }, [loadedRows, data.customers]);
   const viewingPayment = selectedPayment && (rows.find(row => row.id === selectedPayment.id) || selectedPayment);
-  const [showFilterPanel, setShowFilterPanel] = useState(false);
   const [isFromWorkOrder, setIsFromWorkOrder] = useState(false);
-  const [period, setPeriod] = useState<Period>("this_month"),
-    [dateFrom, setDateFrom] = useState(""),
-    [dateTo, setDateTo] = useState("");
+  // Rentang tanggal standar daftar (Tanggal awal s/d Tanggal akhir); kosong = semua tanggal.
+  const period = useInventoryPeriod(monthStart(), monthEnd());
+  const { from: dateFrom, to: dateTo, onFrom: setDateFrom, onTo: setDateTo } = period;
   const [methodFilter, setMethodFilter] = useState("ALL"),
     [accountFilter, setAccountFilter] = useState("ALL"),
     [userFilter, setUserFilter] = useState("ALL"),
@@ -184,7 +186,6 @@ export default function CustomerPayments() {
     const to = validDate(requestedTo);
     const method = requestedMethod === "Tunai" || requestedMethod === "nonCash" ? requestedMethod : "ALL";
     if (!fromDashboard && !from && !to && method === "ALL") return;
-    setPeriod(from || to ? "custom" : "all");
     setDateFrom(from);
     setDateTo(to);
     setSearch("");
@@ -294,7 +295,8 @@ export default function CustomerPayments() {
     if (viewInvoiceId) {
       const selected = data.invoices.find((item) => item.id === viewInvoiceId);
       if (selected) {
-        setPeriod("all");
+        setDateFrom("");
+        setDateTo("");
         setSearch(selected.invoiceNumber);
       }
       setSearchParams({}, { replace: true });
@@ -321,20 +323,9 @@ export default function CustomerPayments() {
     setSearchParams({}, { replace: true });
   }, [searchParams, data.invoices, today, setSearchParams]);
 
-  const periodRange = useMemo(() => {
-    const now = new Date();
-    if (period === "all") return ["", ""];
-    if (period === "today") return [today, today];
-    if (period === "custom") return [dateFrom, dateTo];
-    const base =
-      period === "last_month"
-        ? new Date(now.getFullYear(), now.getMonth() - 1, 1)
-        : new Date(now.getFullYear(), now.getMonth(), 1);
-    return [
-      localDate(base),
-      localDate(new Date(base.getFullYear(), base.getMonth() + 1, 0)),
-    ];
-  }, [period, dateFrom, dateTo, today]);
+  // Sama dengan matchesInventoryPeriod: Tanggal awal saja = satu hari. Batas akhir saja hanya
+  // datang dari tautan lama dan tetap dipakai sebagai batas atas.
+  const periodRange = useMemo(() => [dateFrom, dateTo || dateFrom], [dateFrom, dateTo]);
   const filtered = useMemo(
     () =>
       rows.filter(
@@ -402,11 +393,11 @@ export default function CustomerPayments() {
       ),
     [accounts, currentBranchId],
   );
-  const activeFilterCount = [period !== "this_month", methodFilter !== "ALL", statusFilter !== "ALL", accountFilter !== "ALL", userFilter !== "ALL"].filter(Boolean).length;
+  // Rentang tanggal tampil di baris parameter, jadi tidak dihitung di lencana panel Filter.
+  const activeFilterCount = [methodFilter !== "ALL", statusFilter !== "ALL", accountFilter !== "ALL", userFilter !== "ALL"].filter(Boolean).length;
   const resetPaymentFilters = () => {
-    setPeriod("this_month");
-    setDateFrom("");
-    setDateTo("");
+    setDateFrom(monthStart());
+    setDateTo(monthEnd());
     setMethodFilter("ALL");
     setStatusFilter("ALL");
     setAccountFilter("ALL");
@@ -469,9 +460,12 @@ export default function CustomerPayments() {
     if (reason === null) return;
     if (!reason.trim()) return window.alert("Alasan penghapusan wajib diisi.");
     if (
-      !window.confirm(
-        `Hapus ${row.paymentNumber}? Faktur akan kembali terutang sebesar pembayaran ini.`,
-      )
+      !(await askAccurateConfirmation({
+        title: "Konfirmasi Penghapusan",
+        message: `Hapus ${row.paymentNumber}? Faktur akan kembali terutang sebesar pembayaran ini.`,
+        confirmLabel: "Hapus",
+        destructive: true,
+      }))
     )
       return;
     const result = await api.removeWithReason(
@@ -560,23 +554,26 @@ export default function CustomerPayments() {
 
   return (
     <div className="app-module-page">
-      {!showForm && accountError && accountNotice}
+      {accurateDialogs}
       {/* Subtab Pembayaran Pelanggan: daftar, data baru/edit, dan detail pembayaran. */}
-      <div className={`${ui.childBar} hidden lg:flex`}>
+      {/* Standar header daftar: tab bar tetap disembunyikan di HP seperti sebelumnya. */}
+      <div className="hidden lg:contents">
+      <DocumentTabBar label="Tab Daftar Pembayaran Pelanggan" activeKey={showForm ? "form" : viewingPayment ? `view:${viewingPayment.id}` : "list"}>
         <button
           type="button"
           onClick={() => { closeForm(); setViewingPayment(null); }}
           title="Daftar Pembayaran Pelanggan"
           aria-label="Daftar Pembayaran Pelanggan"
-          className={ui.childListTab}
+          aria-current={showForm || viewingPayment ? undefined : "page"}
+          className="app-child-list-tab"
         >
-          <List className="h-5 w-5" />
+          <List size={20} />
         </button>
-        <div className={`${ui.childTabActive} min-w-48 max-w-80`}>
-          <button type="button" className="min-w-0 flex-1 truncate px-4 text-left text-sm font-semibold">
-            {showForm ? (editingPayment ? `Edit ${editingPayment.paymentNumber}` : "Data Baru") : (viewingPayment?.paymentNumber || "Pembayaran Pelanggan")}
-          </button>
-          {(showForm || viewingPayment) && (
+        {(showForm || viewingPayment) && (
+          <div className={`${ui.childTabActive} min-w-48 max-w-80`}>
+            <button type="button" aria-current="page" className="min-w-0 flex-1 truncate px-4 text-left text-sm font-semibold">
+              {showForm ? (editingPayment ? `Edit ${editingPayment.paymentNumber}` : "Data Baru") : viewingPayment?.paymentNumber}
+            </button>
             <button
               type="button"
               onClick={() => { closeForm(); setViewingPayment(null); }}
@@ -585,62 +582,32 @@ export default function CustomerPayments() {
             >
               <X className="h-4 w-4" />
             </button>
-          )}
-        </div>
+          </div>
+        )}
+      </DocumentTabBar>
       </div>
       <div className="app-module-panel app-fill-stack">
+      {/* Banner galat di bawah tab, sama dengan modul daftar lain. */}
+      {!showForm && accountError && accountNotice}
 
-      <div className={`${ui.toolbar} border border-gray-300 p-3 shadow-sm lg:border-x-0 lg:border-y lg:px-3 lg:py-2`}>
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
-        <select value={period} onChange={(e) => setPeriod(e.target.value as Period)} className={`${ui.field} px-3`}>
-          <option value="today">Hari Ini</option><option value="this_month">Bulan Ini</option><option value="last_month">Bulan Lalu</option><option value="custom">Pilih Tanggal</option><option value="all">Semua Tanggal</option>
-        </select>
-        <ActiveFilterResetButton active={activeFilterCount > 0} onReset={resetPaymentFilters} />
-        <div className="relative" tabIndex={-1} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setShowFilterPanel(false); }}>
-          <button type="button" onClick={() => setShowFilterPanel(value => !value)} className={`inline-flex h-9 items-center gap-2 rounded border px-3 text-sm font-semibold ${showFilterPanel || activeFilterCount > 0 ? "border-blue-600 bg-blue-50 text-blue-700" : "border-blue-600 bg-white text-blue-700 hover:bg-blue-50"}`} title="Filter daftar pembayaran">
-            <Filter className="h-4 w-4" /> Filter
-            {activeFilterCount > 0 && <span className="rounded-full bg-blue-600 px-1.5 py-0.5 text-[10px] leading-none text-white">{activeFilterCount}</span>}
-          </button>
-          {showFilterPanel && (
-            <div className="absolute left-0 top-[calc(100%+6px)] z-40 w-[min(360px,calc(100vw-24px))] rounded-xl border border-gray-200 bg-white p-4 shadow-xl">
-              <div className="mb-3 flex items-center justify-between border-b border-gray-100 pb-2"><strong className="text-sm text-gray-800">Filter Pembayaran</strong><button type="button" onClick={resetPaymentFilters} className="text-xs font-semibold text-blue-700 hover:underline">Reset</button></div>
-              <div className="grid grid-cols-2 gap-2">
-                <label className="text-xs font-semibold text-gray-600">Periode<select value={period} onChange={(event) => setPeriod(event.target.value as Period)} className="mt-1 h-10 w-full rounded border border-gray-300 bg-white px-2 text-sm font-normal"><option value="today">Hari Ini</option><option value="this_month">Bulan Ini</option><option value="last_month">Bulan Lalu</option><option value="custom">Pilih Tanggal</option><option value="all">Semua Tanggal</option></select></label>
-                <label className="text-xs font-semibold text-gray-600">Metode<select value={methodFilter} onChange={(event) => setMethodFilter(event.target.value)} className="mt-1 h-10 w-full rounded border border-gray-300 bg-white px-2 text-sm font-normal"><option value="ALL">Semua Metode</option><option>Tunai</option><option>Transfer</option><option value="nonCash">Semua Non-tunai</option></select></label>
-                <label className="text-xs font-semibold text-gray-600">Status<select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} className="mt-1 h-10 w-full rounded border border-gray-300 bg-white px-2 text-sm font-normal"><option value="ALL">Semua Status</option><option>Lunas</option><option>Cicilan</option></select></label>
-                <label className="text-xs font-semibold text-gray-600">Akun<select value={accountFilter} onChange={(event) => setAccountFilter(event.target.value)} className="mt-1 h-10 w-full rounded border border-gray-300 bg-white px-2 text-sm font-normal"><option value="ALL">Semua Akun</option>{visibleAccounts.map(account => <option value={account.id} key={account.id}>{account.name}</option>)}</select></label>
-                <label className="col-span-2 text-xs font-semibold text-gray-600">Diinput Oleh<select value={userFilter} onChange={(event) => setUserFilter(event.target.value)} className="mt-1 h-10 w-full rounded border border-gray-300 bg-white px-2 text-sm font-normal"><option value="ALL">Semua Input</option>{inputUsers.map(name => <option key={name}>{name}</option>)}</select></label>
-              </div>
-              <button type="button" onClick={() => setShowFilterPanel(false)} className="mt-4 h-10 w-full rounded bg-blue-600 text-sm font-semibold text-white hover:bg-blue-700">Terapkan Filter</button>
-            </div>
+      {/* Standar header daftar: rentang tanggal + Filter, lalu aksi, cari, dan jumlah. */}
+      <InventoryListToolbar name="Pembayaran Pelanggan" {...period}
+        search={search} onSearch={setSearch} placeholder="Cari pembayaran, faktur, pelanggan, plat..." count={displayRows.length}
+        filterCount={activeFilterCount} clearFilters={resetPaymentFilters} applyLabel="Terapkan Filter"
+        filters={<>
+          <label>Metode<select value={methodFilter} onChange={(event) => setMethodFilter(event.target.value)}><option value="ALL">Semua Metode</option><option>Tunai</option><option>Transfer</option><option value="nonCash">Semua Non-tunai</option></select></label>
+          <label>Status<select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}><option value="ALL">Semua Status</option><option>Lunas</option><option>Cicilan</option></select></label>
+          <label>Akun<select value={accountFilter} onChange={(event) => setAccountFilter(event.target.value)}><option value="ALL">Semua Akun</option>{visibleAccounts.map(account => <option value={account.id} key={account.id}>{account.name}</option>)}</select></label>
+          <label>Diinput Oleh<select value={userFilter} onChange={(event) => setUserFilter(event.target.value)}><option value="ALL">Semua Input</option>{inputUsers.map(name => <option key={name}>{name}</option>)}</select></label>
+        </>}
+        actions={<>
+          {hasPermission("payment:create") && (
+            <button type="button" className="stock-movement-tool-button" onClick={openForm} title="Pembayaran Baru" aria-label="Pembayaran Baru"><Plus size={20} /></button>
           )}
-        </div>
-        </div>
-        {period === "custom" && <div className="mt-2 flex flex-wrap items-end gap-2">
-          <label className="text-xs font-semibold text-gray-600">Dari Tanggal<IndonesianDateInput value={dateFrom} max={dateTo || undefined} onChange={setDateFrom} ariaLabel="Dari tanggal pembayaran" className="mt-1 h-9 w-40 text-sm font-normal" /></label>
-          <label className="text-xs font-semibold text-gray-600">Sampai Tanggal<IndonesianDateInput value={dateTo} min={dateFrom || undefined} onChange={setDateTo} ariaLabel="Sampai tanggal pembayaran" className="mt-1 h-9 w-40 text-sm font-normal" /></label>
-        </div>}
-        <div className="order-2 h-0 basis-full" />
-        <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            {hasPermission("payment:create") && (
-              <button onClick={openForm} title="Pembayaran Baru" aria-label="Pembayaran Baru" className="flex h-9 w-14 items-center justify-center rounded bg-blue-800 text-white shadow-sm hover:bg-blue-700">
-                <Plus className="h-5 w-5" />
-              </button>
-            )}
-            <button onClick={() => void load()} title="Muat ulang" className="flex h-9 w-11 items-center justify-center rounded border border-blue-600 bg-white text-blue-700 hover:bg-blue-50">
-              <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
-            </button>
-          </div>
-          <div className="flex min-w-0 items-center gap-2">
-            <div className="relative w-full min-w-[240px] sm:w-[360px]">
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
-              <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Cari pembayaran, faktur, pelanggan, plat..." className={`${ui.search} w-full pl-9 pr-3`} />
-            </div>
-            <span className="flex h-9 min-w-14 items-center justify-center rounded border border-gray-300 bg-white px-3 text-sm text-gray-700">{displayRows.length}</span>
-          </div>
-        </div>
-      </div>
+          <button type="button" className="stock-movement-tool-button" onClick={() => void load()} title="Perbarui daftar pembayaran" aria-label="Perbarui daftar pembayaran">
+            <RefreshCw size={18} className={loading ? "animate-spin" : undefined} />
+          </button>
+        </>} />
 
       <div className={"app-table-scroll app-table-scroll--fill " + (`${ui.tableShell} mx-1 hidden overflow-x-auto shadow-sm md:block lg:mx-3 lg:mt-0.5`)}>
         <table className="w-full text-sm">

@@ -27,6 +27,7 @@ import AccurateFormActionRail from "../components/AccurateFormActionRail";
 import "./OpeningStockImport.css";
 import { InventoryDocumentTable, InventoryListToolbar, matchesInventoryPeriod, useInventoryColumns, useInventoryPeriod } from '../components/InventoryList';
 import { flushSync } from 'react-dom';
+import useAccurateDialogs from "../hooks/useAccurateDialogs";
 
 const adjustmentLabels = {adjustmentNumber: 'Nomor #', date: 'Tanggal', notes: 'Keterangan'};
 const adjustmentWidths = {adjustmentNumber: 220, date: 145, notes: 400};
@@ -120,6 +121,7 @@ export default function OpeningStockImport() {
   const requestedDocument = searchParams.get('view');
   const [documentsLoaded, setDocumentsLoaded] = useState(false);
   const { data, refreshData, currentUser, currentBranchId, hasPermission } = useApp();
+  const { askAccurateConfirmation, accurateDialogs } = useAccurateDialogs();
   const inputRef = useRef<HTMLInputElement>(null);
   const listImportRef = useRef<HTMLInputElement>(null);
   const [date, setDate] = useState(localDateKey());
@@ -605,7 +607,7 @@ export default function OpeningStockImport() {
           : document.status === "Cancelled"
           ? " Dokumen serta mutasi awal dan pembatalannya akan dihapus. Saldo stok tetap. Riwayat penghapusan tersimpan di Log Aktivitas."
           : "";
-      if (!window.confirm(`Hapus ${document.adjustmentNumber}?${impact}`)) return;
+      if (!await askAccurateConfirmation({ title: "Konfirmasi Penghapusan", message: `Hapus ${document.adjustmentNumber}?${impact}`, confirmLabel: "Hapus", destructive: true })) return;
     }
     setLoading(true);
     setMessage("");
@@ -693,6 +695,7 @@ export default function OpeningStockImport() {
   if (!canManageAdjustments) return <div className="adjustment-message">Penyesuaian Persediaan hanya tersedia untuk user yang memiliki izin edit barang.</div>;
   return (
     <div className={!showForm ? "app-module-page inventory-list-page" : `app-module-page adjustment-workspace ${isHpp ? "adjustment-hpp" : ""}`}>
+      {accurateDialogs}
       <DocumentTabBar label="Tab Penyesuaian Stok" activeKey={selectedDocument?.id ?? viewMode}>
         <button type="button" aria-current={!showForm ? "page" : undefined} title="Daftar Penyesuaian Persediaan" className={`${ui.childListTab} ${!showForm ? "app-child-list-tab--active" : ""}`} onClick={() => { setSelectedDocument(null); setViewMode("list"); setMenu(null); }}><List size={22}/></button>
         {entryTabOpen && <div className={childTabClass(!selectedDocument && viewMode === "entry")}>

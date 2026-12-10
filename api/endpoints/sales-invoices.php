@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../customer-document-identity.php';
 require_once __DIR__.'/../billing-treatment.php';
+require_once __DIR__ . '/../work-order-status.php';
 $logSalesInvoiceFailure = static function(string $operation, Throwable $error): string {
     $reference = substr(hash('sha256', uniqid('', true)), 0, 10);
     error_log(sprintf('Sales invoice %s failed [%s] %s in %s:%d', $operation, $reference, $error->getMessage(), $error->getFile(), $error->getLine()));
@@ -188,6 +189,8 @@ switch ($method) {
                 if ($paymentDate && $paymentDate < $date) {
                     throw new Exception('Tanggal pembayaran tidak boleh sebelum tanggal faktur');
                 }
+                // Hak tanggal mundur dicek di server; tombol UI saja bisa dilewati lewat API.
+                if ($date < date('Y-m-d')) assertLockedInventoryPermission($authorization, 'invoice:backdate');
                 if (isBackdateReasonRequired($pdo) && ($date < date('Y-m-d') || ($paymentDate && $paymentDate < date('Y-m-d'))) && $backdateReason === '') {
                     throw new Exception('Alasan tanggal mundur wajib diisi');
                 }
@@ -300,6 +303,8 @@ switch ($method) {
             $backdateReason = trim((string)($d['backdateReason'] ?? ''));
             if ($invoiceDate > date('Y-m-d') || ($paymentDate && $paymentDate > date('Y-m-d'))) throw new Exception('Tanggal transaksi tidak boleh melewati hari ini');
             if ($paymentDate && $paymentDate < $invoiceDate) throw new Exception('Tanggal pembayaran tidak boleh sebelum tanggal faktur');
+            // Hak tanggal mundur dicek di server; tombol UI saja bisa dilewati lewat API.
+            if ($invoiceDate < date('Y-m-d')) assertLockedInventoryPermission($authorization, 'invoice:backdate');
             if (isBackdateReasonRequired($pdo) && ($invoiceDate < date('Y-m-d') || ($paymentDate && $paymentDate < date('Y-m-d'))) && $backdateReason === '') throw new Exception('Alasan tanggal mundur wajib diisi');
             $stmt = $pdo->prepare("INSERT INTO sales_invoices (id, invoice_number, manual_receipt_number, date, customer_ref_id, customer_id, customer_name, vehicle_info, description, total, payment, payment_date, backdate_reason, payment_method, status, age, wo_id, wo_number, branch_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
             $stmt->execute([
@@ -429,6 +434,8 @@ switch ($method) {
             $assertManualReceiptNumberUnique($pdo, $manualReceiptNumber, (string)$id);
             if ($invoiceDate > date('Y-m-d') || ($paymentDate && $paymentDate > date('Y-m-d'))) throw new Exception('Tanggal transaksi tidak boleh melewati hari ini');
             if ($paymentDate && $paymentDate < $invoiceDate) throw new Exception('Tanggal pembayaran tidak boleh sebelum tanggal faktur');
+            // Edit faktur lama tanpa mengubah tanggal tidak butuh hak tanggal mundur (sama seperti WO).
+            if ($invoiceDate !== (string)$current['date'] && $invoiceDate < date('Y-m-d')) assertLockedInventoryPermission($authorization, 'invoice:backdate');
             if (isBackdateReasonRequired($pdo) && ($invoiceDate < date('Y-m-d') || ($paymentDate && $paymentDate < date('Y-m-d'))) && $backdateReason === '') throw new Exception('Alasan tanggal mundur wajib diisi');
 
             $oldDetails = $pdo->prepare("SELECT d.*,i.type FROM sales_invoice_items d LEFT JOIN items i ON i.id=d.item_id WHERE d.invoice_id=?");
@@ -599,6 +606,8 @@ switch ($method) {
                 ->execute([$actor['id']??null,substr($deleteReason,0,255),$id]);
             deleteOperationalJournal($pdo,'sales_invoice',(string)$id,'SALES_REVENUE');
             if ($linkedWoId !== null) {
+                // Catat dulu bila WO ternyata tidak berstatus Selesai (mis. dibuka ulang).
+                transitionWorkOrderStatus($pdo, $linkedWoId, 'Selesai', $actor, '[SYSTEM_SYNC] Faktur ' . $invoiceRow['invoice_number'] . ' dihapus; WO dikembalikan ke Selesai.');
                 $unlinkWoStmt = $pdo->prepare("UPDATE work_orders SET status='Selesai', invoice_id=NULL, invoice_number=NULL, updated_at=CURRENT_TIMESTAMP(6) WHERE id=? AND invoice_id=? AND invoice_number=?");
                 $unlinkWoStmt->execute([$linkedWoId, $id, $invoiceRow['invoice_number']]);
                 if ($unlinkWoStmt->rowCount() !== 1) throw new DomainException('Relasi WO berubah saat faktur dihapus. Muat ulang data lalu coba lagi.');

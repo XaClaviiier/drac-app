@@ -1,5 +1,7 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { AlertTriangle, X } from 'lucide-react';
+import { isTopmostDialog } from '../lib/dialogStack';
+import { useDialogFocus } from '../hooks/useDialogFocus';
 
 type AccurateNotificationDialogProps = {
   open: boolean;
@@ -34,10 +36,16 @@ export default function AccurateNotificationDialog({
   onConfirm,
   onClose,
 }: AccurateNotificationDialogProps) {
+  const overlayRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  // Id unik per instance: beberapa dialog bisa terbuka bersamaan (mis. konfirmasi tutup + isian alasan).
+  const titleId = useId();
+  useDialogFocus(open, panelRef);
+
   useEffect(() => {
     if (!open) return;
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !busy) onClose();
+      if (event.key === 'Escape' && !busy && isTopmostDialog(overlayRef.current)) onClose();
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
@@ -46,12 +54,12 @@ export default function AccurateNotificationDialog({
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-3 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="accurate-notification-title">
-      <div className="w-full max-w-xl overflow-hidden rounded-md bg-white shadow-2xl">
+    <div ref={overlayRef} className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-3 sm:p-4" role="dialog" aria-modal="true" aria-labelledby={titleId}>
+      <div ref={panelRef} tabIndex={-1} className="w-full max-w-xl overflow-hidden rounded-md bg-white shadow-2xl outline-none">
         <header className="flex min-h-14 items-center justify-between bg-[#0d3264] px-4 py-3 text-white sm:px-5">
           <div className="flex min-w-0 items-center gap-3">
             <AlertTriangle className="h-5 w-5 flex-shrink-0" />
-            <h3 id="accurate-notification-title" className="truncate text-base font-semibold">{title}</h3>
+            <h3 id={titleId} className="truncate text-base font-semibold">{title}</h3>
           </div>
           <button type="button" disabled={busy} onClick={onClose} className="rounded p-1 hover:bg-white/10 disabled:cursor-wait disabled:opacity-50" aria-label="Tutup">
             <X className="h-5 w-5" />

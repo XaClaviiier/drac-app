@@ -8,18 +8,20 @@ import ReceiptShareButton from '../components/ReceiptShareButton';
 import { receiptDescription, receiptManualNotes } from '../lib/goodsReceiptPresentation';
 import { ReceiptDocumentForm } from './GoodsReceiptEntry';
 import type { ReceiptSession } from './GoodsReceiptWorkspace';
+import useAccurateDialogs from '../hooks/useAccurateDialogs';
 
 type DetailProps = {
  receipt: GoodsReceipt;
  active: boolean;
  renderTabs?: (tools?: ReactNode, busy?: boolean) => ReactNode;
- registerCloseGuard: (id: string, guard: () => boolean) => () => void;
+ registerCloseGuard: (id: string, guard: () => boolean | Promise<boolean>) => () => void;
  onDeleted: () => void;
 };
 
 export default function GoodsReceiptDetail({receipt, active, renderTabs, registerCloseGuard, onDeleted}: DetailProps){
  const navigate=useNavigate();
  const{data,hasPermission,updateGoodsReceipt,deleteGoodsReceipt,receiveGoods}=useApp();
+ const{askAccurateConfirmation,accurateDialogs}=useAccurateDialogs();
  const [editing, setEditing] = useState(false);
  const [saving, setSaving] = useState(false);
  const [menu, setMenu] = useState<'document' | 'more' | null>(null);
@@ -29,8 +31,8 @@ export default function GoodsReceiptDetail({receipt, active, renderTabs, registe
  useLayoutEffect(() => registerCloseGuard(receipt.id, () => {
    if (saving) return false;
    if (!editing || JSON.stringify(form) === JSON.stringify(toForm(receipt))) return true;
-   return window.confirm('Buang perubahan yang belum disimpan pada ' + receipt.receiptNumber + '?');
- }), [registerCloseGuard, receipt, editing, form, saving]);
+   return askAccurateConfirmation({ title: 'Perubahan Belum Disimpan', message: 'Buang perubahan yang belum disimpan pada ' + receipt.receiptNumber + '?', confirmLabel: 'Buang' });
+ }), [registerCloseGuard, receipt, editing, form, saving, askAccurateConfirmation]);
  useEffect(()=>{if(!editing)setForm(toForm(receipt))},[receipt,editing]);
  const save = async () => {
    if (saving || !canEdit) return;
@@ -51,8 +53,8 @@ export default function GoodsReceiptDetail({receipt, active, renderTabs, registe
      setSaving(false);
    }
  };
- const remove=async()=>{if(!confirm(`Hapus penerimaan ${receipt.receiptNumber}? Stok terkait akan dikoreksi otomatis.`))return;try{await deleteGoodsReceipt(receipt.id);onDeleted()}catch(error:any){alert(error?.message||'Penerimaan tidak dapat dihapus.')}};
- const accept=async()=>{if(!confirm(`Terima barang ${receipt.receiptNumber}? Stok akan ditambahkan.`))return;try{await receiveGoods(receipt.id)}catch(error:any){alert(error?.message||'Gagal menerima barang.')}};
+ const remove=async()=>{if(!await askAccurateConfirmation({title:'Konfirmasi Penghapusan',message:`Hapus penerimaan ${receipt.receiptNumber}? Stok terkait akan dikoreksi otomatis.`,confirmLabel:'Hapus',destructive:true}))return;try{await deleteGoodsReceipt(receipt.id);onDeleted()}catch(error:any){alert(error?.message||'Penerimaan tidak dapat dihapus.')}};
+ const accept=async()=>{if(!await askAccurateConfirmation({title:'Terima Barang',message:`Terima barang ${receipt.receiptNumber}? Stok akan ditambahkan.`,confirmLabel:'Terima'}))return;try{await receiveGoods(receipt.id)}catch(error:any){alert(error?.message||'Gagal menerima barang.')}};
  const canIssueAcknowledgement=receipt.status!=='Draft'&&receipt.status!=='Batal';
  const acknowledgement={receiptNumber:receipt.receiptNumber,date:receipt.date,status:receipt.status,branchName:data.branches.find(row=>row.id===receipt.branchId)?.name||receipt.branchId,warehouseName:data.warehouses.find(row=>row.id===receipt.warehouseId)?.name||'-',receivedBy:receipt.receivedBy||'-',sourceName:receipt.sourceType==='Transfer Gudang'?(receipt.transferNumber||'Transfer Gudang'):(receipt.supplierName||'Supplier / pengantar'),deliveryMethod:receiptDeliveryLabel(receipt.deliveryMethod,receipt.deliveryOther),shippingCost:receipt.shippingCost,doNumber:receipt.doNumber||'',notes:receiptDescription(receipt),items:receipt.items};
  const saveReceiptImage=async()=>{setMenu(null);setExporting('image');try{const blob=await canvasToPngBlob(renderGoodsReceiptImage(acknowledgement));downloadGoodsReceiptImage(blob,receipt.receiptNumber)}catch(error:any){alert(error?.message||'Gagal menyimpan gambar tanda terima.')}finally{setExporting('')}};
@@ -94,9 +96,9 @@ export default function GoodsReceiptDetail({receipt, active, renderTabs, registe
        </>}
      </div>
  </>;
- return <ReceiptDocumentForm active={active} key={editing ? 'edit' : 'view'} mode={editing && canEdit ? 'edit' : 'view'} receipt={receipt}
+ return <>{accurateDialogs}<ReceiptDocumentForm active={active} key={editing ? 'edit' : 'view'} mode={editing && canEdit ? 'edit' : 'view'} receipt={receipt}
      receiptNumber={receipt.receiptNumber} branchId={receipt.branchId} form={form} setForm={setForm}
-     saving={saving} renderTabs={renderTabs ?? (() => null)} actions={actions} menu={actionMenu}/>;
+     saving={saving} renderTabs={renderTabs ?? (() => null)} actions={actions} menu={actionMenu}/></>;
 }
 
 function toForm(receipt:GoodsReceipt){return{date:receipt.date,doNumber:receipt.doNumber||'',warehouseId:receipt.warehouseId||'',supplierId:receipt.supplierId||'',deliveryMethod:receipt.deliveryMethod==='Diantar Supplier'?'Supplier':receipt.deliveryMethod||'',shippingCost:receipt.shippingCost??null,deliveryOther:receipt.deliveryOther||'',shippingNotes:receipt.shippingNotes||'',notes:receiptManualNotes(receipt.notes),receivedById:receipt.receivedById||'',items:receipt.items.map(item=>({...item}))}}

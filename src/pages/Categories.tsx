@@ -1,13 +1,16 @@
 import { useMemo, useState } from 'react';
-import { FolderTree, Plus, Edit, Trash2, X, Save, Search, AlertTriangle, CheckCircle2 } from 'lucide-react';
+import { FolderTree, Plus, Edit, Trash2, X, Save, AlertTriangle, CheckCircle2, List, RefreshCw } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import type { ItemCategory } from '../types';
-import ActiveFilterResetButton from '../components/ActiveFilterResetButton';
+import DocumentTabBar from '../components/DocumentTabBar';
+import { InventoryListToolbar } from '../components/InventoryList';
+import useAccurateDialogs from '../hooks/useAccurateDialogs';
 
 const emptyForm = { code: '', name: '', type: 'Semua' as ItemCategory['type'], description: '', isActive: true };
 
 export default function Categories() {
-  const { data, addItemCategory, updateItemCategory, deleteItemCategory, hasPermission } = useApp();
+  const { data, addItemCategory, updateItemCategory, deleteItemCategory, hasPermission, refreshData } = useApp();
+  const { askAccurateConfirmation, accurateDialogs } = useAccurateDialogs();
   const [search, setSearch] = useState('');
   const [filterActive, setFilterActive] = useState('all');
   const [showModal, setShowModal] = useState(false);
@@ -66,7 +69,7 @@ export default function Categories() {
     setShowModal(false);
   };
 
-  const remove = (cat: ItemCategory) => {
+  const remove = async (cat: ItemCategory) => {
     const used = data.items.filter(i => i.categoryId === cat.id);
     if (used.length > 0) {
       const names = used.slice(0, 5).map(i => `• ${i.code} - ${i.name}`).join('\n');
@@ -77,7 +80,7 @@ export default function Categories() {
       );
       return;
     }
-    if (window.confirm(`Hapus kategori "${cat.name}" (${cat.code})?`)) {
+    if (await askAccurateConfirmation({ title: 'Konfirmasi Penghapusan', message: `Hapus kategori "${cat.name}" (${cat.code})?`, confirmLabel: 'Hapus', destructive: true })) {
       deleteItemCategory(cat.id);
       setMsg(`Kategori "${cat.name}" dihapus.`);
       setTimeout(() => setMsg(''), 3000);
@@ -85,35 +88,32 @@ export default function Categories() {
   };
 
   return (
-    <div className="app-fill-stack space-y-5">
-      {/* Action */}
-      <div className="flex justify-end">
-        {hasPermission('item:create') && (
-          <button onClick={() => openModal()} className="inline-flex h-10 items-center gap-2 rounded-lg bg-blue-600 px-4 text-sm font-medium text-white transition-colors hover:bg-blue-700">
-            <Plus className="h-4 w-4" /> Kategori Baru
-          </button>
-        )}
-      </div>
+    <div className="app-module-page inventory-list-page">
+      {accurateDialogs}
+      <DocumentTabBar label="Tab Daftar Kategori" activeKey="list"><div aria-current="page" className="app-child-list-tab" title="Daftar Kategori"><List size={20} /></div></DocumentTabBar>
+      <section className="app-fill-stack space-y-3">
+      <InventoryListToolbar name="Kategori" search={search} onSearch={setSearch} placeholder="Cari kode, nama, atau keterangan…"
+        count={filtered.length} filterCount={filterActive !== 'all' ? 1 : 0} clearFilters={() => setFilterActive('all')}
+        primaryFilters={<div className="item-master-primary-filters">
+          <label>Status
+            <select aria-label="Status kategori" value={filterActive} onChange={e => setFilterActive(e.target.value)}>
+              <option value="all">Semua Status</option>
+              <option value="active">Aktif</option>
+              <option value="inactive">Nonaktif</option>
+            </select>
+          </label>
+        </div>}
+        filters={null}
+        actions={<>
+          {hasPermission('item:create') && <button type="button" className="stock-movement-tool-button" onClick={() => openModal()} title="Kategori Baru" aria-label="Kategori Baru"><Plus size={20} /></button>}
+          <button type="button" className="stock-movement-tool-button" onClick={() => void refreshData()} title="Muat ulang daftar" aria-label="Muat ulang daftar"><RefreshCw size={18} /></button>
+        </>} />
 
       {msg && (
         <div className="flex items-center gap-2 rounded-lg border border-green-200 bg-green-50 p-3 text-sm font-medium text-green-800">
           <CheckCircle2 className="h-5 w-5" /> {msg}
         </div>
       )}
-
-      {/* Filter */}
-      <div className="flex flex-col gap-3 rounded-xl border border-gray-200 bg-white p-4 shadow-sm sm:flex-row">
-        <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" />
-          <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Cari kode, nama, atau keterangan…" className="w-full rounded-lg border border-gray-300 py-2.5 pl-10 pr-4 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500" />
-        </div>
-        <select value={filterActive} onChange={e => setFilterActive(e.target.value)} className="rounded-lg border border-gray-300 bg-white px-4 py-2.5 outline-none focus:border-blue-500">
-          <option value="all">Semua Status</option>
-          <option value="active">Aktif</option>
-          <option value="inactive">Nonaktif</option>
-        </select>
-        <ActiveFilterResetButton active={filterActive !== 'all'} onReset={() => setFilterActive('all')} className="h-10 w-10" />
-      </div>
 
       {/* Table */}
       <div className="app-table-scroll app-table-scroll--fill overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
@@ -157,6 +157,7 @@ export default function Categories() {
           </tbody>
         </table>
       </div>
+      </section>
 
       {/* Modal */}
       {showModal && (

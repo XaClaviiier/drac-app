@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { readWorkOrderSources } from './helpers/work-order-sources.mjs';
 
 const source = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 
@@ -13,6 +14,9 @@ const requireInOrder = (text, markers, message) => {
     cursor = next;
   }
 };
+
+// handleDelete pindah ke hook useWorkOrderDelete; deklarasi tepat setelah handleSubmit kini pemanggilan hook itu.
+const HANDLE_SUBMIT_END = 'const { handleDelete, deleteDialogs } = useWorkOrderDelete(';
 
 const sectionBetween = (text, startMarker, endMarker) => {
   const start = text.indexOf(startMarker);
@@ -83,17 +87,19 @@ test('Register ke Dikerjakan melewati satu pintu dengan prasyarat operasional', 
 
   // Aksi dari rincian maupun editor harus melewati helper di atas. Syarat
   // layanan dan nilai positif juga ditentukan dari data, bukan hanya label UI.
-  assert.match(page, /detailWO\.services\.length\s*>\s*0\s*&&\s*validBillingTotal\(detailWO\.total, detailWO\.billingTreatment\)[\s\S]*?requestStartProcessing\(detailWO\)/);
-  assert.match(page, /formData\.services\.length\s*>\s*0\s*&&\s*validBillingTotal\(totalServices, formData\.billingTreatment\)[\s\S]*?requestStartProcessing\(editingWO,\s*true\)/);
+  assert.match(readWorkOrderSources(), /detailWO\.services\.length\s*>\s*0\s*&&\s*validBillingTotal\(detailWO\.total, detailWO\.billingTreatment\)[\s\S]*?requestStartProcessing\(detailWO\)/);
+  assert.match(readWorkOrderSources(), /formData\.services\.length\s*>\s*0\s*&&\s*validBillingTotal\(totalServices, formData\.billingTreatment\)[\s\S]*?requestStartProcessing\(editingWO,\s*true\)/);
 
   const updateContract = sectionBetween(endpoint, "case 'PUT':", "case 'DELETE':");
-  assert.match(updateContract, /'Register'\s*=>\s*\[[^\]]*'Proses'/);
+  // Aturan transisi kini berasal dari api/work-order-rules.json (lihat work-order-rules-contract.test.mjs).
+  assert.match(updateContract, /workOrderStatusTransitionAllowed\(\$currentStatus, \$nextStatus\)/);
+  assert.ok(JSON.parse(source('api/work-order-rules.json')).statusTransitions.Register.includes('Proses'));
   requireInOrder(updateContract, [
     "$complaint = trim((string)($d['description'] ?? $currentWorkOrder['description'] ?? ''))",
     "if ($complaint === '') throw new InvalidArgumentException('Keluhan pelanggan wajib diisi.')",
     "$hasPositiveEstimate = !empty($normalizedServices['services']) && validBillingTotal($normalizedServices['total'], $billingTreatment)",
-    "if (in_array($nextStatus, ['Proses', 'Selesai'], true) && !$hasPositiveEstimate)",
-    "if (in_array($nextStatus, ['Proses', 'Selesai'], true) && $technicianId === '')",
+    "if (workOrderStatusRequiresServices($nextStatus) && !$hasPositiveEstimate)",
+    "if (workOrderStatusRequiresTechnician($nextStatus) && $technicianId === '')",
   ], 'backend harus memvalidasi keluhan, layanan bernilai positif, lalu teknisi');
 
   const technicianContract = sectionBetween(endpoint, '$syncWorkOrderTechnicians =', '$formatAuditTimestamp =');
@@ -134,19 +140,20 @@ test('perubahan status WO yang sama bersifat idempoten tanpa PUT atau log duplik
 
 test('menu proses hanya tersedia dengan izin edit dan aksi yang relevan', () => {
   const page = source('src/pages/WorkOrders.tsx');
-  const processVisibility = sectionBetween(page, 'const canShowProcessMenu =', 'const openCompletionModal =');
+  // Handler penyelesaian WO kini dari hook; deklarasi berikutnya di halaman adalah pemanggilan hook itu.
+  const processVisibility = sectionBetween(page, 'const canShowProcessMenu =', '} = useWorkOrderCompletion(');
 
   assert.match(processVisibility, /canEditWorkOrderInActiveBranch\(wo\)/);
   assert.match(processVisibility, /wo\.status\s*===\s*'Register'/);
   assert.match(processVisibility, /wo\.status\s*===\s*'Proses'/);
   assert.match(processVisibility, /wo\.status\s*===\s*'Selesai'/);
   assert.match(processVisibility, /wo\.status\s*===\s*'Closed'/);
-  assert.match(page, /editingWO\s*&&\s*!workOrderViewOnly\s*&&\s*canEditWorkOrderInActiveBranch\(editingWO\)\s*&&\s*\(editingWO\.status\s*===\s*'Register'/);
+  assert.match(readWorkOrderSources(), /editingWO\s*&&\s*!workOrderViewOnly\s*&&\s*canEditWorkOrderInActiveBranch\(editingWO\)\s*&&\s*\(editingWO\.status\s*===\s*'Register'/);
 });
 
 test('simpan editor mempertahankan versi final dan Lost Sales hanya satu kali PUT', () => {
   const page = source('src/pages/WorkOrders.tsx');
-  const handleSubmit = sectionBetween(page, 'const handleSubmit =', 'const handleDelete =');
+  const handleSubmit = sectionBetween(page, 'const handleSubmit =', HANDLE_SUBMIT_END);
 
   requireInOrder(handleSubmit, [
     "status: 'Closed'",
@@ -181,21 +188,22 @@ test('update WO membawa version token dan server menolak overwrite data usang de
 });
 
 test('editor memakai version token server untuk catatan dan penyelesaian WO', () => {
-  const page = source('src/pages/WorkOrders.tsx');
+  // Penyelesaian dan catatan hasil kerja WO ada di hook; saveWorkResult adalah handler terakhir sebelum `return {` hook.
+  const completion = source('src/pages/work-orders/useWorkOrderCompletion.ts');
 
-  const workResult = sectionBetween(page, 'const saveWorkResult =', 'const confirmStatusChange =');
+  const workResult = sectionBetween(completion, 'const saveWorkResult =', '\n  return {');
   assert.doesNotMatch(workResult, /updatedAt:\s*(?:now|new Date)/);
   assert.match(workResult, /const savedWorkOrder = await updateWorkOrder\(workResultEditor\.id, nextWorkOrder\)/);
   assert.match(workResult, /setDetailWO\([^;]*savedWorkOrder/s);
 
-  const completionOpen = sectionBetween(page, 'const openCompletionModal =', 'const completeWorkOrder =');
+  const completionOpen = sectionBetween(completion, 'const openCompletionModal =', 'const completeWorkOrder =');
   assert.match(completionOpen, /\{\s*\.\.\.wo,\s*\.\.\.formData,\s*total:\s*totalServices\s*\}/);
-  const completionSave = sectionBetween(page, 'const completeWorkOrder =', 'const closeWorkResultEditor =');
+  const completionSave = sectionBetween(completion, 'const completeWorkOrder =', 'const closeWorkResultEditor =');
   assert.match(completionSave, /const savedWorkOrder = await updateWorkOrder\(completionWO\.id, completed\)/);
   assert.match(completionSave, /setEditingWO\([^;]*savedWorkOrder/s);
   assert.match(completionSave, /editorBaselineFingerprint\.current\s*=\s*workOrderEditorFingerprint\(savedWorkOrder\)/);
   assert.match(completionSave, /setDetailWO\([^;]*savedWorkOrder/s);
-  assert.match(page, /editingWO\.status\s*===\s*'Proses'[\s\S]*?openCompletionModal\(editingWO\)[\s\S]*?Tandai Selesai/);
+  assert.match(readWorkOrderSources(), /editingWO\.status\s*===\s*'Proses'[\s\S]*?openCompletionModal\(editingWO\)[\s\S]*?Tandai Selesai/);
 });
 
 test('aksi edit WO dibatasi izin dan cabang aktif yang dapat diakses', () => {
@@ -211,11 +219,12 @@ test('aksi edit WO dibatasi izin dan cabang aktif yang dapat diakses', () => {
   assert.doesNotMatch(page, /const openFavoriteServicesForWO =/);
   assert.match(page, /const persistServicesAfterAdd =[\s\S]*?requireEditableWorkOrder\(editingWO\)/);
 
-  const handleSubmit = sectionBetween(page, 'const handleSubmit =', 'const handleDelete =');
+  const handleSubmit = sectionBetween(page, 'const handleSubmit =', HANDLE_SUBMIT_END);
   const statusRequest = sectionBetween(page, 'const requestStatusChange =', 'const requestStartProcessing =');
   const statusConfirm = sectionBetween(page, 'const confirmStatusChange =', 'const handleReopenCompletedWorkOrder =');
-  const completionSave = sectionBetween(page, 'const completeWorkOrder =', 'const closeWorkResultEditor =');
-  const workResultSave = sectionBetween(page, 'const saveWorkResult =', 'const confirmStatusChange =');
+  const completion = source('src/pages/work-orders/useWorkOrderCompletion.ts');
+  const completionSave = sectionBetween(completion, 'const completeWorkOrder =', 'const closeWorkResultEditor =');
+  const workResultSave = sectionBetween(completion, 'const saveWorkResult =', '\n  return {');
   const reopen = sectionBetween(page, 'const handleReopenCompletedWorkOrder =', 'const handleOpenInvoiceModal =');
   const continueLostSales = sectionBetween(page, 'const createLostSalesReturn =', 'const entryGuidanceOnly =');
 
@@ -246,70 +255,73 @@ test('editor melindungi draft dan memakai versi WO terbaru sebelum membuka faktu
   assert.match(invoiceFromEditor, /Simpan perubahan WO terlebih dahulu sebelum membuat faktur/);
   assert.match(invoiceFromEditor, /data\.workOrders\.find\(item => item\.id === wo\.id\) \|\| wo/);
   assert.match(invoiceFromEditor, /handleOpenInvoiceModal\(latestWorkOrder\)/);
-  assert.match(page, /hasPermission\('invoice:create'\)\s*&&\s*<button[^>]*onClick=\{\(\) => handleOpenInvoiceFromEditor\(editingWO\)\}[^>]*>Buat Faktur<\/button>/);
+  assert.match(readWorkOrderSources(), /hasPermission\('invoice:create'\)\s*&&\s*<button[^>]*onClick=\{\(\) => handleOpenInvoiceFromEditor\(editingWO\)\}[^>]*>Buat Faktur<\/button>/);
 });
 
 test('browser memperingatkan saat editor WO memiliki perubahan belum disimpan', () => {
   const page = source('src/pages/WorkOrders.tsx');
   const layout = source('src/components/Layout.tsx');
+  const hook = source('src/hooks/useUnsavedEditorGuard.tsx');
   const closeRequest = sectionBetween(page, 'const requestCloseEditor =', 'const editorHasUnsavedChanges =');
   const closeGuard = sectionBetween(page, 'const editorHasUnsavedChanges =', 'const handleRemoveService =');
 
   assert.match(closeRequest, /hasUnsavedEditorChanges\(\)/);
   assert.match(closeRequest, /Perubahan yang belum disimpan akan hilang/);
-  assert.match(closeRequest, /__dracRequestCloseWorkOrderEditor = requestCloseEditor/);
+  assert.match(closeGuard, /requestClose: requestCloseEditor/);
   assert.match(layout, /const navigateWithEditorGuard = async/);
-  assert.match(layout, /if \(guard && !await guard\(\)\) return/);
+  assert.match(layout, /if \(!await editorGuard\.requestLeave\('navigate'\)\) return/);
   assert.match(closeGuard, /showModal\s*&&\s*hasUnsavedEditorChanges\(\)/);
-  assert.match(closeGuard, /window\.addEventListener\('beforeunload',\s*handleBeforeUnload\)/);
-  assert.match(closeGuard, /event\.returnValue\s*=\s*''/);
-  assert.match(closeGuard, /window\.removeEventListener\('beforeunload',\s*handleBeforeUnload\)/);
+  assert.match(closeGuard, /dirty: editorHasUnsavedChanges/);
+  assert.match(hook, /useBeforeUnloadWarning\(dirty\)/);
 });
 
 test('aksi status mempertahankan editor sedangkan Simpan dan Tutup menutup WO', () => {
   const page = source('src/pages/WorkOrders.tsx');
-  const submit = sectionBetween(page, 'const handleSubmit =', 'const handleDelete =');
+  const submit = sectionBetween(page, 'const handleSubmit =', HANDLE_SUBMIT_END);
 
   assert.match(submit, /const keepEditorOpenAfterStatusChange = shouldProcessEditing \|\| shouldMarkLostSales/);
   assert.match(submit, /if \(!keepEditorOpenAfterStatusChange\) handleCloseModal\(\)/);
-  assert.match(page, /'Simpan & Tutup Work Order'/);
-  assert.match(page, /'Simpan & Tutup'/);
+  assert.match(readWorkOrderSources(), /'Simpan & Tutup Order Kerja'/);
+  assert.match(readWorkOrderSources(), /'Simpan & Tutup'/);
 });
 
 test('editor layanan WO seragam dan tombol sampah kanan hanya menghapus WO untuk Admin atau Owner', () => {
   const page = source('src/pages/WorkOrders.tsx');
   const rail = source('src/components/AccurateFormActionRail.tsx');
   const endpoint = source('api/endpoints/work-orders.php');
-  const editor = sectionBetween(page, '{/* Editor rincian layanan:', '{/* Rincian barang/jasa dari baris WO */}');
+  const editor = source('src/pages/work-orders/ServiceEditorDialog.tsx');
+  const stockInfo = source('src/lib/serviceLineMaster.ts');
 
-  assert.match(page, /data-wo-service-editor/);
+  assert.match(readWorkOrderSources(), /<ServiceEditorDialog\b/);
+  assert.match(editor, /data-wo-service-editor\b/);
   assert.match(page, /const \[serviceEditorTab, setServiceEditorTab\] = useState<'details' \| 'info'>\('details'\)/);
   assert.match(editor, /data-wo-service-editor-tab="details"/);
   assert.match(editor, /data-wo-service-editor-tab="info"/);
-  assert.match(editor, /aria-selected=\{serviceEditorTab === 'details'\}/);
-  assert.match(editor, /onClick=\{\(\) => setServiceEditorTab\('info'\)\}/);
-  assert.match(editor, /serviceEditorTab === 'details' \?/);
+  assert.match(editor, /aria-selected=\{tab === 'details'\}/);
+  assert.match(editor, /onClick=\{\(\) => onTabChange\('info'\)\}/);
+  assert.match(editor, /tab === 'details' \?/);
   assert.match(editor, /data-wo-service-editor-info/);
   assert.match(editor, /data-wo-service-editor-summary/);
   assert.match(editor, /sm:grid-cols-\[168px_minmax\(0,1fr\)\]/);
   assert.match(page, /formatVehicleCompatibility/);
-  assert.match(page, />Kode #<\/span>/);
-  assert.match(page, />Barcode<\/span>/);
+  assert.match(editor, />Kode #<\/span>/);
+  assert.match(editor, />Barcode<\/span>/);
   assert.match(editor, />Nama Barang \/ Jasa<\/span>/);
   assert.match(editor, />Keterangan baris<\/label>/);
   assert.match(editor, /step="1"/);
-  assert.match(page, /activeServiceEditorUnit/);
-  assert.match(page, />Kecocokan Kendaraan<\/span>/);
-  assert.match(page, /Belum ditentukan di Master Barang & Jasa/);
-  assert.match(page, /Dipilih saat membuat faktur/);
-  assert.match(editor, /activeServiceEditorWarehouseLabel/);
+  assert.match(editor, /details\.unit/);
+  assert.match(editor, />Kecocokan Kendaraan<\/span>/);
+  assert.match(editor, /Belum ditentukan di Master Barang & Jasa/);
+  assert.match(stockInfo, /Dipilih saat membuat faktur/);
+  assert.match(editor, /details\.warehouseLabel/);
   assert.match(editor, />Penjual \/ Teknisi<\/span>/);
   assert.match(editor, /Informasi barang berasal dari Master Barang & Jasa saat ini/);
-  assert.match(page, /onClick=\{\(\) => openServiceEditor\(service\)\}/);
-  assert.match(page, /onClick=\{removeServiceFromEditor\}/);
+  assert.match(readWorkOrderSources(), /onClick=\{\(\) => openServiceEditor\(service\)\}/);
+  assert.match(readWorkOrderSources(), /onRemove=\{removeServiceFromEditor\}/);
+  assert.match(editor, /onClick=\{onRemove\}/);
   assert.doesNotMatch(page, /onClick=\{\(\) => handleRemoveService\(service\.id\)\}/);
-  assert.match(page, /remove=\{canShowAdminRowActions \? \{/);
-  assert.match(page, /handleDelete\(editingWO\)/);
+  assert.match(readWorkOrderSources(), /remove=\{canShowAdminRowActions \? \{/);
+  assert.match(readWorkOrderSources(), /handleDelete\(editingWO\)/);
   assert.match(page, /currentRole\?\.code\?\.trim\(\)\.toUpperCase\(\) === 'ADM'/);
   assert.match(rail, /\{remove && \(/);
   assert.match(endpoint, /authenticatedUserIsOwnerOrAdministrator\(\$pdo, \$deleteActor\)/);
@@ -319,9 +331,10 @@ test('editor layanan WO seragam dan tombol sampah kanan hanya menghapus WO untuk
 test('editor rincian layanan WO terkunci dan wajib dikonfirmasi sebelum berubah', () => {
   const page = source('src/pages/WorkOrders.tsx');
   const lock = source('docs/standards/WORK_ORDER_UI_LOCK.md');
-  const editor = sectionBetween(page, '{/* Editor rincian layanan:', '{/* Rincian barang/jasa dari baris WO */}');
+  const editor = source('src/pages/work-orders/ServiceEditorDialog.tsx');
+  assert.match(readWorkOrderSources(), /<ServiceEditorDialog\b/);
 
-  assert.match(lock, /Versi editor rincian: `wo-item-editor-accurate-2026-08-29`/);
+  assert.match(lock, /Versi editor rincian: `wo-item-editor-accurate-2026-12-10`/);
   assert.match(lock, /wajib meminta dan memperoleh konfirmasi eksplisit dari Owner\/pemilik aplikasi/);
   assert.match(lock, /Tes pengunci editor rincian tidak boleh dihapus, dilonggarkan, atau diperbarui hanya untuk melewati kegagalan/);
   assert.match(editor, /max-w-xl/);
@@ -352,7 +365,7 @@ test('editor rincian layanan WO terkunci dan wajib dikonfirmasi sebelum berubah'
 test('WO lanjutan dari Semua Cabang wajib memilih cabang eksplisit', () => {
   const page = source('src/pages/WorkOrders.tsx');
   const context = source('src/context/AppContext.tsx');
-  const continuationUi = sectionBetween(page, '// Cabang aktif user saat ini', 'const handleCreateInvoice =');
+  const continuationUi = sectionBetween(page, '// Cabang aktif user saat ini', 'const statusColors');
   const continuationContext = sectionBetween(context, 'const continueWorkOrder =', 'const createInvoiceFromWO =');
 
   assert.match(continuationUi, /const activeBranchId = currentBranchId/);
@@ -407,14 +420,14 @@ test('backend mengikat WO lanjutan secara atomik tanpa menimpa audit relasi lama
 
 test('aksi faktur dan pembayaran WO memeriksa izin masing-masing', () => {
   const page = source('src/pages/WorkOrders.tsx');
-  const invoiceOpen = sectionBetween(page, 'const handleOpenInvoiceModal =', 'const handleCreateInvoice =');
+  const invoiceOpen = sectionBetween(page, 'const handleOpenInvoiceModal =', 'const handleOpenInvoiceFromEditor =');
   const linkedInvoice = sectionBetween(page, 'const openLinkedInvoice =', 'const openLinkedItem =');
 
   assert.match(invoiceOpen, /hasPermission\('invoice:create'\)/);
   assert.match(linkedInvoice, /hasPermission\('invoice:view'\)/);
   assert.match(linkedInvoice, /const permission = createPayment \? 'payment:create' : 'payment:view'/);
-  assert.match(page, /hasPermission\('payment:view'\)[\s\S]*?openCustomerPayments\(invoice\.id\)/);
-  assert.match(page, /hasPermission\('payment:create'\)[\s\S]*?openCustomerPayments\(invoice\.id, true\)/);
+  assert.match(readWorkOrderSources(), /hasPermission\('payment:view'\)[\s\S]*?openCustomerPayments\(invoice\.id\)/);
+  assert.match(readWorkOrderSources(), /hasPermission\('payment:create'\)[\s\S]*?openCustomerPayments\(invoice\.id, true\)/);
 });
 
 test('konflik versi memuat ulang data sebelum meminta pengguna mencoba lagi', () => {

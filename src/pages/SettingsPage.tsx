@@ -10,6 +10,7 @@ import type { AppSettings } from '../types';
 import { api } from '../lib/apiClient';
 import IndonesianDateInput from '../components/IndonesianDateInput';
 import BranchCashMappingSettings from '../components/BranchCashMappingSettings';
+import useAccurateDialogs from '../hooks/useAccurateDialogs';
 
 type Tab = 'company' | 'features' | 'tax' | 'sales' | 'purchases' | 'security' | 'approval' | 'attachments' | 'attributes' | 'defaultAccounts' | 'other' | 'branches' | 'cashBranches' | 'documents' | 'workflow' | 'inventory' | 'ai' | 'guide' | 'backup' | 'maintenance';
 
@@ -42,6 +43,7 @@ const labelClass = 'space-y-1.5 text-sm font-medium text-gray-700';
 
 export default function SettingsPage() {
   const { data, currentUser, updateSettings } = useApp();
+  const { askAccurateConfirmation, accurateDialogs } = useAccurateDialogs();
   const [tab, setTab] = useState<Tab>(() => {
     const saved = localStorage.getItem('drac-settings-tab') as Tab | null;
     return saved === 'branches' ? 'cashBranches' : (tabs.some(item => item.id === saved) ? saved! : 'company');
@@ -202,7 +204,7 @@ export default function SettingsPage() {
     if (!maintenanceBranchId || maintenanceConfirmation !== maintenanceExpectedConfirmation) return;
     const targetName = maintenanceBranchId === 'ALL' ? 'SEMUA CABANG' : maintenanceBranch?.name;
     const masterMessage = maintenanceCleanupOrphans ? 'Pelanggan dan kendaraan tanpa transaksi tersisa juga akan dihapus.' : 'Master pelanggan dan kendaraan tetap dipertahankan.';
-    if (!window.confirm(`Hapus permanen transaksi ${targetName} untuk periode ${maintenanceFrom} sampai ${maintenanceTo}? ${masterMessage}`)) return;
+    if (!await askAccurateConfirmation({ title: 'Hapus Permanen Transaksi', message: `Hapus permanen transaksi ${targetName} untuk periode ${maintenanceFrom} sampai ${maintenanceTo}? ${masterMessage}`, confirmLabel: 'Hapus Permanen', destructive: true })) return;
     setMaintenanceLoading(true);
     try {
       const result = await api.purgeDataMaintenance(maintenanceFrom, maintenanceTo, maintenanceBranchId, maintenanceConfirmation, maintenanceCleanupOrphans);
@@ -297,7 +299,7 @@ export default function SettingsPage() {
     const warning = restoreMode === 'upsert'
       ? 'Data dengan ID yang sama akan diperbarui. Data lain tetap dipertahankan.'
       : 'Restore hanya akan menambah data. ID yang sudah ada akan menyebabkan proses dibatalkan.';
-    if (!window.confirm(`Restore ${restoreFileName}?\n\n${warning}\n\nSistem akan membuat snapshot otomatis sebelum perubahan.`)) return;
+    if (!await askAccurateConfirmation({ title: 'Restore Data', message: `Restore ${restoreFileName}?\n\n${warning}\n\nSistem akan membuat snapshot otomatis sebelum perubahan.`, confirmLabel: 'Restore', destructive: true })) return;
     setBackupBusy(true);
     try {
       const result = await api.importTransactionRestore(restoreSheets, restoreMode);
@@ -326,6 +328,7 @@ export default function SettingsPage() {
 
   return (
     <div className="lg:-mx-5 lg:-mt-5">
+      {accurateDialogs}
       {saved && (
         <div className="fixed right-6 top-20 z-[100] flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-700 shadow-lg">
           <CheckCircle2 className="h-5 w-5" /> Pengaturan berhasil disimpan.
@@ -386,7 +389,7 @@ export default function SettingsPage() {
             <div className="rounded-md border border-gray-200 bg-white p-4 shadow-sm">
               <TabHeader title="Nomor Dokumen" description="Urutan direset setiap hari dan dipisahkan per cabang." />
               <div className="grid gap-5 lg:grid-cols-2">
-                <DocumentCard title="Work Order" value={draft.documents.workOrderPrefix} preview={previews.workOrder} onChange={value => setDraft(prev => ({ ...prev, documents: { ...prev.documents, workOrderPrefix: value.toUpperCase() } }))} />
+                <DocumentCard title="Order Kerja" value={draft.documents.workOrderPrefix} preview={previews.workOrder} onChange={value => setDraft(prev => ({ ...prev, documents: { ...prev.documents, workOrderPrefix: value.toUpperCase() } }))} />
                 <DocumentCard title="Invoice Penjualan" value={draft.documents.invoicePrefix} preview={previews.invoice} onChange={value => setDraft(prev => ({ ...prev, documents: { ...prev.documents, invoicePrefix: value.toUpperCase() } }))} />
                 <CompanyField label="Digit urutan"><select className={inputClass} value={draft.documents.sequenceDigits} onChange={e => setDraft(prev => ({ ...prev, documents: { ...prev.documents, sequenceDigits: Number(e.target.value) } }))}><option value={3}>3 digit</option><option value={4}>4 digit</option></select></CompanyField>
               </div>
@@ -700,7 +703,7 @@ function SystemGuide() {
         <div><h2 className="text-xl font-bold text-gray-900">Panduan Sistem & Aturan Operasional</h2><p className="mt-1 text-sm text-gray-500">Ringkasan aturan yang disepakati untuk menjaga alur servis, stok, cabang, dan keuangan tetap konsisten.</p></div>
       </div>
       <section>
-        <h3 className="mb-3 font-bold text-gray-900">Alur Servis Job</h3>
+        <h3 className="mb-3 font-bold text-gray-900">Alur Order Kerja</h3>
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
           {flow.map(step => { const Icon = step.icon; return <div key={step.title} className={`rounded-xl border p-3 ${step.tone}`}><Icon className="mb-2 h-5 w-5"/><h4 className="font-bold">{step.title}</h4><p className="mt-1 text-xs leading-5 text-gray-600">{step.text}</p></div>; })}
         </div>

@@ -1,13 +1,16 @@
 import { useState, useMemo } from 'react';
-import { Plus, Search, Edit, Trash2, Users, X, Save, Phone, Mail, MapPin, List, Settings2, RotateCcw, Printer, Download, ExternalLink, MessageCircle, History, Clock3, Filter, RefreshCw } from 'lucide-react';
+import { Plus, Edit, Trash2, Users, X, Save, Phone, Mail, MapPin, List, Printer, Download, Upload, MessageCircle, History, Clock3, RefreshCw } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { useNavigate } from 'react-router-dom';
 import { ConfigurableTableHeaderCell, useConfigurableTable } from '../components/ConfigurableTable';
+import DocumentTabBar from '../components/DocumentTabBar';
+import { InventoryListToolbar } from '../components/InventoryList';
 import CustomerContactsTab from '../components/CustomerContactsTab';
 import type { Customer, Vehicle } from '../types';
 import { localDateKey } from '../lib/date';
 import { api } from '../lib/apiClient';
 import { ui } from '../components/ui/interfaceStandards';
+import useAccurateDialogs from '../hooks/useAccurateDialogs';
 
 type ContactTemplate = 'Hubungi Kembali' | 'Terima Kasih' | 'Minta Ulasan' | 'Pengingat Servis' | 'Pesan Bebas';
 type ContactLog = { id:string; templateType:string; messageText:string; vehicleInfo?:string; workOrderNumber?:string; invoiceNumber?:string; status:string; createdByName?:string; createdAt:string };
@@ -32,13 +35,12 @@ const customerCollator = new Intl.Collator('id-ID', { numeric: true, sensitivity
 
 export default function Customers() {
   const { data, currentUser, currentBranchId, addCustomer, updateCustomer, deleteCustomer, generateCustomerCode, resolveBranchId, hasPermission, refreshData } = useApp();
+  const { askAccurateConfirmation, accurateDialogs } = useAccurateDialogs();
   const navigate = useNavigate();
   const [showModal, setShowModal] = useState(false);
   const [editingCustomer, setEditingCustomer] = useState<Customer | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('');
-  const [showColumnPicker, setShowColumnPicker] = useState(false);
-  const [columnSearch, setColumnSearch] = useState('');
   const [contactCustomer, setContactCustomer] = useState<Customer | null>(null);
   const [contactTemplate, setContactTemplate] = useState<ContactTemplate>('Hubungi Kembali');
   const [contactMessage, setContactMessage] = useState('');
@@ -201,8 +203,8 @@ export default function Customers() {
     return formData.accountType !== 'Pribadi' || [formData.name, formData.phone, formData.email, formData.address].some(value => value.trim() !== '');
   };
 
-  const handleCloseModal = (force = false) => {
-    if (!force && formIsDirty() && !window.confirm('Data pelanggan belum disimpan. Tutup form ini?')) return;
+  const handleCloseModal = async (force = false) => {
+    if (!force && formIsDirty() && !await askAccurateConfirmation({ title: 'Perubahan Belum Disimpan', message: 'Data pelanggan belum disimpan. Tutup form ini?', confirmLabel: 'Tutup' })) return;
     setShowModal(false);
     resetForm();
   };
@@ -246,8 +248,8 @@ export default function Customers() {
 
   const canSaveCustomer = Boolean(formData.name.trim());
 
-  const handleDelete = (id: string) => {
-    if (window.confirm('Apakah Anda yakin ingin menghapus pelanggan ini?')) {
+  const handleDelete = async (id: string) => {
+    if (await askAccurateConfirmation({ title: 'Konfirmasi Penghapusan', message: 'Apakah Anda yakin ingin menghapus pelanggan ini?', confirmLabel: 'Hapus', destructive: true })) {
       deleteCustomer(id);
     }
   };
@@ -275,65 +277,43 @@ export default function Customers() {
   const sendContact = async () => { if(!contactCustomer||!contactMessage.trim())return;const context=customerContext(contactCustomer);if(contactTemplate==='Minta Ulasan'&&!context.branch?.reviewUrl)return window.alert('Link Google Review cabang belum diatur. Buka Pengguna & Akses → Cabang → Edit Cabang.');const payload={customerId:contactCustomer.id,customerName:contactCustomer.name,phone:contactCustomer.phone,templateType:contactTemplate,messageText:contactMessage,vehicleId:context.vehicle?.id,vehicleInfo:context.vehicle?`${context.vehicle.plateNumber} · ${context.vehicle.brand} ${context.vehicle.model}`:'',workOrderId:context.wo?.id,workOrderNumber:context.wo?.woNumber,invoiceId:context.invoice?.id,invoiceNumber:context.invoice?.invoiceNumber,branchId:context.branchId};const logRequest=api.create('customer-contacts',payload);window.open(`https://wa.me/${whatsappNumber(contactCustomer.phone)}?text=${encodeURIComponent(contactMessage)}`,'_blank','noopener,noreferrer');setContactCustomer(null);const result=await logRequest;if(!result.success)window.alert(result.message||'WhatsApp dibuka, tetapi histori kontak gagal disimpan.'); };
   const openHistory = async(customer:Customer)=>{setHistoryCustomer(customer);setHistoryLoading(true);const result=await api.get(`customer-contacts/${customer.id}`);setContactHistory(result.success?result.data||[]:[]);setHistoryLoading(false);};
   return (
-    <div className="app-module-page">
-      {/* Subtab modul Pelanggan (desktop) */}
-      <div className={`${ui.childBar} hidden lg:flex`}>
-        <button type="button" onClick={() => showModal && handleCloseModal()} title="Daftar Pelanggan" className={ui.childListTab}><List className="h-5 w-5" /></button>
+    <div className="app-module-page inventory-list-page">
+      {accurateDialogs}
+      {/* Subtab modul Pelanggan */}
+      <DocumentTabBar label="Tab Daftar Pelanggan" activeKey={showModal ? 'form' : 'list'}>
+        <button type="button" onClick={() => showModal && handleCloseModal()} aria-current={!showModal ? 'page' : undefined} title="Daftar Pelanggan" aria-label="Daftar Pelanggan" className={ui.childListTab}><List size={20} /></button>
         {showModal && (
-          <div className={`${ui.childTabActive} ml-0.5 flex h-10 min-w-48 max-w-80 items-center`}>
+          <div aria-current="page" className={`${ui.childTabActive} ml-0.5 flex h-10 min-w-48 max-w-80 items-center`}>
             <span className="min-w-0 flex-1 truncate px-4 text-sm font-semibold">{editingCustomer ? `${canWriteCustomer ? 'Edit' : 'Detail'} — ${editingCustomer.companyName || editingCustomer.name}` : 'Akun Pelanggan Baru'}</span>
             <button type="button" onClick={() => handleCloseModal()} className="mr-1 rounded p-1.5 hover:bg-blue-700" title="Tutup tab"><X className="h-4 w-4" /></button>
           </div>
         )}
-      </div>
+      </DocumentTabBar>
       <div className="app-module-panel app-fill-stack">
 
       <div className={"app-fill-stack " + (`${showModal ? 'lg:hidden' : ''} space-y-6 lg:space-y-0.5`)}>
-      {/* Search */}
-      <div className="space-y-2">
-        <div className={`${ui.toolbar} flex flex-wrap items-center gap-2`}>
-          <select aria-label="Filter status pelanggan" className="h-9 rounded-md border border-gray-300 bg-white px-3 text-sm text-gray-700 shadow-sm"><option>Non Aktif: Semua</option></select>
-          <select aria-label="Filter kategori pelanggan" value={categoryFilter} onChange={event => setCategoryFilter(event.target.value)} className="h-9 rounded-md border border-gray-300 bg-white px-3 text-sm text-gray-700 shadow-sm"><option value="">Kategori: Semua</option>{customerCategories.map(category => <option key={category} value={category}>{category}</option>)}</select>
-          <button type="button" title="Tambah kriteria" aria-label="Tambah kriteria" className="inline-flex h-9 items-center gap-2 rounded border border-blue-600 bg-white px-3 text-sm font-semibold text-blue-700"><Filter className="h-4 w-4" />Filter</button>
-        </div>
-        <div className={`${ui.toolbar} flex flex-wrap items-center gap-2`}>
-          {hasPermission('customer:create') && <button type="button" onClick={() => handleOpenModal()} title="Tambah akun pelanggan" aria-label="Tambah akun pelanggan" className="order-1 inline-flex h-9 w-11 flex-shrink-0 items-center justify-center rounded bg-blue-800 text-white shadow-sm hover:bg-blue-700 lg:w-14"><Plus className="h-5 w-5" /></button>}
-          <button type="button" onClick={() => void refreshData()} title="Muat ulang" className="order-2 flex h-9 w-11 items-center justify-center rounded border border-blue-600 bg-white text-blue-700 hover:bg-blue-50"><RefreshCw className="h-4 w-4" /></button>
-          <div className="relative order-3 ml-auto w-full max-w-xl lg:flex-1">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-            <input
-              type="text"
-              placeholder="Cari akun, perusahaan, PIC, telepon, atau kendaraan..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className={`${ui.search} h-9 w-full pl-10 pr-4`}
-            />
-          </div>
-          {hasPermission('customer:create') && <button type="button" onClick={() => navigate('/customers/import')} title="Impor Data" aria-label="Impor Data" className="order-4 h-9 w-11 shrink-0 items-center justify-center rounded border border-blue-600 bg-white text-blue-700 hover:bg-blue-50 inline-flex"><Download className="h-4 w-4" /></button>}
-          <button type="button" onClick={exportCustomers} disabled={filteredCustomers.length === 0} title="Ekspor Data" aria-label="Ekspor Data" className="order-5 hidden h-9 w-9 items-center justify-center rounded border border-gray-300 bg-white text-gray-600 hover:bg-gray-50 sm:inline-flex"><ExternalLink className="h-4 w-4" /></button>
-          <button type="button" onClick={printCustomers} disabled={filteredCustomers.length === 0} title="Print" className="order-6 hidden h-9 w-9 items-center justify-center rounded border border-gray-300 bg-white text-gray-600 hover:bg-gray-50 sm:inline-flex"><Printer className="h-4 w-4" /></button>
-          <span className="order-8 hidden h-9 min-w-14 items-center justify-center rounded border border-gray-300 bg-white px-3 text-sm text-gray-700 lg:flex">{filteredCustomers.length.toLocaleString('id-ID')}</span>
-          <div className="relative order-7 hidden lg:block">
-            <button type="button" onClick={() => setShowColumnPicker(current => !current)} title="Pilih kolom tabel" className={`flex h-9 w-9 items-center justify-center rounded-lg border transition-colors ${showColumnPicker ? 'border-blue-600 bg-blue-50 text-blue-700' : 'border-gray-300 bg-white text-gray-600 hover:bg-gray-50'}`}><Settings2 className="h-4 w-4" /></button>
-            {showColumnPicker && (
-              <>
-                <button type="button" aria-label="Tutup pilihan kolom" onClick={() => setShowColumnPicker(false)} className="fixed inset-0 z-20" />
-                <div className="absolute right-0 z-30 mt-2 w-80 rounded-xl border border-gray-200 bg-white p-3 shadow-xl">
-                  <div className="relative mb-2"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" /><input autoFocus value={columnSearch} onChange={event => setColumnSearch(event.target.value)} placeholder="Cari field..." className="w-full rounded-lg border border-gray-300 py-2 pl-9 pr-3 text-sm outline-none focus:border-blue-500" /></div>
-                  <div className="max-h-72 space-y-1 overflow-y-auto">
-                    {customerColumns.filter(column => column.label.toLowerCase().includes(columnSearch.toLowerCase())).map(column => (
-                      <label key={column.id} className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm ${column.locked ? 'cursor-not-allowed bg-gray-50 text-gray-400' : 'cursor-pointer text-gray-700 hover:bg-blue-50'}`}>
-                        <input type="checkbox" checked={visibleColumns.includes(column.id)} disabled={column.locked} onChange={() => toggleColumn(column.id)} className="h-4 w-4 rounded border-gray-300 text-blue-600" />{column.label}
-                      </label>
-                    ))}
-                  </div>
-                  <div className="mt-3 flex items-center justify-between border-t border-gray-100 pt-3"><button type="button" onClick={() => setColumns(customerColumns.map(column => column.id))} className="text-xs font-semibold text-blue-600 hover:text-blue-800">Tampilkan Semua</button><button type="button" onClick={() => { setColumns(defaultCustomerColumns); table.resetLayout(); }} className="flex items-center gap-1 text-xs font-semibold text-gray-600 hover:text-gray-900"><RotateCcw className="h-3.5 w-3.5" /> Reset Default</button></div>
-                </div>
-              </>
-            )}
-          </div>
-        </div>
-      </div>
+      <InventoryListToolbar name="Pelanggan" search={searchTerm} onSearch={setSearchTerm} placeholder="Cari akun, perusahaan, PIC, telepon, atau kendaraan..."
+        count={filteredCustomers.length} filterCount={categoryFilter ? 1 : 0} clearFilters={() => setCategoryFilter('')}
+        primaryFilters={<div className="item-master-primary-filters">
+          <label>Kategori
+            <select aria-label="Filter kategori pelanggan" value={categoryFilter} onChange={event => setCategoryFilter(event.target.value)}><option value="">Semua kategori</option>{customerCategories.map(category => <option key={category} value={category}>{category}</option>)}</select>
+          </label>
+        </div>}
+        filters={null}
+        actions={<>
+          {hasPermission('customer:create') && <button type="button" className="stock-movement-tool-button" onClick={() => handleOpenModal()} title="Pelanggan Baru" aria-label="Pelanggan Baru"><Plus size={20} /></button>}
+          <button type="button" className="stock-movement-tool-button" onClick={() => void refreshData()} title="Muat ulang daftar" aria-label="Muat ulang daftar"><RefreshCw size={18} /></button>
+        </>}
+        tools={<>
+          {hasPermission('customer:create') && <button type="button" className="stock-movement-tool-button" onClick={() => navigate('/customers/import')} title="Impor data pelanggan" aria-label="Impor data pelanggan"><Upload size={18} /></button>}
+          <button type="button" className="stock-movement-tool-button" onClick={exportCustomers} disabled={filteredCustomers.length === 0} title="Ekspor daftar pelanggan (CSV)" aria-label="Ekspor daftar pelanggan"><Download size={18} /></button>
+          <button type="button" className="stock-movement-tool-button" onClick={printCustomers} disabled={filteredCustomers.length === 0} title="Cetak daftar pelanggan" aria-label="Cetak daftar pelanggan"><Printer size={18} /></button>
+        </>}
+        columns={<>
+          {customerColumns.map(column => <label key={column.id}><input type="checkbox" checked={visibleColumns.includes(column.id)} disabled={column.locked} onChange={() => toggleColumn(column.id)} />{column.label}</label>)}
+          <button type="button" onClick={() => setColumns(customerColumns.map(column => column.id))}>Tampilkan semua</button>
+          <button type="button" onClick={() => { setColumns(defaultCustomerColumns); table.resetLayout(); }}>Kembalikan default</button>
+        </>} />
 
       {/* Desktop Customer Table */}
       {filteredCustomers.length > 0 && (

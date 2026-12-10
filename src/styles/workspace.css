@@ -188,49 +188,23 @@
   padding: 7px 6px !important;
 }
 .app-filter-anchor { position: relative; }
-.app-filter-picker { position: relative; display: inline-flex; min-height: 35px; align-items: center; gap: 5px; border: 1px solid #aaa; border-radius: 3px; background: #fff; padding: 0 8px; color: #172033; cursor: pointer; font-size: 12px; white-space: nowrap; }
+
 .app-filter-optional-picker { padding-right: 4px; }
 .app-filter-clear-chip { display: inline-flex; width: 22px; height: 22px; align-items: center; justify-content: center; border: 0; border-radius: 50%; background: #ff6500; color: #fff; }
-.app-filter-picker-button { display: inline-flex; min-height: 33px; align-items: center; gap: 5px; border: 0; background: transparent; color: #172033; cursor: pointer; padding: 0 2px; }
-.app-filter-picker:active { border-color: #1f1f1f; background: #1f1f1f; color: #fff; }
-.app-filter-picker:active .app-filter-picker-button { color: #fff; }
+
+
+
 .app-filter-choice-menu { position: absolute; top: 40px; left: 0; z-index: 30; min-width: 170px; padding: 6px; border: 1px solid #d2d2d2; border-radius: 3px; background: #fff; box-shadow: 0 3px 12px #0003; }
 .app-filter-choice-menu button { display: block; width: 100%; border: 0; background: transparent; padding: 8px; color: #172033; text-align: left; white-space: nowrap; }
 .app-filter-choice-menu button:hover { background: #eaf4fc; }
-.app-transaction-filter-menu {
-  position: absolute;
-  top: 40px;
-  left: -8px;
-  z-index: 35;
-  width: 360px;
-  padding: 8px;
-  border: 1px solid #d2d2d2;
-  border-radius: 0 0 6px 6px;
-  background: #fff;
-  box-shadow: 0 3px 12px #0003;
-}
+
 .app-transaction-filter-search { width: 100%; min-height: 35px; border: 1px solid #b9b9b9; border-radius: 4px; background: #fff; padding: 6px 8px; color: #172033; font-size: 14px; }
 .app-transaction-filter-search::placeholder { color: #8d8d8d; }
 .app-transaction-filter-options { max-height: 300px; overflow-y: auto; padding-top: 6px; }
 .app-transaction-filter-option { display: flex; min-height: 38px; align-items: center; gap: 8px; padding: 4px 8px; color: #172033; font-size: 14px; }
 .app-transaction-filter-option:hover { background: #eaf4fc; }
 .app-transaction-filter-option input { width: 22px; height: 22px; accent-color: #0876b5; }
-.app-date-filter-menu {
-  position: absolute;
-  top: 40px;
-  left: -8px;
-  z-index: 35;
-  display: flex;
-  width: 360px;
-  flex-direction: column;
-  gap: 10px;
-  padding: 12px 16px 10px;
-  border: 1px solid #d2d2d2;
-  border-radius: 0 0 6px 6px;
-  background: #fff;
-  box-shadow: 0 3px 12px #0003;
-  color: #172033;
-}
+
 .app-date-filter-clear { align-self: center; display: inline-flex; align-items: center; gap: 3px; border: 0; background: transparent; color: #075da8; font-size: 14px; }
 .app-date-option { display: flex; min-height: 36px; align-items: center; gap: 8px; font-size: 14px; }
 .app-date-option input[type='radio'] { width: 22px; height: 22px; accent-color: #0876b5; }
@@ -280,7 +254,7 @@
 .app-filter-search input { border-radius: 3px 0 0 3px; }
 .app-filter-search button { display: inline-flex; min-width: 38px; align-items: center; justify-content: center; border: 1px solid #187cba; border-left: 0; border-radius: 0 3px 3px 0; background: #fff; color: #0876b5; }
 .app-filter-submit { min-height: 35px; border: 1px solid #1766b1; border-radius: 3px; background: #194c9e; color: #fff; padding: 6px 12px; }
-.app-optional-filter-menu { position: absolute; top: 40px; left: -8px; z-index: 35; width: 330px; padding: 8px; border: 1px solid #d2d2d2; border-radius: 0 0 6px 6px; background: #fff; box-shadow: 0 3px 12px #0003; }
+
 .app-optional-filter-option { display: flex; min-height: 38px; align-items: center; gap: 8px; padding: 4px 0; color: #172033; font-size: 14px; }
 .app-optional-filter-option input { width: 22px; height: 22px; accent-color: #0876b5; }
 .gj-preview > .app-module-filters > label {
@@ -539,6 +513,7 @@
     position: sticky;
     top: 0;
     z-index: 15;
+    background: var(--app-panel-background);
   }
 }
 @media (max-width: 900px) {
@@ -549,12 +524,9 @@
   .app-module-filters, .app-toolbar { flex-wrap: wrap; }
   .app-toolbar-right { margin-left: 0; }
   .app-data-count { display: none; }
-  .app-date-filter-menu {
-    left: 0;
-    width: min(360px, calc(100vw - 24px));
-  }
-  .app-transaction-filter-menu { left: 0; width: min(360px, calc(100vw - 24px)); }
-  .app-optional-filter-menu { left: 0; width: min(330px, calc(100vw - 24px)); }
+
+
+
   .app-date-option { font-size: 14px; }
   .app-relative-row { gap: 5px; margin-left: 0; font-size: 14px; }
   .app-relative-row input[type='radio'], .app-date-option input[type='radio'] { width: 22px; height: 22px; }

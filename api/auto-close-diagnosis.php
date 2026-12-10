@@ -41,3 +41,26 @@ function autoCloseExpiredDiagnoses(PDO $pdo, ?DateTimeImmutable $now = null): in
         throw $error;
     }
 }
+
+/**
+ * True bila sudah lewat $interval detik sejak penutupan terakhir. Stempel waktu
+ * disimpan sebagai mtime file; bila file tidak bisa ditulis, tetap jalan
+ * (perilaku lama) supaya Lost Sales otomatis tidak pernah berhenti.
+ */
+function autoCloseDue(string $stampFile, ?int $now = null, int $interval = 300): bool {
+    $now = $now ?? time();
+    // PHP < 8.3.19 tidak membersihkan cache stat setelah touch() (bug #72666),
+    // jadi mtime dibaca segar dan cache dibersihkan lagi setelah stempel ditulis.
+    clearstatcache(true, $stampFile);
+    $last = is_file($stampFile) ? (int)@filemtime($stampFile) : 0;
+    if ($last > 0 && ($now - $last) < $interval) return false;
+    @touch($stampFile, $now);
+    clearstatcache(true, $stampFile);
+    return true;
+}
+
+/** Dipakai request baca (GET) agar tidak mengunci dan menulis WO di setiap muat data. */
+function autoCloseExpiredDiagnosesIfDue(PDO $pdo, ?string $stampFile = null): int {
+    $stampFile = $stampFile ?? sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'drac-auto-close-' . substr(md5(__DIR__), 0, 12) . '.stamp';
+    return autoCloseDue($stampFile) ? autoCloseExpiredDiagnoses($pdo) : 0;
+}

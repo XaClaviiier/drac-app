@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import { api } from '../lib/apiClient';
 import { localDate, sourceLabel, type JournalRow } from '../lib/journalList';
-import type { JournalBranch } from './JournalListFilters';
+import type { JournalBranch } from '../lib/journalList';
 import AccurateDocumentSideTabs, { type AccurateDocumentTab } from './AccurateDocumentSideTabs';
 import AccurateFormActionRail from './AccurateFormActionRail';
 import AccountSearch, { type AccountSearchOption } from './AccountSearch';

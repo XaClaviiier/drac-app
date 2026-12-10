@@ -18,6 +18,7 @@ import { receiptDescription } from '../lib/goodsReceiptPresentation';
 import { ui } from '../components/ui/interfaceStandards';
 
 import { MAX_RECEIPT_SHIPPING_COST, receiptDeliveryOptions as deliveryOptions, validReceiptShippingCost } from '../lib/goodsReceiptSharing';
+import useAccurateDialogs from '../hooks/useAccurateDialogs';
 const unitOptions=['PCS','SET','CAN','BOTOL','LITER','JASA','UNIT','PAKET'];
 
 type QuickCatalogGeneration = { id:string;name:string;isActive:boolean;engineCcs:number[] };
@@ -73,6 +74,7 @@ type FormProps = Pick<ReceiptSession, 'form' | 'setForm' | 'renderTabs'> & {
 export function ReceiptDocumentForm(props: FormProps) {
  const { form, setForm, renderTabs, saving, branchId, receiptNumber } = props;
  const { data, addItem, updateItem } = useApp();
+ const { askAccurateConfirmation, accurateDialogs } = useAccurateDialogs();
  const navigate = useNavigate();
  const readOnly = props.mode === 'view';
  const receipt = props.mode === 'new' ? undefined : props.receipt;
@@ -110,7 +112,7 @@ export function ReceiptDocumentForm(props: FormProps) {
  const resetQuick=()=>{setQuick(blankQuickItem);setQuickError('');setQuickTab('general');setShowQuick(false)};
  const openQuickCreate=()=>{const value=search.trim();const looksLikeCode=Boolean(value&&/[0-9-]/.test(value));setQuick({...blankQuickItem,name:looksLikeCode?'':value,barcode:looksLikeCode?value:'',vehicleCompatibilities:[{...universalCompatibility}]});setQuickError('');setQuickTab('general');setShowQuick(true);setShowPicker(false)};
  const chooseSearchResult=()=>{const value=search.trim().toLocaleLowerCase('id-ID');if(!value)return;const exact=data.items.find(item=>item.type==='Persediaan'&&item.isActive&&item.verificationStatus!=='Merged'&&(item.code.trim().toLocaleLowerCase('id-ID')===value||(item.barcode||'').trim().toLocaleLowerCase('id-ID')===value||item.name.trim().toLocaleLowerCase('id-ID')===value));if(exact)addLine(exact);else if(!receipt)openQuickCreate()};
- const createQuick=async()=>{setQuickError('');const category=data.itemCategories.find(c=>c.id===quick.categoryId);if(!quick.name.trim()||!category){setQuickTab('general');setQuickError('Nama dan kategori barang wajib diisi.');return}const effectiveCompatibilities=withUniversalFallback(quick.vehicleCompatibilities);const primary=effectiveCompatibilities[0];const normalizedName=quick.name.trim().toLocaleUpperCase('id-ID');const duplicate=data.items.find(item=>item.verificationStatus!=='Merged'&&item.name.trim().toLocaleUpperCase('id-ID')===normalizedName);if(duplicate){if(window.confirm(`${duplicate.name} sudah ada dengan kode ${duplicate.code}. Pilih barang yang sudah ada?`)){addLine(duplicate);resetQuick()}else setQuickError('Gunakan nama lain jika barang ini memang berbeda.');return}setQuickSaving(true);try{const vehicleBrandIds=[...new Set(effectiveCompatibilities.map(row=>row.brandId))];const vehicleBrandNames=[...new Set(effectiveCompatibilities.map(row=>row.brandName||'').filter(Boolean))];const item=await addItem({id:`IT-${Date.now()}`,code:'AUTO',name:normalizedName,categoryId:category.id,categoryName:category.name,type:'Persediaan',brand:selectedItemBrand?.name||'',itemBrandId:selectedItemBrand?.id,vehicleBrandId:primary.brandId,vehicleBrandName:primary.brandName,vehicleBrandIds,vehicleBrandNames,vehicleCompatibilities:effectiveCompatibilities,unit:quick.unit,stock:0,sellableStock:0,purchasePrice:0,sellingPrice:0,isActive:true,isQuickService:false,description:quick.description.trim()||'Dibuat melalui penerimaan barang',barcode:quick.barcode.trim(),branchId,autoCode:true,provisional:true});addLine(item);resetQuick()}catch(error:any){setQuickError(error?.message||'Barang gagal dibuat. Periksa data lalu coba lagi.')}finally{setQuickSaving(false)}};
+ const createQuick=async()=>{setQuickError('');const category=data.itemCategories.find(c=>c.id===quick.categoryId);if(!quick.name.trim()||!category){setQuickTab('general');setQuickError('Nama dan kategori barang wajib diisi.');return}const effectiveCompatibilities=withUniversalFallback(quick.vehicleCompatibilities);const primary=effectiveCompatibilities[0];const normalizedName=quick.name.trim().toLocaleUpperCase('id-ID');const duplicate=data.items.find(item=>item.verificationStatus!=='Merged'&&item.name.trim().toLocaleUpperCase('id-ID')===normalizedName);if(duplicate){if(await askAccurateConfirmation({title:'Barang Sudah Ada',message:`${duplicate.name} sudah ada dengan kode ${duplicate.code}. Pilih barang yang sudah ada?`,confirmLabel:'Pilih Barang'})){addLine(duplicate);resetQuick()}else setQuickError('Gunakan nama lain jika barang ini memang berbeda.');return}setQuickSaving(true);try{const vehicleBrandIds=[...new Set(effectiveCompatibilities.map(row=>row.brandId))];const vehicleBrandNames=[...new Set(effectiveCompatibilities.map(row=>row.brandName||'').filter(Boolean))];const item=await addItem({id:`IT-${Date.now()}`,code:'AUTO',name:normalizedName,categoryId:category.id,categoryName:category.name,type:'Persediaan',brand:selectedItemBrand?.name||'',itemBrandId:selectedItemBrand?.id,vehicleBrandId:primary.brandId,vehicleBrandName:primary.brandName,vehicleBrandIds,vehicleBrandNames,vehicleCompatibilities:effectiveCompatibilities,unit:quick.unit,stock:0,sellableStock:0,purchasePrice:0,sellingPrice:0,isActive:true,isQuickService:false,description:quick.description.trim()||'Dibuat melalui penerimaan barang',barcode:quick.barcode.trim(),branchId,autoCode:true,provisional:true});addLine(item);resetQuick()}catch(error:any){setQuickError(error?.message||'Barang gagal dibuat. Periksa data lalu coba lagi.')}finally{setQuickSaving(false)}};
  const actions: ReceiptActions = props.mode === 'new' ? {
    save: { disabled: saving, onClick: () => void props.submit('Diterima'), title: 'Simpan penerimaan' },
    print: { onClick: () => setOpenRailMenu(openRailMenu === 'print' ? '' : 'print') },
@@ -118,7 +120,7 @@ export function ReceiptDocumentForm(props: FormProps) {
    more: { onClick: () => setOpenRailMenu(openRailMenu === 'more' ? '' : 'more') },
    remove: { disabled: true, title: 'Hapus tersedia setelah data disimpan' },
  } : props.actions;
- return <div data-receipt-mode={props.mode} className={active ? ui.modulePage : 'hidden'}>
+ return <div data-receipt-mode={props.mode} className={active ? ui.modulePage : 'hidden'}>{accurateDialogs}
   {renderTabs(
    <div className="ml-auto hidden min-w-0 items-center gap-2 pr-1 lg:flex">
 

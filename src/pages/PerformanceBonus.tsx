@@ -4,6 +4,7 @@ import { api } from '../lib/apiClient';
 import { useApp } from '../context/AppContext';
 import { localDateKey } from '../lib/date';
 import IndonesianDateInput from '../components/IndonesianDateInput';
+import useAccurateDialogs from '../hooks/useAccurateDialogs';
 
 type Tab = 'summary' | 'attendance' | 'rules' | 'calculation' | 'history';
 type Attendance = { id:string;attendanceDate:string;userId:string;userName:string;branchId:string;status:string;checkIn?:string;checkOut?:string;lateMinutes:number;notes?:string };
@@ -24,6 +25,7 @@ const blankRule = { name:'',metric:'attendance_days',calculationMode:'per_unit',
 
 export default function PerformanceBonus(){
   const { data:appData,currentUser,currentBranchId,hasPermission }=useApp();
+  const { askAccurateConfirmation, accurateDialogs } = useAccurateDialogs();
   const [tab,setTab]=useState<Tab>('summary');
   const [period,setPeriod]=useState(currentPeriod);
   const [branchId,setBranchId]=useState(currentBranchId==='ALL'?'ALL':currentBranchId);
@@ -48,14 +50,14 @@ export default function PerformanceBonus(){
   const saveAttendance=async(event:React.FormEvent)=>{event.preventDefault();if(!attendanceForm.branchId)return window.alert('Pilih cabang.');const result=await api.create('performance-bonus',{type:'attendance',...attendanceForm});if(!result.success)return window.alert(result.message);setAttendanceOpen(false);await load()};
   const openRule=(rule?:Rule)=>{setEditingRule(rule||null);setRuleForm(rule?{...rule,branchId:rule.branchId||'',validFrom:rule.validFrom||'',validUntil:rule.validUntil||''}:blankRule);setRuleOpen(true)};
   const saveRule=async(event:React.FormEvent)=>{event.preventDefault();const body={type:'rule',...ruleForm};const result=editingRule?await api.update('performance-bonus',editingRule.id,body):await api.create('performance-bonus',body);if(!result.success)return window.alert(result.message);setRuleOpen(false);await load()};
-  const remove=async(id:string,label:string)=>{if(!window.confirm(`Hapus ${label}?`))return;const result=await api.remove('performance-bonus',id);if(!result.success)return window.alert(result.message);await load()};
+  const remove=async(id:string,label:string)=>{if(!await askAccurateConfirmation({title:'Konfirmasi Penghapusan',message:`Hapus ${label}?`,confirmLabel:'Hapus',destructive:true}))return;const result=await api.remove('performance-bonus',id);if(!result.success)return window.alert(result.message);await load()};
   const calculate=async()=>{if(!effectiveBranch)return window.alert('Pilih satu cabang sebelum menghitung bonus.');const result=await api.create('performance-bonus',{type:'calculate',period,branchId:effectiveBranch,bonusPool});if(!result.success)return window.alert(result.message);setCalculation(result.data?.calculation||null);await load();setTab('calculation')};
-  const setRunStatus=async(run:Run,status:string)=>{if(!window.confirm(`${status} bonus periode ${run.period}?`))return;const result=await api.update('performance-bonus',run.id,{type:'runStatus',status});if(!result.success)return window.alert(result.message);await load()};
+  const setRunStatus=async(run:Run,status:string)=>{if(!await askAccurateConfirmation({title:'Ubah Status Bonus',message:`${status} bonus periode ${run.period}?`,confirmLabel:status}))return;const result=await api.update('performance-bonus',run.id,{type:'runStatus',status});if(!result.success)return window.alert(result.message);await load()};
 
   const tabs:Array<{id:Tab;label:string;icon:any}>=[
     {id:'summary',label:'Ringkasan',icon:Activity},{id:'attendance',label:'Kehadiran',icon:CalendarCheck},{id:'rules',label:'Rules Bonus',icon:Settings2},{id:'calculation',label:'Perhitungan',icon:Coins},{id:'history',label:'Riwayat',icon:Clock3},
   ];
-  return <div className="space-y-3">
+  return <div className="space-y-3">{accurateDialogs}
     <div className="flex flex-wrap items-center gap-2 border-b border-blue-600">
       {tabs.map(item=>{const Icon=item.icon;return <button key={item.id} onClick={()=>setTab(item.id)} className={`flex items-center gap-2 rounded-t-lg border border-b-0 px-4 py-3 font-semibold ${tab===item.id?'border-blue-600 bg-blue-600 text-white':'border-slate-300 bg-slate-100 text-slate-600'}`}><Icon className="h-4 w-4"/>{item.label}</button>})}
       <div className="ml-auto flex items-center gap-2 pb-1">

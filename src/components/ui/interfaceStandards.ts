@@ -30,6 +30,7 @@ export const ui = {
   search: 'app-search-control',
   tableShell: 'app-table-shell',
   documentAction: 'inline-flex h-9 w-[104px] items-center justify-center gap-1 rounded border border-blue-500 bg-white px-3 text-sm font-semibold text-blue-700 hover:bg-blue-50 disabled:cursor-not-allowed disabled:border-gray-300 disabled:bg-gray-100 disabled:text-gray-400',
+  documentRail: 'absolute bottom-4 right-4 top-4 z-50 hidden gap-1.5 lg:flex [&>button:first-child]:mb-1.5 [&>div]:mt-1.5',
 } as const;
 
 export function workspaceTabClass(active: boolean) {

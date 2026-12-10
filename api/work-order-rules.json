@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "statuses": ["Register", "Proses", "Selesai", "Closed"],
+  "statusTransitions": {
+    "Register": ["Proses", "Closed"],
+    "Proses": ["Selesai", "Closed"],
+    "Selesai": ["Proses", "Closed"],
+    "Closed": []
+  },
+  "statusesRequiringTechnician": ["Proses", "Selesai"],
+  "statusesRequiringServices": ["Proses", "Selesai"],
+  "timelineStageTransitions": {
+    "diagnosis": ["working"],
+    "working": ["working", "approval", "parts"],
+    "approval": ["working"],
+    "parts": ["working"],
+    "lost": []
+  },
+  "completionMeasurementSets": [
+    ["diagnosisTemperature", "diagnosisLp", "diagnosisHp"],
+    ["finalTemperature", "finalLp", "finalHp"]
+  ]
+}

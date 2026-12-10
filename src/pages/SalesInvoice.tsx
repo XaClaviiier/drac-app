@@ -1,8 +1,11 @@
 import { useEffect, useState, useMemo, useRef } from 'react';
+import { useUnsavedEditorGuard } from '../hooks/useUnsavedEditorGuard';
+import { nextEditorBaseline, type EditorBaseline } from '../lib/editorGuardRegistry';
 import { useSearchParams } from 'react-router-dom';
-import { Plus, Search, Edit, Trash2, FileText, X, Save, Filter, Download, Printer, Wrench, CheckCircle2, Receipt, User, Car, Copy, MessageCircle, RefreshCw, ChevronDown, Eye, Settings2, AlertTriangle } from 'lucide-react';
+import { Plus, Search, Edit, Trash2, FileText, X, Save, Download, Printer, Wrench, CheckCircle2, Receipt, User, Car, Copy, MessageCircle, RefreshCw, ChevronDown, Eye, AlertTriangle, List } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import BillingTreatmentSelect from '../components/BillingTreatmentSelect';
+import DocumentTotals from '../components/document/DocumentTotals';
 import { isGoodwill, validBillingTotal, invoiceStatusLabel } from '../lib/billingTreatment';
 import { printSalesDocument, type SalesInvoicePrintFormat } from '../lib/salesInvoicePrint';
 import type { BillingTreatment, SalesInvoice } from '../types';
@@ -10,14 +13,21 @@ import CustomerPicker from '../components/CustomerPicker';
 import VehiclePicker from '../components/VehiclePicker';
 import { api } from '../lib/apiClient';
 import { localDateKey } from '../lib/date';
+import { lockedBackdateValues } from '../lib/backdateLock';
+import BackdateLockButton from '../components/BackdateLockButton';
+import { formatBusinessDate, formatPaymentInput, parsePaymentInput } from '../lib/format';
+import { cleanPackageLabel, isPackageMemberLine, lineTotal, packageMembersAfter } from '../lib/documentLines';
 import ItemSearchOption from '../components/ItemSearchOption';
 import { ui } from '../components/ui/interfaceStandards';
 import IndonesianDateInput from '../components/IndonesianDateInput';
 import { useAccurateDocumentCanvas } from '../lib/useAccurateDocumentCanvas';
-import ActiveFilterResetButton from '../components/ActiveFilterResetButton';
+import DocumentTabBar from '../components/DocumentTabBar';
+import { InventoryListToolbar } from '../components/InventoryList';
 import AccurateFormActionRail from '../components/AccurateFormActionRail';
-import AccurateDocumentSideTabs, { type AccurateDocumentTab } from '../components/AccurateDocumentSideTabs';
+import type { AccurateDocumentTab } from '../components/AccurateDocumentSideTabs';
+import DocumentSheet from '../components/document/DocumentSheet';
 import { ConfigurableTableHeaderCell, useConfigurableTable } from '../components/ConfigurableTable';
+import useAccurateDialogs from '../hooks/useAccurateDialogs';
 
 const printFormats: { value: SalesInvoicePrintFormat; label: string }[] = [
   { value: 'a4', label: 'Faktur A4 · Tanda tangan' },
@@ -35,8 +45,6 @@ function MobileInvoicePrint({ onPrint }: { onPrint: (format: SalesInvoicePrintFo
   </select>;
 }
 
-const formatPaymentInput = (value: number) => value ? value.toLocaleString('id-ID') : '';
-const parsePaymentInput = (value: string) => Number(value.replace(/\D/g, '')) || 0;
 
 type InvoiceColumnKey = 'date' | 'number' | 'customer' | 'attention' | 'total' | 'branch' | 'actions';
 type InvoicePaymentHistory = {
@@ -74,8 +82,10 @@ const SALES_INVOICE_COLUMN_WIDTHS: Record<InvoiceColumnKey, number> = {
 export default function SalesInvoice() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { data, addInvoice, updateInvoice, deleteInvoice, createInvoiceFromWO, hasPermission, currentUser, currentBranchId, resolveBranchId, generateDocumentNumber, refreshData, isLoading, hasLoadedData } = useApp();
+  const { askAccurateConfirmation, showAccurateNotice, accurateDialogs } = useAccurateDialogs();
   const printTemplateStorageKey = `dokterac_sales_invoice_print_template_${currentUser?.id || currentUser?.username || 'default'}`;
   const [showModal, setShowModal] = useState(false);
+  const [invoiceEditorSession, setInvoiceEditorSession] = useState(0);
   useAccurateDocumentCanvas(showModal);
   const [editingInvoice, setEditingInvoice] = useState<SalesInvoice | null>(null);
   const [viewingInvoice, setViewingInvoice] = useState<SalesInvoice | null>(null);
@@ -86,8 +96,6 @@ export default function SalesInvoice() {
   const [filterDateTo, setFilterDateTo] = useState('');
   const [filterMinAge, setFilterMinAge] = useState('');
   const [filterCustomer, setFilterCustomer] = useState('');
-  const [showFilterPanel, setShowFilterPanel] = useState(false);
-  const [showColumnPicker, setShowColumnPicker] = useState(false);
   const [visibleColumns, setVisibleColumns] = useState<InvoiceColumnKey[]>(DEFAULT_SALES_INVOICE_COLUMNS);
   const [invoicePaymentHistory, setInvoicePaymentHistory] = useState<InvoicePaymentHistory[]>([]);
   const [invoicePaymentHistoryLoading, setInvoicePaymentHistoryLoading] = useState(false);
@@ -100,6 +108,12 @@ export default function SalesInvoice() {
   const [woPayment, setWoPayment] = useState(0);
   const [woPaymentMethod, setWoPaymentMethod] = useState<'Pembayaran 1' | 'Pembayaran 2'>('Pembayaran 1');
   const [invoiceDateUnlocked, setInvoiceDateUnlocked] = useState(false);
+  // Dikunci lagi: faktur tersimpan kembali ke tanggal awalnya, faktur baru ke hari ini.
+  const lockInvoiceDate = () => {
+    const { date } = lockedBackdateValues(editingInvoice ? { date: editingInvoice.date, time: '' } : null, { date: localDateKey(), time: '' });
+    setInvoiceDateUnlocked(false);
+    setFormData(current => ({ ...current, date }));
+  };
   const [woInvoiceDate, setWoInvoiceDate] = useState(localDateKey());
   const [woPaymentDate, setWoPaymentDate] = useState(localDateKey());
   const [woBackdateReason, setWoBackdateReason] = useState('');
@@ -140,7 +154,8 @@ export default function SalesInvoice() {
     } catch { /* Gunakan A4 saat preferensi tidak tersedia. */ }
   }, [printTemplateStorageKey]);
   const [transactionBranchId, setTransactionBranchId] = useState('');
-  const activeFilterCount = [filterCustomer, filterStatus, filterDate || filterDateFrom || filterDateTo, filterMinAge].filter(Boolean).length;
+  // Rentang tanggal tampil di baris parameter, jadi tidak dihitung di lencana panel Filter.
+  const activeFilterCount = [filterCustomer, filterStatus, filterMinAge].filter(Boolean).length;
   const resetInvoiceFilters = () => {
     setFilterCustomer('');
     setFilterStatus('');
@@ -159,10 +174,14 @@ export default function SalesInvoice() {
     }, { replace: true });
   };
 
-  const updateFilterDate = (date: string) => {
-    setFilterDate(date);
-    setFilterDateFrom('');
-    setFilterDateTo('');
+  // Rentang tanggal standar daftar: Tanggal awal saja = satu hari (filterDate), awal + akhir = rentang,
+  // kosong = semua tanggal. Tautan dashboard tetap boleh membawa batas akhir saja (piutang).
+  const invoicePeriodFrom = filterDate || filterDateFrom;
+  const invoicePeriodTo = filterDate ? '' : filterDateTo;
+  const setInvoicePeriod = (from: string, to: string) => {
+    setFilterDate(from && !to ? from : '');
+    setFilterDateFrom(from && to ? from : '');
+    setFilterDateTo(from && to ? to : '');
     setSearchParams(params => {
       const next = new URLSearchParams(params);
       next.delete('date');
@@ -170,6 +189,12 @@ export default function SalesInvoice() {
       next.delete('to');
       return next;
     }, { replace: true });
+  };
+  const invoicePeriod = {
+    from: invoicePeriodFrom,
+    to: invoicePeriodTo,
+    onFrom: (date: string) => setInvoicePeriod(date, date && invoicePeriodTo >= date ? invoicePeriodTo : ''),
+    onTo: (date: string) => setInvoicePeriod(invoicePeriodFrom, date),
   };
 
   const invoiceColumnStorageKey = `dokterac_invoice_columns_${currentUser?.id || currentUser?.username || 'default'}`;
@@ -263,17 +288,7 @@ export default function SalesInvoice() {
     item.name.startsWith('[PAKET]')
     || data.items.some(master => master.id === item.itemId && master.type === 'Group')
   );
-  const isPackageMemberItem = (item: InvoiceItem) => (
-    item.name.startsWith('   -') || /^Isi dari paket:/i.test(item.description || '')
-  );
-  const packageMembersAfter = (items: InvoiceItem[], index: number) => {
-    const members: InvoiceItem[] = [];
-    for (let cursor = index + 1; cursor < items.length && isPackageMemberItem(items[cursor]); cursor += 1) {
-      members.push(items[cursor]);
-    }
-    return members;
-  };
-  const cleanPackageLabel = (value: string) => value.replace(/^(?:\s*\[PAKET\]\s*)+/i, '').trim();
+  const isPackageMemberItem = (item: InvoiceItem) => isPackageMemberLine(item);
   const masterItemForInvoiceItem = (item: InvoiceItem) => data.items.find(master => master.id === item.itemId);
   const invoiceItemReceiptName = (item: InvoiceItem) => {
     const master = masterItemForInvoiceItem(item);
@@ -327,7 +342,7 @@ export default function SalesInvoice() {
           .trim() || '-';
     return { plateNumber, detail };
   };
-  const formItemsTotal = formItems.reduce((sum, item) => sum + item.price * item.qty, 0);
+  const formItemsTotal = lineTotal(formItems);
   const formGrandTotal = Math.max(0, formItemsTotal - formDiscount);
   const manualInvoiceReady = Boolean(
     transactionBranchId
@@ -445,11 +460,6 @@ export default function SalesInvoice() {
   const formatShareDate = (date: string) => {
     const [year, month, day] = date.split('-');
     return year && month && day ? `${Number(day)}/${Number(month)}/${year}` : date;
-  };
-  const formatBusinessDate = (date?: string) => {
-    if (!date) return '-';
-    const parsed = new Date(`${date.slice(0, 10)}T12:00:00`);
-    return Number.isNaN(parsed.getTime()) ? date : new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium' }).format(parsed);
   };
 
   const invoiceShareText = (invoice: SalesInvoice) => {
@@ -589,10 +599,11 @@ export default function SalesInvoice() {
         status: invoice.status,
       });
       setFormItems(editableItems.map((item, index) => ({ ...item, id: `edit-${invoice.id}-${index}` })));
-      setFormDiscount(Math.max(0, editableItems.reduce((sum, item) => sum + item.price * item.qty, 0) - invoice.total));
+      setFormDiscount(Math.max(0, lineTotal(editableItems) - invoice.total));
     } else {
       resetForm();
     }
+    setInvoiceEditorSession(session => session + 1);
     setShowModal(true);
   };
 
@@ -600,6 +611,42 @@ export default function SalesInvoice() {
     setShowModal(false);
     resetForm();
   };
+
+  // Perubahan belum disimpan dibandingkan dengan isi editor saat dibuka.
+  // Faktur tetap hidup tersembunyi saat pindah modul (Layout), jadi guard
+  // hanya bertanya ketika editor atau tab Faktur ditutup.
+  const invoiceEditorFingerprint = JSON.stringify({ formData, formItems, formDiscount });
+  const [invoiceEditorBaseline, setInvoiceEditorBaseline] = useState<EditorBaseline | null>(null);
+  useEffect(() => {
+    if (!showModal) {
+      setInvoiceEditorBaseline(null);
+      return;
+    }
+    // Baseline diambil sekali per sesi editor; tampil ulang setelah pindah
+    // modul (Activity) tidak boleh menimpanya dengan draf yang sudah diubah.
+    setInvoiceEditorBaseline(current => nextEditorBaseline(current, invoiceEditorSession, invoiceEditorFingerprint));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showModal, invoiceEditorSession]);
+  const invoiceEditorDirty = showModal
+    && invoiceEditorBaseline?.session === invoiceEditorSession
+    && invoiceEditorFingerprint !== invoiceEditorBaseline.fingerprint;
+  const requestCloseInvoiceEditor = async (): Promise<boolean> => {
+    if (invoiceEditorDirty && !await askAccurateConfirmation({
+      title: 'Perubahan Belum Disimpan',
+      message: editingInvoice
+        ? `Perubahan ${editingInvoice.invoiceNumber} yang belum disimpan akan hilang. Tutup faktur sekarang?`
+        : 'Data faktur yang belum disimpan akan hilang. Tutup Data Baru sekarang?',
+      confirmLabel: 'Tutup',
+    })) return false;
+    handleCloseModal();
+    return true;
+  };
+  useUnsavedEditorGuard({
+    active: showModal,
+    dirty: invoiceEditorDirty,
+    requestClose: requestCloseInvoiceEditor,
+    keepsDraftOnNavigate: true,
+  });
 
   const handleSubmit = async (e: React.FormEvent, options: { openPaymentAfterSave?: boolean } = {}) => {
     e.preventDefault();
@@ -629,7 +676,7 @@ export default function SalesInvoice() {
       window.alert('Tambahkan minimal satu barang atau jasa.');
       return;
     }
-    const finalTotal = formItems.reduce((sum, item) => sum + item.price * item.qty, 0);
+    const finalTotal = lineTotal(formItems);
     if (!validBillingTotal(finalTotal, formData.billingTreatment)) {
       window.alert(isGoodwill(formData) ? 'Gratis / Goodwill harus memiliki total Rp0.' : 'Pilih Gratis / Goodwill untuk faktur Rp0, atau isi harga untuk faktur Normal.');
       return;
@@ -671,9 +718,11 @@ export default function SalesInvoice() {
       return;
     }
     const computedStatus: SalesInvoice['status'] = existingPayment >= updatedInvoiceTotal ? 'Lunas' : 'Belum Lunas';
-    if (editingInvoice?.status === 'Lunas' && computedStatus === 'Belum Lunas' && !window.confirm(
-      `Total faktur berubah menjadi Rp ${updatedInvoiceTotal.toLocaleString('id-ID')}, sedangkan pembayaran baru Rp ${existingPayment.toLocaleString('id-ID')}.\n\nStempel LUNAS akan dihapus dan faktur menjadi Belum Lunas dengan sisa Rp ${(updatedInvoiceTotal - existingPayment).toLocaleString('id-ID')}. Lanjutkan?`
-    )) return;
+    if (editingInvoice?.status === 'Lunas' && computedStatus === 'Belum Lunas' && !await askAccurateConfirmation({
+      title: 'Stempel LUNAS Akan Dihapus',
+      confirmLabel: 'Lanjutkan',
+      message: `Total faktur berubah menjadi Rp ${updatedInvoiceTotal.toLocaleString('id-ID')}, sedangkan pembayaran baru Rp ${existingPayment.toLocaleString('id-ID')}.\n\nStempel LUNAS akan dihapus dan faktur menjadi Belum Lunas dengan sisa Rp ${(updatedInvoiceTotal - existingPayment).toLocaleString('id-ID')}. Lanjutkan?`,
+    })) return;
     const finalForm = {
       ...formData,
       customerName: formCustomerName,
@@ -723,7 +772,7 @@ export default function SalesInvoice() {
       window.alert('Invoice masih memiliki pembayaran. Hapus pembayaran terlebih dahulu.');
       return;
     }
-    if (window.confirm(`Hapus ${invoice.invoiceNumber}? Stok akan dikembalikan dan WO terkait kembali berstatus Selesai.`)) {
+    if (await askAccurateConfirmation({ title: 'Konfirmasi Penghapusan', message: `Hapus ${invoice.invoiceNumber}? Stok akan dikembalikan dan WO terkait kembali berstatus Selesai.`, confirmLabel: 'Hapus', destructive: true })) {
       try {
         setDeletingInvoiceId(invoice.id);
         await deleteInvoice(invoice.id);
@@ -771,7 +820,7 @@ export default function SalesInvoice() {
   const currentInvoice = data.invoices.find(invoice => invoice.id === editingInvoice?.id);
   const formCustomerName = selectedCustomer?.name ?? (formFromWOId ? selectedWO?.customerName : undefined) ?? currentInvoice?.customerName ?? formData.customerName;
   const formFromWO = Boolean(formFromWOId && selectedWO?.id === formFromWOId);
-  const woDraftTotal = woDraftItems.reduce((sum, item) => sum + item.price * item.qty, 0);
+  const woDraftTotal = lineTotal(woDraftItems);
 
   const handleOpenWOPicker = () => {
     setInvoiceRailMenu('');
@@ -799,7 +848,7 @@ export default function SalesInvoice() {
       setTransactionBranchId(wo.branchId);
       const copiedItems = wo.services.map((item, index) => ({ ...item, id: `invoice-${Date.now()}-${index}` }));
       setWoDraftItems(copiedItems);
-      const total = copiedItems.reduce((sum, item) => sum + item.price * item.qty, 0);
+      const total = lineTotal(copiedItems);
       setWoPayment(0);
       setFormFromWOId(wo.id);
       setFormData({
@@ -823,6 +872,7 @@ export default function SalesInvoice() {
       setFormItems(copiedItems);
       setFormDiscount(0);
       setShowWOPicker(false);
+      setInvoiceEditorSession(session => session + 1);
       setShowModal(true);
     }
   };
@@ -1050,20 +1100,25 @@ export default function SalesInvoice() {
 
   return (
     <div className="app-module-page">
+      {accurateDialogs}
       {/* Subtab Faktur Penjualan: daftar, data baru/edit, dan detail faktur. */}
-      <div className={`${ui.childBar} hidden lg:flex`}>
+      {/* Standar header daftar: tab bar tetap disembunyikan di HP seperti sebelumnya. */}
+      <div className="hidden lg:contents">
+      <DocumentTabBar label="Tab Daftar Faktur Penjualan" activeKey={showModal ? 'editor' : showWOPicker ? 'wo' : viewingInvoice ? `view:${viewingInvoice.id}` : 'list'}>
         <button
           type="button"
-          onClick={() => { if (showModal) handleCloseModal(); setViewingInvoice(null); setShowWOPicker(false); }}
+          onClick={async () => { if (showModal && !await requestCloseInvoiceEditor()) return; setViewingInvoice(null); setShowWOPicker(false); }}
           title="Daftar Faktur Penjualan"
-          className={ui.childListTab}
+          aria-label="Daftar Faktur Penjualan"
+          aria-current={showModal || showWOPicker || viewingInvoice ? undefined : 'page'}
+          className="app-child-list-tab"
         >
-          <FileText className="h-6 w-6" />
+          <List size={20} />
         </button>
         {showModal && (
           <div className={`${ui.childTabActive} min-w-48 max-w-80`}>
             <button type="button" className="min-w-0 flex-1 truncate px-4 text-left text-sm font-semibold">{editingInvoice ? editingInvoice.invoiceNumber : formFromWO ? `Data Baru · ${selectedWO?.woNumber || 'WO'}` : 'Data Baru'}</button>
-            <button type="button" onClick={handleCloseModal} className="mr-1 rounded p-1.5 hover:bg-blue-700" title="Tutup tab"><X className="h-4 w-4" /></button>
+            <button type="button" onClick={() => void requestCloseInvoiceEditor()} className="mr-1 rounded p-1.5 hover:bg-blue-700" title="Tutup tab"><X className="h-4 w-4" /></button>
           </div>
         )}
         {showWOPicker && (
@@ -1080,6 +1135,7 @@ export default function SalesInvoice() {
             <button type="button" onClick={() => setViewingInvoice(null)} className="mr-1 rounded p-1.5 hover:bg-blue-700" title="Tutup tab"><X className="h-4 w-4" /></button>
           </div>
         )}
+      </DocumentTabBar>
       </div>
       <div className="app-module-panel app-fill-stack">
       {/* Success Message */}
@@ -1090,102 +1146,43 @@ export default function SalesInvoice() {
         </div>
       )}
 
-      {/* Filters */}
-      <div className={`${showWOPicker || showModal || viewingInvoice ? '!hidden' : ''} ${ui.toolbar} border border-gray-300 p-3 shadow-sm lg:border-x-0 lg:border-y lg:px-3 lg:py-2`}>
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
-            <div className="order-1 flex flex-shrink-0 items-center gap-1">
-              <IndonesianDateInput value={filterDate} onChange={updateFilterDate} ariaLabel="Filter satu tanggal faktur" title="Pilih satu tanggal faktur" className="h-9 w-40 text-sm" />
-            </div>
-            <ActiveFilterResetButton active={activeFilterCount > 0} onReset={resetInvoiceFilters} className="order-1" />
-            <div className="order-1 relative flex-shrink-0" tabIndex={-1} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setShowFilterPanel(false); }}>
-              <button type="button" onClick={() => setShowFilterPanel(value => !value)} className={`inline-flex h-9 items-center gap-2 rounded border px-3 text-sm font-semibold ${showFilterPanel || activeFilterCount > 0 ? 'border-blue-600 bg-blue-50 text-blue-700' : 'border-blue-600 bg-white text-blue-700 hover:bg-blue-50'}`} title="Filter daftar faktur"><Filter className="h-4 w-4"/> Filter{activeFilterCount > 0 && <span className="rounded-full bg-blue-600 px-1.5 py-0.5 text-[10px] leading-none text-white">{activeFilterCount}</span>}</button>
-              {showFilterPanel && <div className="absolute left-0 top-[calc(100%+6px)] z-40 w-[min(360px,calc(100vw-24px))] rounded-xl border border-gray-200 bg-white p-4 shadow-xl">
-                <div className="mb-3 flex items-center justify-between border-b border-gray-100 pb-2"><strong className="text-sm text-gray-800">Filter Faktur Penjualan</strong><button type="button" onClick={resetInvoiceFilters} className="text-xs font-semibold text-blue-700 hover:underline">Clear</button></div>
-                <div className="space-y-3">
-                  <label className="block text-xs font-semibold text-gray-600">Pelanggan<select value={filterCustomer} onChange={(event) => setFilterCustomer(event.target.value)} className={`${ui.field} mt-1 w-full px-3 text-sm font-normal`}><option value="">Semua pelanggan</option>{invoiceCustomers.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>
-                  <label className="block text-xs font-semibold text-gray-600">Status<select value={filterStatus} onChange={(event) => setFilterStatus(event.target.value)} className={`${ui.field} mt-1 w-full px-3 text-sm font-normal`}><option value="">Semua status</option><option value="Lunas">Lunas</option><option value="Belum Lunas">Belum Lunas</option><option value="goodwill">Gratis / Goodwill</option></select></label>
-                  <label className="block text-xs font-semibold text-gray-600">Tanggal Faktur<IndonesianDateInput value={filterDate} onChange={updateFilterDate} className="mt-1 h-10 w-full text-sm font-normal" title="Tanggal faktur"/></label>
-                  <div className="grid grid-cols-2 gap-2">
-                    <label className="block text-xs font-semibold text-gray-600">Dari Tanggal<IndonesianDateInput value={filterDateFrom} max={filterDateTo || undefined} onChange={value => { setFilterDate(''); setFilterDateFrom(value); }} ariaLabel="Dari tanggal faktur" className="mt-1 h-10 w-full text-sm font-normal" /></label>
-                    <label className="block text-xs font-semibold text-gray-600">Sampai Tanggal<IndonesianDateInput value={filterDateTo} min={filterDateFrom || undefined} onChange={value => { setFilterDate(''); setFilterDateTo(value); }} ariaLabel="Sampai tanggal faktur" className="mt-1 h-10 w-full text-sm font-normal" /></label>
-                  </div>
-                  <label className="block text-xs font-semibold text-gray-600">Umur piutang minimal (hari)<input type="number" min="0" step="1" value={filterMinAge} onChange={event => setFilterMinAge(event.target.value.replace(/\D/g, ''))} placeholder="Semua umur" className={`${ui.field} mt-1 w-full px-3 text-sm font-normal`} /></label>
-                </div>
-                <p className="mt-2 text-xs text-gray-500">Kosongkan pilihan untuk menampilkan semua faktur.</p>
-                <button type="button" onClick={() => setShowFilterPanel(false)} className="mt-4 h-10 w-full rounded-lg bg-blue-600 text-sm font-semibold text-white">Terapkan Filter</button>
-              </div>}
-            </div>
-            {(filterDateFrom || filterDateTo || filterMinAge) && <span className="order-1 text-xs text-blue-700">{filterDateFrom || filterDateTo ? `${filterDateFrom || 'Awal'} s.d. ${filterDateTo || 'Akhir'}` : ''}{filterMinAge ? `${filterDateFrom || filterDateTo ? ' · ' : ''}Piutang ≥ ${filterMinAge} hari` : ''}</span>}
-            <div className="order-2 h-0 basis-full" />
-            {hasPermission('invoice:create') && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => handleOpenModal()}
-                  className="order-3 inline-flex h-9 w-14 flex-shrink-0 items-center justify-center rounded bg-blue-800 text-white shadow-sm hover:bg-blue-700"
-                  title="Buat faktur penjualan baru"
-                  aria-label="Buat faktur penjualan baru"
-                >
-                  <Plus className="h-5 w-5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={handleOpenWOPicker}
-                  className="order-3 relative inline-flex h-9 w-14 flex-shrink-0 items-center justify-center rounded bg-emerald-700 text-white shadow-sm hover:bg-emerald-800"
-                  title={`Buat faktur dari WO${unbilledWOs.length ? ` — ${unbilledWOs.length} WO siap difaktur` : ''}`}
-                  aria-label="Buat faktur dari WO"
-                >
-                  <Plus className="h-5 w-5" />
-                  {unbilledWOs.length > 0 && <span className="absolute -right-1 -top-1 min-w-4 rounded-full bg-white px-1 text-[10px] font-bold leading-4 text-emerald-700 shadow">{unbilledWOs.length}</span>}
-                </button>
-              </>
-            )}
-            <button
-              type="button"
-              onClick={() => void handleRefresh()}
-              disabled={isLoading}
-              className="order-4 inline-flex h-9 w-11 items-center justify-center rounded border border-blue-600 bg-white text-blue-700 transition-colors hover:bg-blue-50 disabled:cursor-wait disabled:opacity-60"
-              title="Ambil ulang data faktur dari server"
-            >
-              <RefreshCw className={`h-4 w-4 ${isLoading ? 'animate-spin' : ''}`} />
+      {/* Standar header daftar: rentang tanggal + Filter, lalu aksi, alat, kolom, cari, dan jumlah. */}
+      {!(showWOPicker || showModal || viewingInvoice) && <InventoryListToolbar name="Faktur Penjualan" {...invoicePeriod}
+        search={searchTerm} onSearch={setSearchTerm} placeholder="Cari faktur, nota fisik, pelanggan, kendaraan..." count={filteredInvoices.length}
+        filterCount={activeFilterCount} clearFilters={resetInvoiceFilters} applyLabel="Terapkan Filter"
+        primaryFilters={filterMinAge ? <span className="text-xs text-blue-700">Piutang ≥ {filterMinAge} hari</span> : undefined}
+        filters={<>
+          <label>Pelanggan<select value={filterCustomer} onChange={(event) => setFilterCustomer(event.target.value)}><option value="">Semua pelanggan</option>{invoiceCustomers.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>
+          <label>Status<select value={filterStatus} onChange={(event) => setFilterStatus(event.target.value)}><option value="">Semua status</option><option value="Lunas">Lunas</option><option value="Belum Lunas">Belum Lunas</option><option value="goodwill">Gratis / Goodwill</option></select></label>
+          <label>Umur piutang minimal (hari)<input type="number" min="0" step="1" value={filterMinAge} onChange={event => setFilterMinAge(event.target.value.replace(/\D/g, ''))} placeholder="Semua umur" className="h-9" /></label>
+          <p className="text-xs text-gray-500">Kosongkan pilihan untuk menampilkan semua faktur.</p>
+        </>}
+        actions={<>
+          {hasPermission('invoice:create') && <>
+            <button type="button" className="stock-movement-tool-button" onClick={() => handleOpenModal()} title="Faktur Baru" aria-label="Faktur Baru"><Plus size={20} /></button>
+            <button type="button" className="stock-movement-tool-button relative" onClick={handleOpenWOPicker}
+              title={`Faktur dari Order Kerja${unbilledWOs.length ? ` — ${unbilledWOs.length} WO siap difaktur` : ''}`} aria-label="Faktur dari Order Kerja">
+              <Plus size={20} />
+              {unbilledWOs.length > 0 && <span className="absolute -right-1 -top-1 min-w-4 rounded-full bg-white px-1 text-[10px] font-bold leading-4 text-blue-800 shadow">{unbilledWOs.length}</span>}
             </button>
-            <div className="order-5 relative ml-auto min-w-[260px] flex-[0_1_360px] xl:min-w-[300px]">
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
-              <input type="text" placeholder="Cari faktur, nota fisik, pelanggan, kendaraan..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} className={`${ui.search} w-full pl-9 pr-3`} />
-            </div>
-            <div className="order-6 flex flex-wrap items-center gap-2 xl:flex-nowrap">
-            <button className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded border border-gray-300 bg-white text-gray-600 hover:bg-gray-50" title="Download">
-              <Download className="h-4 w-4" />
-            </button>
-            <button className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded border border-gray-300 bg-white text-gray-600 hover:bg-gray-50" title="Print">
-              <Printer className="h-4 w-4" />
-            </button>
-            <div className="relative" tabIndex={-1} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setShowColumnPicker(false); }}>
-              <button type="button" onClick={() => setShowColumnPicker(value => !value)} className={`inline-flex h-9 w-9 items-center justify-center rounded border ${showColumnPicker ? 'border-blue-500 bg-blue-50 text-blue-700' : 'border-gray-300 bg-white text-gray-600 hover:bg-gray-50'}`} title="Pilih kolom tabel">
-                <Settings2 className="h-4 w-4" />
-              </button>
-              {showColumnPicker && (
-                <div className="absolute right-0 top-[calc(100%+6px)] z-40 w-64 rounded-xl border border-gray-200 bg-white p-3 shadow-xl">
-                  <div className="mb-2 flex items-center justify-between border-b border-gray-100 pb-2"><span className="text-sm font-bold text-gray-800">Kolom Daftar Faktur</span><button type="button" onClick={() => setShowColumnPicker(false)} className="rounded p-1 text-gray-400 hover:bg-gray-100"><X className="h-4 w-4" /></button></div>
-                  {SALES_INVOICE_COLUMNS.map(column => (
-                    <label key={column.key} className={`flex items-center gap-2 rounded-lg px-2 py-2 text-sm ${column.locked ? 'cursor-not-allowed bg-gray-50 text-gray-500' : 'cursor-pointer hover:bg-blue-50'}`}>
-                      <input type="checkbox" checked={isInvoiceColumnVisible(column.key)} disabled={column.locked} onChange={() => toggleInvoiceColumn(column.key)} className="h-4 w-4 rounded border-gray-300 text-blue-600" />
-                      <span>{column.label}</span>
-                      {column.locked && <span className="ml-auto text-[10px] font-semibold uppercase text-gray-400">Wajib</span>}
-                    </label>
-                  ))}
-                  <div className="mt-3 flex gap-2 border-t border-gray-100 pt-3">
-                    <button type="button" onClick={() => updateVisibleInvoiceColumns(DEFAULT_SALES_INVOICE_COLUMNS)} className="flex-1 rounded-lg bg-blue-600 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-700">Semua</button>
-                    <button type="button" onClick={() => updateVisibleInvoiceColumns(['number', 'customer', 'total', 'actions'])} className="rounded-lg border border-gray-300 px-3 py-2 text-xs font-semibold text-gray-600 hover:bg-gray-50">Ringkas</button>
-                  </div>
-                  <button type="button" onClick={invoiceTable.resetLayout} className="mt-2 w-full rounded-lg border border-blue-200 px-3 py-2 text-xs font-semibold text-blue-700 hover:bg-blue-50">Reset Urutan &amp; Lebar</button>
-                </div>
-              )}
-            </div>
-            <span className="flex h-9 min-w-14 items-center justify-center rounded border border-gray-300 bg-white px-3 text-sm text-gray-700">{filteredInvoices.length}</span>
-            </div>
-        </div>
-      </div>
+          </>}
+          <button type="button" className="stock-movement-tool-button" onClick={() => void handleRefresh()} disabled={isLoading} title="Perbarui daftar faktur" aria-label="Perbarui daftar faktur">
+            <RefreshCw size={18} className={isLoading ? 'animate-spin' : undefined} />
+          </button>
+        </>}
+        tools={<>
+          <button type="button" className="stock-movement-tool-button" title="Unduh daftar faktur" aria-label="Unduh daftar faktur"><Download size={18} /></button>
+          <button type="button" className="stock-movement-tool-button" title="Cetak daftar faktur" aria-label="Cetak daftar faktur"><Printer size={18} /></button>
+        </>}
+        columns={<>
+          {SALES_INVOICE_COLUMNS.map(column => <label key={column.key}>
+            <input type="checkbox" checked={isInvoiceColumnVisible(column.key)} disabled={column.locked} onChange={() => toggleInvoiceColumn(column.key)} />{column.label}
+            {column.locked && <span className="ml-auto text-[10px] font-semibold uppercase text-gray-400">Wajib</span>}
+          </label>)}
+          <button type="button" onClick={() => updateVisibleInvoiceColumns(DEFAULT_SALES_INVOICE_COLUMNS)}>Semua kolom</button>
+          <button type="button" onClick={() => updateVisibleInvoiceColumns(['number', 'customer', 'total', 'actions'])}>Ringkas</button>
+          <button type="button" onClick={invoiceTable.resetLayout}>Reset Urutan &amp; Lebar</button>
+        </>} />}
 
       {/* Kartu faktur (mobile) */}
       <div className={`${showWOPicker ? 'hidden' : showModal || viewingInvoice ? 'lg:hidden' : ''} space-y-2 px-2 pt-2 pb-3 lg:hidden`}>
@@ -1443,7 +1440,7 @@ export default function SalesInvoice() {
         const remaining = Math.max(0, invoice.total - invoice.payment);
         const items = invoice.items?.length ? invoice.items : linkedWO?.services || [];
         const visibleItems = items.filter(item => !isPackageMemberItem(item));
-        const itemsSubtotal = items.reduce((sum, item) => sum + item.price * item.qty, 0);
+        const itemsSubtotal = lineTotal(items);
         const displayedSubtotal = itemsSubtotal > 0 ? itemsSubtotal : invoice.total;
         const displayedDiscount = Math.max(0, displayedSubtotal - invoice.total);
         const printDetail = (format: SalesInvoicePrintFormat) => printInvoice(format, invoice, items, displayedSubtotal, displayedDiscount);
@@ -1474,7 +1471,7 @@ export default function SalesInvoice() {
               <div className="relative grid min-h-0 flex-1 grid-cols-1 gap-1.5 overflow-y-auto p-3 sm:p-4 lg:overflow-visible lg:bg-[var(--app-canvas)] lg:p-2 lg:pr-[104px]">
                 <AccurateFormActionRail
                   ariaLabel="Aksi detail Faktur Penjualan"
-                  className="absolute right-4 top-4 z-50 hidden gap-1.5 lg:flex [&>button:first-child]:mb-1.5 [&>div]:mt-1.5"
+                  className={ui.documentRail}
                   save={{ disabled: true, title: 'Simpan (buka Edit terlebih dahulu)' }}
                   print={{ onClick: () => setInvoiceRailMenu('print'), title: 'Cetak / simpan sebagai' }}
                   attachment={null}
@@ -1515,8 +1512,7 @@ export default function SalesInvoice() {
                   <div className="app-locked-field flex h-9 min-w-0 items-center rounded border border-gray-500 bg-white px-2.5 text-sm text-gray-700" title="Nomor nota fisik"><span className="mr-1.5 shrink-0 text-xs text-gray-500">Nota:</span><strong className="truncate">{invoice.manualReceiptNumber || '-'}</strong></div>
                 </section>
 
-                <div data-invoice-view-document-shell className="relative min-h-[430px] bg-white lg:ml-10 lg:border lg:border-gray-400 lg:shadow-[0_2px_7px_rgba(15,23,42,0.18)]">
-                  <AccurateDocumentSideTabs active={invoiceDocumentTab} onChange={setInvoiceDocumentTab} ariaLabel="Bagian detail Faktur Penjualan" />
+                <DocumentSheet data-invoice-view-document-shell className="min-h-[430px]" tabs={{ active: invoiceDocumentTab, onChange: setInvoiceDocumentTab, ariaLabel: 'Bagian detail Faktur Penjualan' }}>
                 <section className={`${invoiceDocumentTab === 'details' ? 'block' : 'hidden'} relative min-h-[360px] space-y-1.5 bg-white p-2`}>
                   <div className="flex items-center justify-between gap-3">
                     <div className="relative w-full max-w-xl"><Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400"/><input disabled placeholder="Cari/Pilih Barang & Jasa..." className="app-locked-field h-9 w-full rounded border border-gray-400 bg-white pl-8 pr-9 text-sm text-gray-400"/><Search className="absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400"/></div>
@@ -1587,7 +1583,7 @@ export default function SalesInvoice() {
                       </div>
                     )}
                     {(linkedWO || invoice.woNumber) && <div className="mt-4 rounded border border-orange-200 bg-orange-50 p-3 text-sm">
-                      <h3 className="mb-2 flex items-center gap-2 font-semibold text-orange-800"><Wrench className="h-4 w-4" />Informasi Work Order</h3>
+                      <h3 className="mb-2 flex items-center gap-2 font-semibold text-orange-800"><Wrench className="h-4 w-4" />Informasi Order Kerja</h3>
                       <dl className="grid gap-x-5 gap-y-1.5 sm:grid-cols-2">
                         <div><dt className="text-xs text-gray-500">Nomor WO</dt><dd className="font-semibold text-orange-700">{linkedWO?.woNumber || invoice.woNumber}</dd></div>
                         <div><dt className="text-xs text-gray-500">Status WO</dt><dd className="font-semibold text-gray-800">{linkedWO?.status || "-"}</dd></div>
@@ -1627,13 +1623,9 @@ export default function SalesInvoice() {
 
                 <section className={`${invoiceDocumentTab === 'details' ? 'grid' : 'hidden'} items-end gap-2 border-t border-gray-200 bg-[var(--app-canvas)] p-2 md:grid-cols-[minmax(280px,1fr)_minmax(460px,700px)]`}>
                   <div className="min-h-[72px] border border-gray-300 bg-white px-3 py-2"><p className="line-clamp-2 text-sm uppercase leading-5 text-gray-700">{invoice.description || linkedWO?.description || 'TIDAK ADA KETERANGAN SERVICE'}</p>{invoice.payment > 0 && <p className="mt-1 text-xs text-emerald-700">Dibayar {invoice.paymentMethod || 'Tunai'}: Rp {invoice.payment.toLocaleString('id-ID')} · Sisa Rp {remaining.toLocaleString('id-ID')}</p>}</div>
-                  <div data-invoice-view-total-summary className="grid min-h-[72px] grid-cols-3 divide-x divide-gray-300 border border-gray-400 bg-white shadow-[0_2px_7px_rgba(15,23,42,0.2)]">
-                    <div className="flex flex-col justify-between px-4 py-2.5"><span className="text-sm font-medium text-gray-900">Sub Total</span><strong className="text-right text-base tabular-nums text-gray-950">Rp {displayedSubtotal.toLocaleString('id-ID')}</strong></div>
-                    <div className="flex flex-col justify-between px-4 py-2.5"><span className="text-sm font-medium text-gray-900">Diskon</span><div className="flex h-8 items-center border border-gray-400 bg-white"><span className="border-r border-gray-300 px-2 text-gray-500">Rp</span><span className="min-w-0 flex-1 px-2 text-right font-semibold tabular-nums text-gray-700">{displayedDiscount.toLocaleString('id-ID')}</span></div></div>
-                    <div className="flex flex-col justify-between px-4 py-2.5"><span className="text-sm font-medium text-gray-900">Total</span><strong className="text-right text-base tabular-nums text-gray-950">Rp {invoice.total.toLocaleString('id-ID')}</strong></div>
-                  </div>
+                  <DocumentTotals data-invoice-view-total-summary className="grid" subtotal={displayedSubtotal} discount={displayedDiscount} total={invoice.total} />
                 </section>
-                </div>
+                </DocumentSheet>
               </div>
 
               <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-gray-200 bg-gray-50 px-4 py-3 lg:hidden">
@@ -1660,7 +1652,7 @@ export default function SalesInvoice() {
                 <p className="text-xs text-slate-200">Isi identitas, rincian barang/jasa, dan pembayaran</p>
               </div>
               <button
-                onClick={handleCloseModal}
+                onClick={() => void requestCloseInvoiceEditor()}
                 className="rounded p-2 hover:bg-white/10"
               >
                 <X className="h-5 w-5 text-white" />
@@ -1670,7 +1662,7 @@ export default function SalesInvoice() {
             <form id="sales-invoice-entry-form" onSubmit={handleSubmit} className="relative min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-4 sm:p-6 lg:overflow-visible lg:bg-[var(--app-canvas)] lg:p-2 lg:pr-[104px]">
               <AccurateFormActionRail
                 ariaLabel="Aksi Faktur Penjualan"
-                className="absolute bottom-4 right-4 top-4 z-50 hidden gap-1.5 lg:flex [&>button:first-child]:mb-1.5 [&>div]:mt-1.5"
+                className={ui.documentRail}
                 save={{ type: 'submit', form: 'sales-invoice-entry-form', disabled: !manualInvoiceReady, title: editingInvoice ? 'Simpan perubahan faktur' : 'Simpan faktur' }}
                 print={{ onClick: () => setInvoiceRailMenu(invoiceRailMenu === 'print' ? '' : 'print'), title: 'Cetak / simpan sebagai' }}
                 attachment={{ disabled: true, title: 'Lampiran belum tersedia untuk Faktur Penjualan' }}
@@ -1685,7 +1677,7 @@ export default function SalesInvoice() {
                   {editingInvoice || formFromWO ? <div className="flex h-10 items-center rounded border border-blue-200 bg-blue-50 px-3 text-sm font-semibold">{editingInvoice?.vehicleInfo || formData.vehicleInfo}</div> : <VehiclePicker customer={selectedCustomer} value={formData.vehicleRefId} onChange={handleVehicleSelect} />}
                   <label className="flex h-10 items-center justify-end pr-2 text-sm font-medium text-gray-700">Tanggal <span className="ml-1 text-red-500">*</span></label>
                   <IndonesianDateInput required max={localDateKey()} disabled={!invoiceDateUnlocked} value={formData.date} onChange={date=>setFormData({...formData,date})} className="h-10 min-w-0 w-full" />
-                  <button type="button" onClick={() => hasPermission('invoice:backdate') ? setInvoiceDateUnlocked(v => !v) : window.alert('Tidak memiliki hak ubah tanggal faktur.')} title={invoiceDateUnlocked ? 'Kunci tanggal faktur' : 'Ubah tanggal faktur'} aria-label={invoiceDateUnlocked ? 'Kunci tanggal faktur' : 'Ubah tanggal faktur'} className={`inline-flex h-10 w-10 items-center justify-center rounded border ${invoiceDateUnlocked ? 'border-blue-600 bg-blue-50 text-blue-700' : 'border-gray-300 bg-white text-blue-600 hover:bg-blue-50'}`}><Edit className="h-4 w-4" /></button>
+                  <BackdateLockButton unlocked={invoiceDateUnlocked} canBackdate={hasPermission('invoice:backdate')} subject="tanggal" documentLabel="faktur" lockHint={editingInvoice ? 'Kunci dan kembalikan ke tanggal tersimpan' : 'Kunci ke tanggal hari ini'} onUnlock={() => setInvoiceDateUnlocked(true)} onLock={lockInvoiceDate} onDenied={() => showAccurateNotice('Anda tidak memiliki hak Ubah Tanggal Faktur.')} />
                   <label className="flex h-10 items-center text-sm font-medium text-gray-700">No. Nota Fisik</label>
                   <input value={formData.manualReceiptNumber} onChange={(event) => setFormData({ ...formData, manualReceiptNumber: event.target.value.toUpperCase() })} maxLength={50} placeholder="Opsional, harus unik" className="app-field h-10 w-full px-3 text-sm font-semibold uppercase lg:col-span-2" />
                   <div className="hidden lg:block" />
@@ -1741,8 +1733,7 @@ export default function SalesInvoice() {
                 <input required value={formData.backdateReason} onChange={(e) => setFormData({ ...formData, backdateReason: e.target.value })} placeholder="Alasan transaksi tanggal mundur" className="w-full rounded border border-amber-400 bg-amber-50 px-4 py-2.5 lg:col-span-2" />
               )}
 
-              <section data-invoice-document-shell className="relative min-h-[320px] bg-white lg:ml-10 lg:border lg:border-gray-400 lg:bg-white lg:shadow-[0_2px_7px_rgba(15,23,42,0.18)]">
-                <AccurateDocumentSideTabs active={invoiceDocumentTab} onChange={setInvoiceDocumentTab} ariaLabel="Bagian dokumen Faktur Penjualan" />
+              <DocumentSheet as="section" data-invoice-document-shell className="min-h-[320px]" tabs={{ active: invoiceDocumentTab, onChange: setInvoiceDocumentTab, ariaLabel: 'Bagian dokumen Faktur Penjualan' }}>
                 {invoiceDocumentTab === 'details' && <div className="p-3">
                   {editingInvoice && editingInvoice.payment >= formGrandTotal && formGrandTotal > 0 && <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center overflow-hidden"><div className="-rotate-12 rounded-full border-[5px] border-emerald-500/25 px-7 py-4 text-4xl font-black tracking-widest text-emerald-500/25">LUNAS</div></div>}
                   <div className="mb-2 flex items-center justify-between gap-3">
@@ -1778,11 +1769,7 @@ export default function SalesInvoice() {
                     </table>
                   </div>
 
-                  <div data-invoice-total-summary className="ml-auto mt-2 hidden w-full max-w-[700px] grid-cols-3 divide-x divide-gray-300 border border-gray-400 bg-white shadow-[0_2px_7px_rgba(15,23,42,0.2)] sm:grid">
-                    <div className="flex min-h-[72px] flex-col justify-between px-4 py-2.5"><span className="text-sm font-medium text-gray-900">Sub Total</span><strong className="text-right text-base font-bold tabular-nums text-gray-950">Rp {formItemsTotal.toLocaleString('id-ID')}</strong></div>
-                    <div className="flex min-h-[72px] flex-col justify-between px-4 py-2.5"><div className="flex items-center gap-1.5 text-sm font-medium text-gray-900"><span>Diskon</span><span className="rounded border border-blue-500 bg-blue-50 px-1 text-[11px] leading-4 text-blue-700">{formItemsTotal ? Math.round((formDiscount / formItemsTotal) * 100) : 0}%</span></div><div className="flex h-8 items-center border border-gray-400 bg-gray-50"><span className="border-r border-gray-300 px-2 text-sm text-gray-500">Rp</span><input type="text" inputMode="numeric" value={formatPaymentInput(formDiscount)} onChange={event => setFormDiscount(Math.min(formItemsTotal, parsePaymentInput(event.target.value)))} className="min-w-0 flex-1 bg-transparent px-2 text-right text-sm font-semibold tabular-nums outline-none"/></div></div>
-                    <div className="flex min-h-[72px] flex-col justify-between px-4 py-2.5"><span className="text-sm font-medium text-gray-900">Total</span><strong className="text-right text-base font-bold tabular-nums text-gray-950">Rp {formGrandTotal.toLocaleString('id-ID')}</strong></div>
-                  </div>
+                  <DocumentTotals data-invoice-total-summary className="ml-auto mt-2 hidden w-full max-w-[700px] sm:grid" subtotal={formItemsTotal} discount={formDiscount} total={formGrandTotal} onDiscountChange={setFormDiscount} />
                 </div>}
 
                 {invoiceDocumentTab === 'info' && <div className="min-h-[320px] space-y-4 p-4">
@@ -1795,13 +1782,13 @@ export default function SalesInvoice() {
                 <BillingTreatmentSelect id="invoice-billing-treatment" value={formData.billingTreatment} disabled={Boolean(formFromWOId)} onChange={billingTreatment => { setFormData(current => ({ ...current, billingTreatment })); if (billingTreatment === 'goodwill') { setFormItems(items => items.map(item => ({ ...item, price: 0 }))); setFormDiscount(0); setWoPayment(0); } }} />
                 {invoiceDocumentTab === 'estimate' && <div className="min-h-[320px] p-4"><h4 className="border-b border-gray-300 pb-2 text-base font-semibold text-blue-700">Perhitungan Faktur</h4><div className="mt-4 ml-auto max-w-xl space-y-3 text-sm"><div className="flex justify-between border-b pb-2"><span>Subtotal barang/jasa</span><strong>Rp {formItemsTotal.toLocaleString('id-ID')}</strong></div><div className="flex justify-between border-b pb-2"><span>Diskon</span><strong>Rp {formDiscount.toLocaleString('id-ID')}</strong></div><div className="flex justify-between text-base"><span>Total Faktur</span><strong>Rp {formGrandTotal.toLocaleString('id-ID')}</strong></div></div></div>}
                 {invoiceDocumentTab === 'payment' && <div className="min-h-[320px] p-4"><h4 className="border-b border-gray-300 pb-2 text-base font-semibold text-blue-700">Pembayaran / Saldo</h4><div className="mt-4 grid max-w-2xl gap-3 sm:grid-cols-2"><div className="rounded border border-gray-300 bg-white p-3"><span className="text-xs text-gray-500">Sudah dibayar</span><strong className="mt-1 block text-lg">Rp {(editingInvoice?.payment || 0).toLocaleString('id-ID')}</strong></div><div className="rounded border border-gray-300 bg-white p-3"><span className="text-xs text-gray-500">Sisa tagihan</span><strong className="mt-1 block text-lg">Rp {Math.max(0, formGrandTotal - (editingInvoice?.payment || 0)).toLocaleString('id-ID')}</strong></div><div className="rounded border border-gray-300 bg-white p-3"><span className="text-xs text-gray-500">Status</span><strong className="mt-1 block">{isGoodwill(formData) ? 'Gratis / Goodwill' : editingInvoice && editingInvoice.payment >= formGrandTotal && formGrandTotal > 0 ? 'Lunas' : 'Belum Lunas'}</strong></div><div className="rounded border border-gray-300 bg-white p-3"><span className="text-xs text-gray-500">Metode terakhir</span><strong className="mt-1 block">{editingInvoice?.paymentMethod || '-'}</strong></div></div></div>}
-              </section>
+              </DocumentSheet>
 
               <div className="flex flex-wrap items-center justify-end gap-3 border-t border-gray-300 bg-gray-100 px-4 py-2 lg:hidden">
                 <MobileInvoicePrint onPrint={format => choosePrintTemplate(format, printForm)}/>
                 <button
                   type="button"
-                  onClick={handleCloseModal}
+                  onClick={() => void requestCloseInvoiceEditor()}
                   className="px-5 py-2.5 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 font-medium transition-colors"
                 >
                   Batal
@@ -1885,7 +1872,7 @@ export default function SalesInvoice() {
           <div ref={woPickerPanelRef} className="relative w-full overflow-y-auto lg:pr-[104px]">
             <AccurateFormActionRail
               ariaLabel="Aksi Faktur Penjualan dari Order Kerja"
-              className="absolute bottom-4 right-4 top-4 z-50 hidden gap-1.5 lg:flex [&>button:first-child]:mb-1.5 [&>div]:mt-1.5"
+              className={ui.documentRail}
               save={{ onClick: handleCreateFromWO, disabled: !selectedWO || !woDraftItems.length || isCreatingFromWO, title: 'Buat faktur dari WO' }}
               print={{ disabled: !selectedWO, onClick: () => setInvoiceRailMenu('print'), title: 'Cetak / simpan sebagai' }}
               attachment={{ disabled: true, title: 'Lampiran belum tersedia untuk Faktur Penjualan' }}
@@ -2020,11 +2007,7 @@ export default function SalesInvoice() {
                           );
                         })}
                       </div>
-                      <div className="ml-auto mt-2 hidden w-full max-w-[700px] grid-cols-3 divide-x divide-gray-300 border border-gray-400 bg-white shadow-[0_2px_7px_rgba(15,23,42,0.2)] sm:grid">
-                        <div className="flex min-h-[72px] flex-col justify-between px-4 py-2.5"><span className="text-sm font-medium text-gray-900">Sub Total</span><strong className="text-right text-base font-bold tabular-nums text-gray-950">Rp {woDraftTotal.toLocaleString('id-ID')}</strong></div>
-                        <div className="flex min-h-[72px] flex-col justify-between px-4 py-2.5"><span className="text-sm font-medium text-gray-900">Diskon</span><strong className="text-right text-base font-bold tabular-nums text-gray-950">Rp 0</strong></div>
-                        <div className="flex min-h-[72px] flex-col justify-between px-4 py-2.5"><span className="text-sm font-medium text-gray-900">Total</span><strong className="text-right text-base font-bold tabular-nums text-gray-950">Rp {woDraftTotal.toLocaleString('id-ID')}</strong></div>
-                      </div>
+                      <DocumentTotals className="ml-auto mt-2 hidden w-full max-w-[700px] sm:grid" subtotal={woDraftTotal} discount={0} total={woDraftTotal} />
                       <div className="border-t border-gray-200 pt-3">
                         <label className="mb-2 block text-sm font-medium text-gray-700">Metode Pembayaran</label>
                         <div className="mb-3 grid grid-cols-2 gap-2">

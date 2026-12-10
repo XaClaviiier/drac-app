@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../customer-document-identity.php';
+require_once __DIR__ . '/../work-order-status.php';
 // Pembayaran pelanggan adalah transaksi kas tersendiri dan memiliki hak akses
 // terpisah dari perubahan faktur.
 
@@ -23,11 +24,11 @@ function paymentUserCanAccessBranch(PDO $pdo, array $user, string $branchId): bo
     return in_array($branchId, $branchCache[$userId], true);
 }
 
-function recalculateCustomerInvoice(PDO $pdo, string $invoiceId): void {
+function recalculateCustomerInvoice(PDO $pdo, string $invoiceId, array $user): void {
     $sum = $pdo->prepare("SELECT COALESCE(SUM(amount),0) FROM customer_payments WHERE invoice_id=?");
     $sum->execute([$invoiceId]);
     $paid = (float)$sum->fetchColumn();
-    $invoice = $pdo->prepare("SELECT total,date,wo_id FROM sales_invoices WHERE id=? FOR UPDATE");
+    $invoice = $pdo->prepare("SELECT invoice_number,total,date,wo_id FROM sales_invoices WHERE id=? FOR UPDATE");
     $invoice->execute([$invoiceId]);
     $row = $invoice->fetch();
     if (!$row) throw new Exception('Faktur tidak ditemukan');
@@ -43,8 +44,13 @@ function recalculateCustomerInvoice(PDO $pdo, string $invoiceId): void {
     if (!in_array($method, ['Tunai','Transfer','Campuran'], true)) $method = 'Transfer';
     $pdo->prepare("UPDATE sales_invoices SET payment=?,payment_date=?,payment_method=?,status=? WHERE id=?")
         ->execute([$paid,$latest['date'] ?? null,$method,$status,$invoiceId]);
-    $pdo->prepare("UPDATE work_orders SET status='Selesai' WHERE invoice_id=?")->execute([$invoiceId]);
-    if (!empty($row['wo_id'])) $pdo->prepare("UPDATE work_orders SET status='Selesai' WHERE id=?")->execute([$row['wo_id']]);
+    // Perilaku lama dipertahankan (WO berfaktur kembali ke Selesai), tetapi kini
+    // hanya bila status berubah dan selalu tercatat di status_log.
+    $linkedWo = $pdo->prepare("SELECT id FROM work_orders WHERE invoice_id=? OR id=?");
+    $linkedWo->execute([$invoiceId, (string)($row['wo_id'] ?? '')]);
+    foreach ($linkedWo->fetchAll(PDO::FETCH_COLUMN) as $linkedWoId) {
+        transitionWorkOrderStatus($pdo, (string)$linkedWoId, 'Selesai', $user, '[SYSTEM_SYNC] Pembayaran faktur ' . ($row['invoice_number'] ?? $invoiceId) . ' mengembalikan WO ke Selesai.');
+    }
 }
 
 function writePaymentAudit(PDO $pdo, array $payment, string $action, string $reason, array $user): void {
@@ -144,7 +150,7 @@ case 'POST':
         $insert=$pdo->prepare("INSERT INTO customer_payments(id,payment_number,invoice_id,date,amount,payment_method,account_id,account_name,notes,branch_id,created_by,created_by_name) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)");
         $insert->execute([$paymentId,$number,$invoiceId,$date,$amount,$methodName,$account['id'],$account['name'],trim((string)($d['notes']??''))?:null,$invoice['branch_id'],$user['id']??null,$user['name']??$user['username']??null]);
         postCustomerPaymentJournal($pdo,['id'=>$paymentId,'payment_number'=>$number,'invoice_id'=>$invoiceId,'date'=>$date,'amount'=>$amount,'account_id'=>$account['id'],'branch_id'=>$invoice['branch_id']],$invoice,$user);
-        recalculateCustomerInvoice($pdo,$invoiceId);$pdo->commit();respondSuccess(['id'=>$paymentId,'paymentNumber'=>$number],'Pembayaran pelanggan disimpan');
+        recalculateCustomerInvoice($pdo,$invoiceId,$user);$pdo->commit();respondSuccess(['id'=>$paymentId,'paymentNumber'=>$number],'Pembayaran pelanggan disimpan');
     }catch(Exception $e){if($pdo->inTransaction())$pdo->rollBack();respondError($e->getMessage(),422);}break;
 
 case 'PUT':
@@ -188,7 +194,7 @@ case 'PUT':
         $afterStmt=$pdo->prepare("SELECT * FROM customer_payments WHERE id=?");$afterStmt->execute([$id]);$after=$afterStmt->fetch();
         postCustomerPaymentJournal($pdo,['id'=>$id,'payment_number'=>$payment['payment_number'],'invoice_id'=>$invoiceId,'date'=>$date,'amount'=>$amount,'account_id'=>$account['id'],'branch_id'=>$invoice['branch_id']],$invoice,$user);
         writePaymentAudit($pdo,$after?:$payment,'edit_after',$reason,$user);
-        recalculateCustomerInvoice($pdo,$invoiceId);$pdo->commit();respondSuccess(null,'Pembayaran diperbarui dan saldo faktur dihitung ulang');
+        recalculateCustomerInvoice($pdo,$invoiceId,$user);$pdo->commit();respondSuccess(null,'Pembayaran diperbarui dan saldo faktur dihitung ulang');
     }catch(Exception $e){if($pdo->inTransaction())$pdo->rollBack();respondError($e->getMessage(),422);}break;
 
 case 'DELETE':
@@ -199,7 +205,7 @@ case 'DELETE':
             $invoiceId=(string)($action??'');if($invoiceId==='')throw new Exception('ID faktur wajib diisi');
             $items=$pdo->prepare("SELECT * FROM customer_payments WHERE invoice_id=? FOR UPDATE");$items->execute([$invoiceId]);$payments=$items->fetchAll();
             foreach($payments as $payment){if(!paymentUserCanAccessBranch($pdo,$user,(string)$payment['branch_id']))throw new Exception('Tidak memiliki akses ke cabang pembayaran');if(paymentIsIncludedInDeposit($pdo,$payment))throw new Exception('Pembayaran sudah masuk setoran cabang. Batalkan setoran terlebih dahulu.');writePaymentAudit($pdo,$payment,'delete','Faktur terkait dihapus',$user);deleteCustomerPaymentJournal($pdo,(string)$payment['id']);}
-            $pdo->prepare("DELETE FROM customer_payments WHERE invoice_id=?")->execute([$invoiceId]);recalculateCustomerInvoice($pdo,$invoiceId);
+            $pdo->prepare("DELETE FROM customer_payments WHERE invoice_id=?")->execute([$invoiceId]);recalculateCustomerInvoice($pdo,$invoiceId,$user);
             $pdo->commit();respondSuccess(null,'Seluruh pembayaran dihapus dan faktur kembali terutang');break;
         }
         $stmt=$pdo->prepare("SELECT * FROM customer_payments WHERE id=? FOR UPDATE");$stmt->execute([$id]);$payment=$stmt->fetch();
@@ -208,7 +214,7 @@ case 'DELETE':
         if(paymentIsIncludedInDeposit($pdo,$payment))throw new Exception('Pembayaran sudah masuk setoran cabang. Batalkan setoran terlebih dahulu sebelum menghapus.');
         $reason=trim((string)($d['reason']??''));if($reason==='')throw new Exception('Alasan penghapusan pembayaran wajib diisi');
         writePaymentAudit($pdo,$payment,'delete',$reason,$user);deleteCustomerPaymentJournal($pdo,(string)$payment['id']);$pdo->prepare("DELETE FROM customer_payments WHERE id=?")->execute([$id]);
-        recalculateCustomerInvoice($pdo,(string)$payment['invoice_id']);$pdo->commit();respondSuccess(null,'Pembayaran dihapus dan saldo faktur dihitung ulang');
+        recalculateCustomerInvoice($pdo,(string)$payment['invoice_id'],$user);$pdo->commit();respondSuccess(null,'Pembayaran dihapus dan saldo faktur dihitung ulang');
     }catch(Exception $e){if($pdo->inTransaction())$pdo->rollBack();respondError($e->getMessage(),422);}break;
 default:respondError('Method not allowed',405);
 }

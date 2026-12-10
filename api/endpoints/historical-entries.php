@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../work-order-status.php';
 if ($method !== 'POST') respondError('Method not allowed', 405);
 
 $d = getInput();
@@ -54,8 +55,9 @@ try {
     $description = trim((string)($d['description'] ?? 'Transaksi historis')) ?: 'Transaksi historis';
     $reason = 'Input Cepat Historis (stok tidak dipotong)';
     $woId = generateId(); $woNumber = nextDocumentNumber($pdo, 'work_order', $branchId, $date);
-    $stmt = $pdo->prepare("INSERT INTO work_orders(id,wo_number,date,backdate_reason,customer_ref_id,customer_id,customer_name,vehicle_ref_id,plate_number,vehicle_info,description,total,estimate_total,status,notes,branch_id,created_by,created_by_name) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,'Selesai',?,?,?,?)");
-    $stmt->execute([$woId,$woNumber,$date,$reason,$customer['id'],$customer['customer_code'],$customer['name'],$vehicle['id'],$vehicle['plate_number'],$vehicleInfo,$description,$total,$total,$reason,$branchId,$actor['id']??null,$actor['name']??null]);
+    $stmt = $pdo->prepare("INSERT INTO work_orders(id,wo_number,date,backdate_reason,customer_ref_id,customer_id,customer_name,vehicle_ref_id,plate_number,vehicle_info,description,total,estimate_total,status,notes,branch_id,created_by,created_by_name,status_log) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,'Selesai',?,?,?,?,?)");
+    $historicalStatusLog = appendWorkOrderStatusLog([], 'Register', 'Selesai', $actor, '[HISTORICAL_IMPORT] '.$reason, new DateTimeImmutable('now', new DateTimeZone('Asia/Makassar')));
+    $stmt->execute([$woId,$woNumber,$date,$reason,$customer['id'],$customer['customer_code'],$customer['name'],$vehicle['id'],$vehicle['plate_number'],$vehicleInfo,$description,$total,$total,$reason,$branchId,$actor['id']??null,$actor['name']??null,json_encode($historicalStatusLog,JSON_UNESCAPED_UNICODE)]);
     $woItem = $pdo->prepare('INSERT INTO work_order_services(wo_id,item_id,code,name,description,price,qty,subtotal) VALUES(?,?,?,?,?,?,?,?)');
     foreach ($items as $line) { $i=$line['item']; $woItem->execute([$woId,$i['id'],$i['code'],$i['name'],$i['receipt_description']??$i['description']??'',$line['price'],$line['qty'],$line['subtotal']]); }
 

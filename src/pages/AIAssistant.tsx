@@ -11,6 +11,7 @@ import { workOrderStatusLabel } from '../lib/workOrderStatus';
 import AIReceiptCart from '../components/AIReceiptCart';
 import ReceiptShareButton from '../components/ReceiptShareButton';
 import { buildGoodsReceiptShareText, receiptShippingCostLabel } from '../lib/goodsReceiptSharing';
+import useAccurateDialogs from '../hooks/useAccurateDialogs';
 import { addReceiptItem, buildReceiptLines, newReceiptDraft, parseReceiptItemQuery, receiptItemMatches, restoreReceiptDraft, validateReceiptShipping, type AIReceiptDraft } from '../lib/aiGoodsReceipt';
 
 const GROQ_URL = `${window.location.origin}/api/ai-chat`;
@@ -221,6 +222,7 @@ export default function AIAssistant() {
     addWorkOrder, addCustomer, updateCustomer, generateCustomerCode, addVehicle, updateVehicle, generateDocumentNumber,
     addGoodsReceipt, generateReceiptNumber, hasPermission, refreshData,
   } = useApp();
+  const { askAccurateConfirmation, accurateDialogs } = useAccurateDialogs();
 
   const aiSessionUserId = currentUser?.id || currentUser?.username || 'anonymous';
   const aiSessionKey = aiSessionStorageKey(aiSessionUserId);
@@ -1847,7 +1849,7 @@ ${buildSmartContext(userMsgText)}`;
 
         if (!canDeleteColors) { reply('Hanya Owner atau Administrator dengan hak hapus kendaraan yang dapat menghapus warna.', true); return; }
         if ((color.usageCount || 0) > 0) { reply(`Warna **${color.name}** tidak dapat dihapus karena digunakan oleh **${color.usageCount} kendaraan**. Nonaktifkan atau gabungkan melalui Master Kendaraan agar histori tetap aman.`, true); return; }
-        if (!window.confirm(`Hapus permanen warna "${color.name}"? Tindakan ini tidak dapat dibatalkan.`)) { reply(`Penghapusan warna **${color.name}** dibatalkan.`); return; }
+        if (!await askAccurateConfirmation({ title: 'Konfirmasi Penghapusan', message: `Hapus permanen warna "${color.name}"? Tindakan ini tidak dapat dibatalkan.`, confirmLabel: 'Hapus', destructive: true })) { reply(`Penghapusan warna **${color.name}** dibatalkan.`); return; }
         const response = await api.deleteVehicleCatalogItem(color.id, 'color');
         if (!response.success) throw new Error(response.message || 'Gagal menghapus warna.');
         await refreshData();
@@ -2328,7 +2330,7 @@ ${buildSmartContext(userMsgText)}`;
         role: 'assistant',
         time: now(),
         shareText,
-        content: `✅ **Order Kerja berhasil dibuat!**\n\n- Nomor: **${r.woNumber}**\n- Pelanggan: **${r.customerName}**\n- Kendaraan: **${r.plateNumber}**\n- Layanan: **${r.servicesCount} item**\n- Estimasi: **${fmt(r.total)}**\n- Cabang: **${r.branchName}**\n- Status: **Register**${r.customerUpdateSkipped ? '\n- Catatan: **Data master pelanggan tidak diubah karena akun tidak memiliki izin edit pelanggan.**' : ''}\n\nBuka menu Servis Job untuk menambah layanan atau mulai dikerjakan.`,
+        content: `✅ **Order Kerja berhasil dibuat!**\n\n- Nomor: **${r.woNumber}**\n- Pelanggan: **${r.customerName}**\n- Kendaraan: **${r.plateNumber}**\n- Layanan: **${r.servicesCount} item**\n- Estimasi: **${fmt(r.total)}**\n- Cabang: **${r.branchName}**\n- Status: **Register**${r.customerUpdateSkipped ? '\n- Catatan: **Data master pelanggan tidak diubah karena akun tidak memiliki izin edit pelanggan.**' : ''}\n\nBuka menu Order Kerja untuk menambah layanan atau mulai dikerjakan.`,
       }]);
       completed = true;
       }
@@ -2428,6 +2430,7 @@ ${buildSmartContext(userMsgText)}`;
 
   return (
     <div className="relative h-full min-h-0 lg:h-[calc(100vh-140px)] lg:min-h-[560px]">
+      {accurateDialogs}
       <div className="pointer-events-none absolute inset-0 -z-10">
         <div className="absolute -top-24 -left-24 h-96 w-96 rounded-full bg-cyan-200/40 blur-3xl" />
         <div className="absolute bottom-0 right-0 h-80 w-80 rounded-full bg-blue-200/50 blur-3xl" />
@@ -2514,8 +2517,8 @@ ${buildSmartContext(userMsgText)}`;
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  if (messages.length === 0 || window.confirm('Mulai chat baru? Percakapan saat ini akan dihapus.')) startNewChat();
+                onClick={async () => {
+                  if (messages.length === 0 || await askAccurateConfirmation({ title: 'Mulai Chat Baru', message: 'Mulai chat baru? Percakapan saat ini akan dihapus.', confirmLabel: 'Mulai Baru' })) startNewChat();
                 }}
                 className="flex h-7 items-center gap-1 rounded-lg border border-slate-600 bg-slate-900/60 px-2 text-[10px] font-semibold text-slate-300 hover:border-cyan-500 hover:text-cyan-200"
                 title="Mulai chat baru"

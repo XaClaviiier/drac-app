@@ -98,3 +98,5 @@ export function journalCsv(rows: JournalRow[], columns: string[], branches: Read
   const escape = (value: string | number) => `"${String(value).replace(/"/g, '""')}"`;
   return '\ufeff' + [columns, ...rows.map(row => columns.map(column => journalCell(row, column, branches)))].map(row => row.map(escape).join(';')).join('\r\n');
 }
+
+export type JournalBranch = { id: string; name: string };

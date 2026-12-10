@@ -76,6 +76,7 @@ Struktur folder di `public_html/` harus jadi seperti ini:
 ```
 public_html/
 ├── index.html          ← Frontend (dari dist/index.html)
+├── assets/             ← Chunk JS/CSS frontend (dari dist/assets/, wajib ikut)
 ├── .htaccess           ← Config routing (dari dist/.htaccess)
 └── api/
     ├── index.php

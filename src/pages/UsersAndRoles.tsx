@@ -5,6 +5,7 @@ import { localDateKey } from '../lib/date';
 import { api } from '../lib/apiClient';
 import UserSessionsTab from '../components/UserSessionsTab';
 import type { User, Role, Permission, Branch } from '../types';
+import useAccurateDialogs from '../hooks/useAccurateDialogs';
 
 type PermissionModule = {
   id: string;
@@ -67,6 +68,7 @@ const permLabels: Record<string, string> = {
 
 export default function UsersAndRoles() {
   const { data, addUser, updateUser, deleteUser, addRole, updateRole, deleteRole, addBranch, updateBranch, deleteBranch, currentUser, hasPermission, refreshData } = useApp();
+  const { askAccurateConfirmation, accurateDialogs } = useAccurateDialogs();
 
   const [activeTab, setActiveTab] = useState<'users' | 'roles' | 'branches' | 'sessions'>('users');
   const [search, setSearch] = useState('');
@@ -97,7 +99,7 @@ export default function UsersAndRoles() {
   }, [data.users, search]);
 
   const unlockUser = async (user: User) => {
-    if (!window.confirm(`Buka blokir login untuk ${user.name}?`)) return;
+    if (!await askAccurateConfirmation({ title: 'Buka Blokir Login', message: `Buka blokir login untuk ${user.name}?`, confirmLabel: 'Buka Blokir' })) return;
     const result = await api.update('user-sessions', `${user.id}/unlock`, {});
     if (!result.success) { window.alert(result.message || 'Blokir gagal dibuka.'); return; }
     await refreshData();
@@ -232,6 +234,7 @@ export default function UsersAndRoles() {
 
   return (
     <div className="space-y-3 lg:-mt-5">
+      {accurateDialogs}
       {/* Tabs */}
       <div className="flex gap-2 border-b border-gray-200">
         {[
@@ -301,7 +304,7 @@ export default function UsersAndRoles() {
                     <button title="Buka blokir" onClick={() => void unlockUser(user)} className="rounded-lg border border-emerald-200 p-2 text-emerald-700"><Unlock className="h-4 w-4" /></button>
                   )}
                   {canDelete && !user.isProtected && user.id !== currentUser?.id && (
-                    <button title="Hapus" onClick={() => { if (window.confirm(`Hapus user ${user.name}?`)) deleteUser(user.id); }} className="rounded-lg border border-red-200 p-2 text-red-600"><Trash2 className="h-4 w-4" /></button>
+                    <button title="Hapus" onClick={async () => { if (await askAccurateConfirmation({ title: 'Konfirmasi Penghapusan', message: `Hapus user ${user.name}?`, confirmLabel: 'Hapus', destructive: true })) deleteUser(user.id); }} className="rounded-lg border border-red-200 p-2 text-red-600"><Trash2 className="h-4 w-4" /></button>
                   )}
                 </div>
               </div>
@@ -335,7 +338,7 @@ export default function UsersAndRoles() {
                   </div>
                   <div className="flex gap-1">
                     {hasPermission('role:edit') && <button onClick={() => openRoleModal(role)} className="rounded p-1.5 text-blue-600 hover:bg-blue-100"><Edit className="h-4 w-4" /></button>}
-                    {hasPermission('role:delete') && <button onClick={() => { if (window.confirm(`Hapus role ${role.name}?`)) deleteRole(role.id); }} className="rounded p-1.5 text-red-600 hover:bg-red-100"><Trash2 className="h-4 w-4" /></button>}
+                    {hasPermission('role:delete') && <button onClick={async () => { if (await askAccurateConfirmation({ title: 'Konfirmasi Penghapusan', message: `Hapus role ${role.name}?`, confirmLabel: 'Hapus', destructive: true })) deleteRole(role.id); }} className="rounded p-1.5 text-red-600 hover:bg-red-100"><Trash2 className="h-4 w-4" /></button>}
                   </div>
                 </div>
                 <p className="mt-2 text-sm text-gray-500">{role.description || '-'}</p>
@@ -376,7 +379,7 @@ export default function UsersAndRoles() {
                   </div>
                   <div className="flex gap-1">
                     {hasPermission('branch:edit') && <button onClick={() => openBranchModal(branch)} className="rounded p-1.5 text-blue-600 hover:bg-blue-100"><Edit className="h-4 w-4" /></button>}
-                    {hasPermission('branch:delete') && <button onClick={() => { if (window.confirm(`Hapus cabang ${branch.name}?`)) deleteBranch(branch.id); }} className="rounded p-1.5 text-red-600 hover:bg-red-100"><Trash2 className="h-4 w-4" /></button>}
+                    {hasPermission('branch:delete') && <button onClick={async () => { if (await askAccurateConfirmation({ title: 'Konfirmasi Penghapusan', message: `Hapus cabang ${branch.name}?`, confirmLabel: 'Hapus', destructive: true })) deleteBranch(branch.id); }} className="rounded p-1.5 text-red-600 hover:bg-red-100"><Trash2 className="h-4 w-4" /></button>}
                   </div>
                 </div>
                 <div className="mt-3 space-y-1 text-sm text-gray-600">

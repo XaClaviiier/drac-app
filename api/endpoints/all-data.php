@@ -65,7 +65,7 @@ if ($method !== 'GET') respondError('Method not allowed', 405);
 
 try {
     $actor = $requestUser ?? requireAuthenticatedUser($pdo);
-    autoCloseExpiredDiagnoses($pdo);
+    autoCloseExpiredDiagnosesIfDue($pdo);
     $allowedBranchIds = getAccessibleBranchIds($pdo, $actor);
     $allowedBranchMap = array_fill_keys($allowedBranchIds, true);
     $canViewUsers = authenticatedUserHasPermission($pdo, $actor, 'user:view');

@@ -16,7 +16,7 @@ export function isTimelineStageTransitionAllowed(
   current: TimelineStageKey,
   next: WorkOrderTimelineStage,
 ) {
-  return ALLOWED_TIMELINE_TRANSITIONS[current].includes(next);
+  return (ALLOWED_TIMELINE_TRANSITIONS[current] ?? []).includes(next);
 }
 
 export function timelineStageReason(stage: WorkOrderTimelineStage, note = '') {

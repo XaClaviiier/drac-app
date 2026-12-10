@@ -118,14 +118,14 @@ function ReceiptWorkspaceSession({ storageKey }: { storageKey: string }) {
     try { sessionStorage.setItem(tabStorageKey, JSON.stringify(documentIds)); } catch { /* Tabs still work in this workspace. */ }
   }, [documentIds, tabStorageKey]);
 
-  const closeGuards = useRef(new Map<string, () => boolean>());
-  const registerCloseGuard = useCallback((id: string, guard: () => boolean) => {
+  const closeGuards = useRef(new Map<string, () => boolean | Promise<boolean>>());
+  const registerCloseGuard = useCallback((id: string, guard: () => boolean | Promise<boolean>) => {
     closeGuards.current.set(id, guard);
     return () => { closeGuards.current.delete(id); };
   }, []);
   const openDocument = (id: string, replace = false) => navigate(`/receipts/view/${encodeURIComponent(id)}`, { replace });
-  const closeDocument = (id: string, deleted = false) => {
-    if (!deleted && closeGuards.current.get(id)?.() === false) return;
+  const closeDocument = async (id: string, deleted = false) => {
+    if (!deleted && (await closeGuards.current.get(id)?.()) === false) return;
     const remaining = documentIds.filter(value => value !== id && receiptsById.has(value));
     setDocumentIds(ids => ids.filter(value => value !== id));
     setVisited(ids => ids.filter(value => value !== id));

@@ -636,6 +636,7 @@ Hasil build:
 
 ```text
 dist/index.html
+dist/assets/   (chunk JS/CSS per halaman; wajib ikut diunggah)
 dist/.htaccess
 ```
 
@@ -644,6 +645,7 @@ dist/.htaccess
 ```text
 /domains/nama-domain/public_html/
 |-- index.html
+|-- assets/
 |-- .htaccess
 `-- api/
     |-- index.php
