@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { transformSync } from 'esbuild';
+import { readWorkOrderSources } from './helpers/work-order-sources.mjs';
 
 const source = (file) => fs.readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
 
@@ -14,7 +15,7 @@ test('pencarian pelanggan baku mengikat kendaraan pada WO dan Faktur Penjualan',
   assert.match(picker, /formatPlateNumber\(vehicle\.plateNumber\)/);
   assert.match(picker, /\[\{vehicleLabel\}\]/);
   assert.doesNotMatch(picker, /Belum ada kendaraan|NA#/);
-  assert.match(workOrders, /<CustomerPicker[\s\S]*?onVehicleSelect=\{handleVehicleSelect\}/);
+  assert.match(readWorkOrderSources(), /<CustomerPicker[\s\S]*?onVehicleSelect=\{handleVehicleSelect\}/);
   assert.match(invoices, /<CustomerPicker[\s\S]*?onVehicleSelect=\{handleVehicleSelect\}/);
 });
 

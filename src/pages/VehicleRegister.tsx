@@ -6,6 +6,7 @@ import CustomerPicker from '../components/CustomerPicker';
 import { vehicleBrands, vehicleColors, vehicleModels, vehicleYears } from '../lib/vehicleCatalog';
 import { api } from '../lib/apiClient';
 import { localDateKey } from '../lib/date';
+import { formatAuditTime, formatBusinessDate } from '../lib/format';
 import ActiveFilterResetButton from '../components/ActiveFilterResetButton';
 
 type CatalogGeneration = { id: string; modelId: string; name: string; aliases: string; yearFrom?: number | null; yearTo?: number | null; engineCcs: number[]; isActive: boolean };
@@ -18,19 +19,6 @@ type CatalogData = {
   colors: CatalogColor[];
   sortModes: { brandSortMode: 'manual' | 'usage'; modelSortMode: 'manual' | 'usage'; colorSortMode: 'manual' | 'usage' };
   auditLogs: CatalogAuditLog[];
-};
-
-const formatAuditTime = (value?: string) => {
-  if (!value) return '-';
-  const parsed = new Date(value.includes('T') ? value : value.replace(' ', 'T'));
-  if (Number.isNaN(parsed.getTime())) return value;
-  return new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short' }).format(parsed);
-};
-
-const formatBusinessDate = (value?: string) => {
-  if (!value) return '-';
-  const parsed = new Date(`${value.slice(0, 10)}T12:00:00`);
-  return Number.isNaN(parsed.getTime()) ? value : new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium' }).format(parsed);
 };
 
 export default function VehicleRegister() {

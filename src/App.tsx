@@ -1,52 +1,55 @@
+import { lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AppProvider, useApp } from './context/AppContext';
 import Layout from './components/Layout';
 import Login from './pages/Login';
-import Dashboard from './pages/Dashboard';
-import VehicleRegister from './pages/VehicleRegister';
-import SalesInvoice from './pages/SalesInvoice';
-import Customers from './pages/Customers';
-import CustomerImportPage from './pages/CustomerImportPage';
-import WorkOrders from './pages/WorkOrders';
-import WorkOrderTimeline from './pages/WorkOrderTimeline';
-import ItemsAndServices from './pages/ItemsAndServices';
-import UsersAndRoles from './pages/UsersAndRoles';
-import GoodsReceiptPage from './pages/GoodsReceipt';
-import GoodsReceiptEntry from './pages/GoodsReceiptEntry';
-import GoodsReceiptWorkspace from './pages/GoodsReceiptWorkspace';
-import Suppliers from './pages/Suppliers';
-import PurchaseInvoicesPage from './pages/PurchaseInvoices';
-import AIAssistant from './pages/AIAssistant';
-import Categories from './pages/Categories';
-import SettingsPage from './pages/SettingsPage';
-import Warehouses from './pages/Warehouses';
-import WarehouseTransfers from './pages/WarehouseTransfersWorkspace';
-import WorkOrderReport from './pages/WorkOrderReport';
-import ReportsIndex from './pages/ReportsIndex';
-import CustomerPayments from './pages/CustomerPayments';
-import BranchDeposits from './pages/BranchDeposits';
-import CashAccounts from './pages/CashAccounts';
-import ChartOfAccounts from './pages/ChartOfAccounts';
-import GeneralLedger from './pages/GeneralLedger';
-import GeneralJournal from './pages/GeneralJournal';
-import OpeningBalances from './pages/OpeningBalances';
-import PerformanceBonus from './pages/PerformanceBonus';
-import SalesReport from './pages/SalesReport';
-import PurchaseReport from './pages/PurchaseReport';
-import InventoryReport from './pages/InventoryReport';
-import StockCardReport from './pages/StockCardReport';
-import StockMovementReport from './pages/StockMovementReport';
-import CashBankReport from './pages/CashBankReport';
-import HistoricalQuickEntry from './pages/HistoricalQuickEntry';
-import OpeningStockImport from './pages/OpeningStockImport';
-import StockReorderReport from './pages/StockReorderReport';
-import PurchaseRequests from './pages/PurchaseRequests';
-import PurchaseRequestDetail from './pages/PurchaseRequestDetail';
-import ItemUsages from './pages/ItemUsages';
-import StockCountSheetReport from './pages/StockCountSheetReport';
-import StockCountSheetPrintReport from './pages/StockCountSheetPrintReport';
-import OnlineHelp from './pages/OnlineHelp';
 import type { Permission } from './types';
+
+// Halaman dimuat per chunk saat pertama dibuka; Login ikut bundle awal.
+const Dashboard = lazy(() => import('./pages/Dashboard'));
+const VehicleRegister = lazy(() => import('./pages/VehicleRegister'));
+const SalesInvoice = lazy(() => import('./pages/SalesInvoice'));
+const Customers = lazy(() => import('./pages/Customers'));
+const CustomerImportPage = lazy(() => import('./pages/CustomerImportPage'));
+const WorkOrders = lazy(() => import('./pages/WorkOrders'));
+const WorkOrderTimeline = lazy(() => import('./pages/WorkOrderTimeline'));
+const ItemsAndServices = lazy(() => import('./pages/ItemsAndServices'));
+const UsersAndRoles = lazy(() => import('./pages/UsersAndRoles'));
+const GoodsReceiptPage = lazy(() => import('./pages/GoodsReceipt'));
+const GoodsReceiptEntry = lazy(() => import('./pages/GoodsReceiptEntry'));
+const GoodsReceiptWorkspace = lazy(() => import('./pages/GoodsReceiptWorkspace'));
+const Suppliers = lazy(() => import('./pages/Suppliers'));
+const PurchaseInvoicesPage = lazy(() => import('./pages/PurchaseInvoices'));
+const AIAssistant = lazy(() => import('./pages/AIAssistant'));
+const Categories = lazy(() => import('./pages/Categories'));
+const SettingsPage = lazy(() => import('./pages/SettingsPage'));
+const Warehouses = lazy(() => import('./pages/Warehouses'));
+const WarehouseTransfers = lazy(() => import('./pages/WarehouseTransfersWorkspace'));
+const WorkOrderReport = lazy(() => import('./pages/WorkOrderReport'));
+const ReportsIndex = lazy(() => import('./pages/ReportsIndex'));
+const CustomerPayments = lazy(() => import('./pages/CustomerPayments'));
+const BranchDeposits = lazy(() => import('./pages/BranchDeposits'));
+const CashAccounts = lazy(() => import('./pages/CashAccounts'));
+const ChartOfAccounts = lazy(() => import('./pages/ChartOfAccounts'));
+const GeneralLedger = lazy(() => import('./pages/GeneralLedger'));
+const GeneralJournal = lazy(() => import('./pages/GeneralJournal'));
+const OpeningBalances = lazy(() => import('./pages/OpeningBalances'));
+const PerformanceBonus = lazy(() => import('./pages/PerformanceBonus'));
+const SalesReport = lazy(() => import('./pages/SalesReport'));
+const PurchaseReport = lazy(() => import('./pages/PurchaseReport'));
+const InventoryReport = lazy(() => import('./pages/InventoryReport'));
+const StockCardReport = lazy(() => import('./pages/StockCardReport'));
+const StockMovementReport = lazy(() => import('./pages/StockMovementReport'));
+const CashBankReport = lazy(() => import('./pages/CashBankReport'));
+const HistoricalQuickEntry = lazy(() => import('./pages/HistoricalQuickEntry'));
+const OpeningStockImport = lazy(() => import('./pages/OpeningStockImport'));
+const StockReorderReport = lazy(() => import('./pages/StockReorderReport'));
+const PurchaseRequests = lazy(() => import('./pages/PurchaseRequests'));
+const PurchaseRequestDetail = lazy(() => import('./pages/PurchaseRequestDetail'));
+const ItemUsages = lazy(() => import('./pages/ItemUsages'));
+const StockCountSheetReport = lazy(() => import('./pages/StockCountSheetReport'));
+const StockCountSheetPrintReport = lazy(() => import('./pages/StockCountSheetPrintReport'));
+const OnlineHelp = lazy(() => import('./pages/OnlineHelp'));
 
 function RequireAuth({ children }: { children: React.ReactNode }) {
   const { currentUser } = useApp();
@@ -85,6 +88,7 @@ function AppRoutes() {
   const { currentUser } = useApp();
 
   return (
+    <Suspense fallback={null}>
     <Routes>
       <Route path="/login" element={currentUser ? <Navigate to="/workorders/timeline" replace /> : <Login />} />
       <Route
@@ -146,6 +150,7 @@ function AppRoutes() {
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>
+    </Suspense>
   );
 }
 

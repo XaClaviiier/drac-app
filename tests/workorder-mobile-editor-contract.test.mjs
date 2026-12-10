@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { readWorkOrderSources } from './helpers/work-order-sources.mjs';
 
 const source = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 
@@ -15,21 +16,27 @@ const betweenMarkers = (text, startMarker, endMarker) => {
 };
 
 test('editor WO mobile menampilkan satu identitas dokumen serta konteks status dan cabang', () => {
-  const page = source('src/pages/WorkOrders.tsx');
+  const page = readWorkOrderSources();
+  // Header mobile (identitas, konteks, bilah tab) dipindah utuh ke komponen ini;
+  // WorkOrders.tsx hanya merendernya di antara komentar editor dan <form>.
+  const header = source('src/pages/work-orders/WorkOrderEditorMobileHeader.tsx');
+  assert.match(betweenMarkers(source('src/pages/WorkOrders.tsx'), '/* Data Baru / Edit:', '<form id="work-order-entry-form"'), /<WorkOrderEditorMobileHeader\b/);
 
   assert.equal(markerCount(page, 'data-wo-mobile-identity'), 1, 'nomor WO mobile tidak boleh ditampilkan pada dua header');
   assert.equal(markerCount(page, 'data-wo-mobile-context'), 1);
 
-  const identity = betweenMarkers(page, 'data-wo-mobile-identity', 'data-wo-mobile-context');
+  const identity = betweenMarkers(header, 'data-wo-mobile-identity', 'data-wo-mobile-context');
   assert.match(identity, /editingWO(?:\?)?\.woNumber/);
   assert.match(identity, /statusLabel\(editingWO\.status\)/);
 
-  const context = betweenMarkers(page, 'data-wo-mobile-context', 'data-wo-registered-identity');
+  // Batas akhir lama (data-wo-registered-identity) kini di komponen lain; tombol
+  // tutup adalah elemen berikutnya setelah konteks di header ini.
+  const context = betweenMarkers(header, 'data-wo-mobile-context', 'Tutup editor Work Order');
   assert.match(context, /data\.branches\.find\([\s\S]*?editingWO\?\.branchId[\s\S]*?\)\?\.name/);
 
   // Header lama + tab aktif sama-sama menuliskan nomor WO dan membuat
   // identitas ganda. Nomor sekarang hanya berada pada bilah identitas tunggal.
-  const mobileEditorHeader = betweenMarkers(page, '/* Data Baru / Edit:', '<form id="work-order-entry-form"');
+  const mobileEditorHeader = header;
   assert.match(mobileEditorHeader, /editingWO \? 'Rincian WO' : 'Data Baru'/);
   assert.doesNotMatch(mobileEditorHeader, /className=\{`\$\{ui\.childTabActive\}[\s\S]*?editingWO\.woNumber/);
 });
@@ -38,21 +45,21 @@ test('pelanggan dan kendaraan yang sudah teregister tetap terkunci di editor mob
   const page = source('src/pages/WorkOrders.tsx');
 
   assert.match(page, /const customerVehicleLocked\s*=\s*Boolean\(isAutoRegistering \|\| \(editingWO && !customerVehicleCorrectionUnlocked\)\)/);
-  assert.match(page, /<CustomerPicker[\s\S]*?disabled=\{customerVehicleLocked\}/);
-  assert.match(page, /<VehiclePicker[\s\S]*?locked=\{customerVehicleLocked\}/);
+  assert.match(readWorkOrderSources(), /<CustomerPicker[\s\S]*?disabled=\{customerVehicleLocked\}/);
+  assert.match(readWorkOrderSources(), /<VehiclePicker[\s\S]*?locked=\{customerVehicleLocked\}/);
 
-  const registeredStart = page.indexOf('data-wo-registered-identity');
+  const registeredStart = readWorkOrderSources().indexOf('data-wo-registered-identity');
   assert.notEqual(registeredStart, -1);
-  const registeredIdentity = page.slice(registeredStart, registeredStart + 1800);
+  const registeredIdentity = readWorkOrderSources().slice(registeredStart, registeredStart + 1800);
   assert.match(registeredIdentity, /editingWO/);
   assert.match(registeredIdentity, /customerName|selectedCustomer/);
   assert.match(registeredIdentity, /formatPlateNumber\([\s\S]*?plateNumber/);
   assert.doesNotMatch(registeredIdentity, /min-h-\[(?:[1-9]\d*)px\]/, 'kartu identitas tidak boleh menyisakan blok kosong tinggi tetap');
-  assert.match(page, /data-wo-document-shell[\s\S]*?className="relative min-h-0 bg-white sm:min-h-\[320px\]/);
+  assert.match(page, /data-wo-document-shell className="min-h-0 sm:min-h-\[320px\]"/);
 });
 
 test('daftar layanan mobile padat tetapi anggota paket tetap terbaca', () => {
-  const page = source('src/pages/WorkOrders.tsx');
+  const page = readWorkOrderSources();
   const services = betweenMarkers(page, 'data-wo-mobile-service-list', 'data-wo-items-table');
 
   assert.match(services, /formData\.services/);
@@ -68,7 +75,7 @@ test('daftar layanan mobile padat tetapi anggota paket tetap terbaca', () => {
 });
 
 test('ringkasan mobile menggabungkan jumlah item dan total tanpa panel kosong kedua', () => {
-  const page = source('src/pages/WorkOrders.tsx');
+  const page = readWorkOrderSources();
 
   assert.equal(markerCount(page, 'data-wo-mobile-summary'), 1);
   const summaryStart = page.indexOf('data-wo-mobile-summary');
@@ -79,7 +86,10 @@ test('ringkasan mobile menggabungkan jumlah item dan total tanpa panel kosong ke
 });
 
 test('editor mobile hanya mempunyai satu footer persisten dan aksi status terpisah dari Simpan', () => {
-  const page = source('src/pages/WorkOrders.tsx');
+  const page = readWorkOrderSources();
+  const workOrdersPage = source('src/pages/WorkOrders.tsx');
+  const footerUsage = workOrdersPage.indexOf('<WorkOrderMobileFooter');
+  assert.ok(footerUsage > workOrdersPage.lastIndexOf('</form>', footerUsage) && workOrdersPage.lastIndexOf('</form>', footerUsage) !== -1, 'form scroll harus ditutup sebelum komponen footer persisten');
 
   assert.equal(markerCount(page, 'data-wo-mobile-footer'), 1);
   const footerStart = page.indexOf('data-wo-mobile-footer');

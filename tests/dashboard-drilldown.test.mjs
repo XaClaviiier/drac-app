@@ -2,11 +2,15 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import ts from 'typescript';
-import { transformSync } from 'esbuild';
+import { buildSync, transformSync } from 'esbuild';
+import { fileURLToPath } from 'node:url';
 
 const root = new URL('../', import.meta.url);
 const billingJs = transformSync(readFileSync(new URL('src/lib/billingTreatment.ts', root), 'utf8'), { loader: 'ts', format: 'esm' }).code;
 const { isGoodwill } = await import(`data:text/javascript;base64,${Buffer.from(billingJs).toString('base64')}`);
+const { filterWorkOrderList } = await import(`data:text/javascript;base64,${Buffer.from(buildSync({
+  entryPoints: [fileURLToPath(new URL('src/lib/workOrderListFilter.ts', root))], bundle: true, write: false, format: 'esm', platform: 'node',
+}).outputFiles[0].text).toString('base64')}`);
 const pages = Object.fromEntries(['SalesInvoice', 'CustomerPayments', 'WorkOrders'].map(name => {
   const source = readFileSync(new URL(`src/pages/${name}.tsx`, root), 'utf8');
   return [name, ts.createSourceFile(`${name}.tsx`, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)];
@@ -161,14 +165,14 @@ test('WO action links select the exact shared attention kind across all dates', 
   assert.equal(state.SearchTerm, '');
   assert.equal(context.searchParams.toString(), 'view=WO1');
   const workOrder = (id, date, status) => ({ id, woNumber: id, date, status });
-  const filtered = pageCallback('WorkOrders', 'filteredWOs')({
-    branchScopedWorkOrders: [workOrder('old', '2026-08-01', 'Selesai'), workOrder('fresh', '2026-09-25', 'Selesai'),
+  const filtered = filterWorkOrderList(
+    [workOrder('old', '2026-08-01', 'Selesai'), workOrder('fresh', '2026-09-25', 'Selesai'),
       workOrder('late-work', '2026-09-01', 'Proses')],
-    data: { customers: [] }, periodRange: { from: '', to: '' }, searchTerm: '', filterStatus: '',
-    filterAttention: 'invoice', attentionByWorkOrderId: new Map([
+    { range: { from: '', to: '' }, searchTerm: '', status: '', attention: 'invoice' },
+    { customersById: new Map(), contactsById: new Map(), attentionByWorkOrderId: new Map([
       ['old', { kind: 'invoice' }], ['late-work', { kind: 'process' }],
-    ]),
-  });
+    ]) },
+  );
   assert.deepEqual(filtered.map(row => row.id), ['old'], 'fresh completed orders outside shared attention rules remain excluded');
 });
 

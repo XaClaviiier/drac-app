@@ -1552,7 +1552,7 @@ export default function ItemsAndServices() {
             <form id="item-entry-form" onSubmit={saveItem} className="relative min-h-0 flex-1 overflow-y-auto bg-[#f4f4f4] p-2 sm:p-3 lg:pr-[var(--app-form-action-inset)]">
               <AccurateFormActionRail
                 ariaLabel="Aksi Barang dan Jasa"
-                className="absolute bottom-4 right-4 top-4 z-50 hidden gap-1.5 lg:flex [&>button:first-child]:mb-1.5 [&>div]:mt-1.5"
+                className={ui.documentRail}
                 save={{ type: 'submit', form: 'item-entry-form', disabled: isSavingItem, title: editingItem ? 'Simpan perubahan barang/jasa' : 'Simpan barang/jasa' }}
                 print={{ onClick: () => window.print(), title: 'Cetak / simpan sebagai' }}
                 attachment={{ disabled: true, title: 'Lampiran belum tersedia untuk Barang & Jasa' }}

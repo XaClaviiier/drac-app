@@ -94,6 +94,8 @@ function nowDateTime() {
     return date('Y-m-d H:i:s');
 }
 
+require_once __DIR__ . '/document-number.php';
+
 /**
  * Membuat nomor dokumen secara atomik.
  * Wajib dipanggil di dalam transaction aktif.
@@ -119,28 +121,35 @@ function nextDocumentNumber(PDO $pdo, string $type, string $branchId, ?string $d
     }
 
     $sequenceDate = $type === 'sales_invoice' ? date('Y-01-01', strtotime($date)) : $date;
+    // Kode cabang wajib ada; tolak sebelum penghitung dimajukan.
+    $branchCode = documentNumberBranchCode($branchCodes, $branchId);
+
     $increment = $pdo->prepare("
         INSERT INTO document_sequences (document_type, branch_id, sequence_date, last_sequence)
         VALUES (?, ?, ?, 1)
         ON DUPLICATE KEY UPDATE last_sequence = last_sequence + 1
     ");
-    $increment->execute([$type, $branchId, $sequenceDate]);
-
     $select = $pdo->prepare("
         SELECT last_sequence FROM document_sequences
         WHERE document_type = ? AND branch_id = ? AND sequence_date = ?
     ");
-    $select->execute([$type, $branchId, $sequenceDate]);
-    $sequence = (int)$select->fetchColumn();
+    $existsSql = $type === 'sales_invoice'
+        ? "SELECT 1 FROM sales_invoices WHERE invoice_number = ? LIMIT 1"
+        : "SELECT 1 FROM work_orders WHERE wo_number = ? LIMIT 1";
+    $exists = $pdo->prepare($existsSql);
 
-    $dateCode = date('ymd', strtotime($date));
-    $branchCode = strtoupper($branchCodes[$branchId] ?? 'X');
-    if ($type === 'sales_invoice') {
-        $branchNumbers = ['BR-001' => '3', 'BR-002' => '2', 'BR-003' => '1'];
-        return $branchCode . date('y', strtotime($date)) . ($branchNumbers[$branchId] ?? '0')
-            . str_pad((string)$sequence, 3, '0', STR_PAD_LEFT);
-    }
-    return $prefix . $branchCode . $dateCode . str_pad((string)$sequence, $digits, '0', STR_PAD_LEFT);
+    return allocateUniqueDocumentNumber(
+        function () use ($increment, $select, $type, $branchId, $sequenceDate): int {
+            $increment->execute([$type, $branchId, $sequenceDate]);
+            $select->execute([$type, $branchId, $sequenceDate]);
+            return (int)$select->fetchColumn();
+        },
+        fn(int $sequence): string => formatDocumentNumber($type, $prefix, $digits, $branchCode, $branchId, $date, $sequence),
+        function (string $candidate) use ($exists): bool {
+            $exists->execute([$candidate]);
+            return (bool)$exists->fetchColumn();
+        }
+    );
 }
 
 /**

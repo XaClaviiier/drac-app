@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { FileText, Plus, Search, Edit, Trash2, X, Save, CheckCircle2, Wallet, Eye, CreditCard, Receipt, Filter, Download, Printer } from 'lucide-react';
+import DocumentTotals from '../components/document/DocumentTotals';
 import { useApp } from '../context/AppContext';
 import type { PurchaseInvoice, PurchaseInvoiceItem, PurchasePayment, GoodsReceipt } from '../types';
 import { addLocalDays, localDateKey } from '../lib/date';
@@ -667,24 +668,7 @@ export default function PurchaseInvoicesPage() {
               )}
 
               {form.items.length > 0 && (
-                <div className="rounded-lg bg-gray-50 p-4 space-y-2">
-                  <div className="flex justify-between text-sm">
-                    <span className="text-gray-600">Subtotal</span>
-                    <span className="font-medium">Rp {subtotal.toLocaleString('id-ID')}</span>
-                  </div>
-                  <div className="flex justify-between items-center text-sm">
-                    <span className="text-gray-600">Diskon Faktur</span>
-                    <input type="number" min="0" value={form.discount} onChange={(e) => setForm({ ...form, discount: parseInt(e.target.value) || 0 })} className="w-32 rounded border border-gray-300 px-2 py-1 text-right text-sm" />
-                  </div>
-                  <div className="flex justify-between items-center text-sm">
-                    <span className="text-gray-600">Pajak / PPN</span>
-                    <input type="number" min="0" value={form.tax} onChange={(e) => setForm({ ...form, tax: parseInt(e.target.value) || 0 })} className="w-32 rounded border border-gray-300 px-2 py-1 text-right text-sm" />
-                  </div>
-                  <div className="flex justify-between border-t pt-2 text-lg font-bold">
-                    <span>TOTAL</span>
-                    <span className="text-blue-700">Rp {total.toLocaleString('id-ID')}</span>
-                  </div>
-                </div>
+                <DocumentTotals data-purchase-invoice-total-summary className="grid" subtotal={subtotal} discount={form.discount} onDiscountChange={discount => setForm(current => ({ ...current, discount }))} tax={form.tax} onTaxChange={tax => setForm(current => ({ ...current, tax }))} total={total} />
               )}
 
               <div>

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { transformSync } from 'esbuild';
+import { readWorkOrderSources } from './helpers/work-order-sources.mjs';
 
 const root = new URL('../', import.meta.url);
 const source = path => readFileSync(new URL(path, root), 'utf8');
@@ -152,7 +153,7 @@ test('update deadline memeriksa cabang pada row terkunci lalu rollback dengan 40
 });
 
 test('semua pintu masuk Dikerjakan meminta estimasi dan tabel memakai kolom Perhatian', () => {
-  const workOrders = source('src/pages/WorkOrders.tsx');
+  const workOrders = readWorkOrderSources();
   const timeline = source('src/pages/WorkOrderTimeline.tsx');
   const context = source('src/context/AppContext.tsx');
   assert.match(workOrders, /Estimasi Pekerjaan/);
@@ -163,7 +164,7 @@ test('semua pintu masuk Dikerjakan meminta estimasi dan tabel memakai kolom Perh
   assert.match(timeline, /Estimasi lama pekerjaan/);
   assert.match(context, /estimatedDurationMinutes/);
   assert.match(context, /Estimasi lama pekerjaan wajib diisi/);
-  assert.match(workOrders, /key: 'attention', label: 'Perhatian'/);
+  assert.match(source('src/pages/work-orders/workOrderListColumns.ts'), /key: 'attention', label: 'Perhatian'/);
   assert.match(workOrders, /Dikerjakan Terlambat/);
   assert.match(workOrders, /issue === 'same' && canStartReturnWork\(sourceWO\)/);
   assert.match(workOrders, /estimatedDurationMinutes = Math\.round\(Number\(entered\) \* 60\)[\s\S]*?estimatedDurationMinutes < 15 \|\| estimatedDurationMinutes > 1440/);

@@ -1,72 +1,64 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
-import { buildSync, transformSync } from 'esbuild';
-import React from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
+import { loadComponent, render } from './helpers/render-component.mjs';
 
-const require = createRequire(import.meta.url);
-const page = readFileSync(new URL('../src/pages/WorkOrders.tsx', import.meta.url), 'utf8');
-const numberCell = page.slice(page.indexOf("if (key === 'number') return ") + "if (key === 'number') return ".length, page.indexOf("if (key === 'date') return ")).trim().replace(/;$/, '');
-const wo = { id: 'WO-1', woNumber: 'WO-001', branchId: 'BR-1', status: 'Selesai', invoiceId: 'INV-1', invoiceNumber: 'C262027' };
-const data = { branches: [{ id: 'BR-1', name: 'CABANG PALU' }], invoices: [] };
-const stampPath = new URL('../src/components/WorkOrderPaidStamp.tsx', import.meta.url);
-const stampModule = { exports: {} };
-const stampCode = buildSync({ entryPoints: [fileURLToPath(stampPath)], bundle: true, write: false, platform: 'node', format: 'cjs', packages: 'external', jsx: 'automatic' }).outputFiles[0].text;
-new Function('require', 'module', 'exports', stampCode)(require, stampModule, stampModule.exports);
-const WorkOrderPaidStamp = stampModule.exports.default;
-const statusSource = readFileSync(new URL('../src/lib/workOrderStatus.ts', import.meta.url), 'utf8');
-const statusCode = transformSync(statusSource, { loader: 'ts', format: 'esm' }).code;
-const { isTransferredWorkOrder, workOrderDocumentStatus } = await import(`data:text/javascript;base64,${Buffer.from(statusCode).toString('base64')}`);
+// Merender komponen daftar WO yang sebenarnya (desktop: sel No. WO; HP: kartu ringkasan).
+const WorkOrderDesktopTable = await loadComponent('src/pages/work-orders/WorkOrderDesktopTable.tsx');
+const WorkOrderMobileList = await loadComponent('src/pages/work-orders/WorkOrderMobileList.tsx');
+
+const wo = { id: 'WO-1', woNumber: 'WO-001', branchId: 'BR-1', status: 'Selesai', invoiceId: 'INV-1', invoiceNumber: 'C262027',
+  date: '2026-09-25', customerName: 'Pelanggan', plateNumber: '', vehicleInfo: '', total: 100, services: [] };
+const branches = [{ id: 'BR-1', name: 'CABANG PALU' }];
 const paidInvoice = { id: 'INV-1', invoiceNumber: 'C262027', woId: 'WO-1', branchId: 'BR-1', total: 100, payment: 100, status: 'Lunas' };
-const mobileList = page.slice(page.indexOf('{/* Ringkasan WO mobile:'), page.indexOf('{/* Layout kartu lama'));
-const mobileHeader = mobileList.slice(mobileList.indexOf('<div className="flex items-start justify-between gap-3">'), mobileList.indexOf('<WorkOrderCustomerVehicleIdentity')).trim();
+const noop = () => {};
+const identity = workOrder => ({ title: workOrder.customerName, picName: '', phone: '', driverName: '', driverPhone: '', showPic: false });
+const shared = (workOrder, invoices) => ({
+  workOrders: [workOrder], data: { branches, invoices }, statusColors: {}, attentionByWorkOrderId: new Map(),
+  customerIdentityForWO: identity, hasPermission: () => true, canShowAdminRowActions: false, canEditWorkOrderInActiveBranch: () => true,
+  openWorkOrderStandard: noop, handleOpenModal: noop, handleDelete: noop,
+});
 
-function renderNumberCell(workOrder = wo, invoices = [], markup = numberCell) {
-    const code = transformSync(`export default function Cell({wo, data}) {
-    const key = 'number'; const openWorkOrderStandard = () => {}; const formatBusinessDate = value => value;
-    const statusColors = {}; const statusLabel = status => status;
-    return ${markup};
-  }`, { loader: 'tsx', jsx: 'automatic', format: 'cjs' }).code;
-  const module = { exports: {} };
-  new Function('require', 'module', 'exports', 'WorkOrderPaidStamp', 'isTransferredWorkOrder', 'workOrderDocumentStatus', code)(
-    require, module, module.exports, WorkOrderPaidStamp, isTransferredWorkOrder, workOrderDocumentStatus);
-  return renderToStaticMarkup(React.createElement(module.exports.default, { wo: workOrder, data: { ...data, invoices } }));
-}
+const renderDesktop = (workOrder = wo, invoices = []) => render(WorkOrderDesktopTable, {
+  ...shared(workOrder, invoices), columns: ['number'],
+  table: { isDesktop: true, order: ['number'], widths: { number: 190 }, sort: null, moveColumn: noop, toggleSort: noop, beginResize: noop, resetWidth: noop },
+  openCustomerPayments: noop, handleOpenInvoiceModal: noop, shareWorkOrderToWhatsApp: noop,
+});
+const renderMobile = (workOrder = wo, invoices = []) => render(WorkOrderMobileList, shared(workOrder, invoices));
+// Kepala kartu HP: nomor, tanggal, status, dan stempel (sebelum identitas pelanggan).
+const mobileHeader = html => html.slice(0, html.indexOf('Pelanggan'));
 
 test('desktop original number cell displays invoice once below branch', () => {
-  const html = renderNumberCell();
+  const html = renderDesktop();
   assert.match(html, /Faktur C262027/);
   assert.ok(html.indexOf('PALU') < html.indexOf('Faktur C262027'));
   assert.equal(html.match(/C262027/g)?.length, 1);
-  assert.doesNotMatch(renderNumberCell({ ...wo, invoiceId: undefined, invoiceNumber: undefined }), /Faktur/);
+  assert.doesNotMatch(renderDesktop({ ...wo, invoiceId: undefined, invoiceNumber: undefined }), /Faktur/);
 });
 
 test('desktop completed status has a LUNAS stamp only for confirmed fully paid invoice', () => {
-  const html = renderNumberCell(wo, [paidInvoice]);
+  const html = renderDesktop(wo, [paidInvoice]);
   assert.match(html, />LUNAS</);
   assert.ok(html.indexOf('Selesai') < html.indexOf('LUNAS'));
   for (const invoices of [[], [{ ...paidInvoice, payment: 0 }], [{ ...paidInvoice, payment: 50 }], [{ ...paidInvoice, status: 'Belum Lunas' }], [{ ...paidInvoice, total: 0, payment: 0 }], [{ ...paidInvoice, status: 'Batal' }], [{ ...paidInvoice, branchId: 'BR-2' }], [{ ...paidInvoice, id: 'OTHER' }]]) {
-    assert.doesNotMatch(renderNumberCell(wo, invoices), />LUNAS</);
+    assert.doesNotMatch(renderDesktop(wo, invoices), />LUNAS</);
   }
-  assert.doesNotMatch(renderNumberCell({ ...wo, status: 'Closed' }, [paidInvoice]), />LUNAS</);
-  assert.doesNotMatch(renderNumberCell({ ...wo, status: 'Proses' }, [paidInvoice]), />LUNAS</);
+  assert.doesNotMatch(renderDesktop({ ...wo, status: 'Closed' }, [paidInvoice]), />LUNAS</);
+  assert.doesNotMatch(renderDesktop({ ...wo, status: 'Proses' }, [paidInvoice]), />LUNAS</);
 });
 
 test('mobile adds paid stamp below status without duplicating its existing invoice badge', () => {
-  const html = renderNumberCell(wo, [paidInvoice], mobileHeader);
+  const html = mobileHeader(renderMobile(wo, [paidInvoice]));
   assert.match(html, />LUNAS</);
   assert.ok(html.indexOf('Selesai') < html.indexOf('LUNAS'));
-  assert.doesNotMatch(renderNumberCell(wo, [], mobileHeader), />LUNAS</);
-  assert.equal(mobileList.match(/Faktur /g)?.length, 1);
-  assert.match(mobileList, /\{branchName\}<\/span>\s*\{wo.invoiceId && <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-\[10px\] font-bold text-emerald-700">Faktur \{wo.invoiceNumber \|\| 'tersedia'\}/);
+  assert.doesNotMatch(mobileHeader(renderMobile(wo, [])), />LUNAS</);
+  const card = renderMobile();
+  assert.equal(card.match(/Faktur /g)?.length, 1);
+  assert.match(card, /PALU<\/span><span class="rounded-full bg-emerald-100 px-2 py-0\.5 text-\[10px\] font-bold text-emerald-700">Faktur C262027/);
 });
 
 test('a Lost Sales source keeps its status badge after a linked return on both layouts', () => {
-  for (const markup of [numberCell, mobileHeader]) {
-    assert.match(renderNumberCell({ ...wo, status: 'Closed', continuedToWoId: 'WO-2' }, [], markup), />Lost Sales</);
-    assert.match(renderNumberCell({ ...wo, status: 'Register', continuedToWoId: 'WO-2' }, [], markup), />Dilanjutkan</);
+  for (const renderLayout of [renderDesktop, workOrder => mobileHeader(renderMobile(workOrder))]) {
+    assert.match(renderLayout({ ...wo, status: 'Closed', continuedToWoId: 'WO-2' }, []), />Lost Sales</);
+    assert.match(renderLayout({ ...wo, status: 'Register', continuedToWoId: 'WO-2' }, []), />Dilanjutkan</);
   }
 });

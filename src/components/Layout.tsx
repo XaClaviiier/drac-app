@@ -59,7 +59,7 @@ import {
   MonitorCog,
   BookSearch,
 } from "lucide-react";
-import { Activity as ReactActivity, useState, useEffect, useLayoutEffect, useRef, type ReactElement } from "react";
+import { Activity as ReactActivity, Suspense, useState, useEffect, useLayoutEffect, useRef, type ReactElement } from "react";
 import { useApp } from "../context/AppContext";
 import { buildWorkOrderAttentionItems, countWorkOrderAttentionByKind } from "../lib/workOrderAttention";
 import { localDateKey } from "../lib/date";
@@ -69,10 +69,9 @@ import {
   clearFinishedSystemProcesses,
   readProcessQueue,
 } from "../lib/processQueue";
+import { createEditorGuardRegistry } from "../lib/editorGuardRegistry";
+import { EditorGuardProvider } from "../hooks/useUnsavedEditorGuard";
 
-type WorkOrderEditorGuardWindow = Window & {
-  __dracRequestCloseWorkOrderEditor?: () => Promise<boolean>;
-};
 
 function CrossedToolsIcon({ className = "" }: { className?: string }) {
   return (
@@ -662,9 +661,9 @@ export default function Layout() {
   }, [sidebarOpen]);
   const location = useLocation();
   const navigate = useNavigate();
+  const [editorGuard] = useState(createEditorGuardRegistry);
   const navigateWithEditorGuard = async (target: string) => {
-    const guard = (window as WorkOrderEditorGuardWindow).__dracRequestCloseWorkOrderEditor;
-    if (guard && !await guard()) return;
+    if (!await editorGuard.requestLeave('navigate')) return;
     navigate(target);
   };
   const {
@@ -755,8 +754,7 @@ export default function Layout() {
     const index = workspaceTabs.findIndex((tab) => tab.path === path);
     const remaining = workspaceTabs.filter((tab) => tab.path !== path);
     if (workspacePathFor(location.pathname) === path) {
-      const guard = (window as WorkOrderEditorGuardWindow).__dracRequestCloseWorkOrderEditor;
-      if (guard && !await guard()) return;
+      if (!await editorGuard.requestLeave('close-tab')) return;
       window.dispatchEvent(new CustomEvent("drac:workspace-tab-closing", { detail: { path } }));
       if (path === '/warehouse-transfers') clearTransferWorkspaces();
       const fallback =
@@ -1452,12 +1450,16 @@ export default function Layout() {
           className="app-page-scroll app-page-scroll--module-frame min-h-0 flex-1"
         >
           <div className="app-module-content">
+            <EditorGuardProvider registry={editorGuard}>
+            <Suspense fallback={<p className="px-4 py-6 text-sm text-gray-500" role="status">Memuat halaman…</p>}>
             {(invoiceActive || (invoiceTabOpen && lastInvoiceOutlet.current)) && (
               <ReactActivity key={currentUser?.id + ':' + currentBranchId} mode={invoiceActive ? 'visible' : 'hidden'}>
                 {invoiceActive ? outlet : lastInvoiceOutlet.current}
               </ReactActivity>
             )}
             {!invoiceActive && outlet}
+            </Suspense>
+            </EditorGuardProvider>
           </div>
         </main>
         {(

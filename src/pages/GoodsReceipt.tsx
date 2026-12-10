@@ -1,6 +1,7 @@
 import DocumentTabBar from '../components/DocumentTabBar';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { PackageCheck, Plus, Search, Edit, Trash2, X, Save, CheckCircle2, AlertCircle, Package, Eye, ReceiptText, ArrowRight, Printer, RefreshCw, List } from 'lucide-react';
+import DocumentTotals from '../components/document/DocumentTotals';
 import { useApp } from '../context/AppContext';
 import type { GoodsReceipt, GoodsReceiptItem, PurchaseInvoice, PurchaseInvoiceItem } from '../types';
 import { useNavigate } from 'react-router-dom';
@@ -1069,24 +1070,7 @@ export default function GoodsReceiptPage({ mode = 'receipt', visible = true, tab
               </div>
 
               {/* Totals */}
-              <div className="rounded-lg bg-gray-50 p-4 space-y-2">
-                <div className="flex justify-between text-sm">
-                  <span className="text-gray-600">Subtotal</span>
-                  <span className="font-medium">Rp {invSubtotal.toLocaleString('id-ID')}</span>
-                </div>
-                <div className="flex justify-between items-center text-sm">
-                  <span className="text-gray-600">Diskon Faktur</span>
-                  <input type="number" min="0" value={invoiceForm.discount} onChange={(e) => setInvoiceForm({ ...invoiceForm, discount: parseInt(e.target.value) || 0 })} className="w-32 rounded border border-gray-300 px-2 py-1 text-right text-sm" />
-                </div>
-                <div className="flex justify-between items-center text-sm">
-                  <span className="text-gray-600">Pajak / PPN</span>
-                  <input type="number" min="0" value={invoiceForm.tax} onChange={(e) => setInvoiceForm({ ...invoiceForm, tax: parseInt(e.target.value) || 0 })} className="w-32 rounded border border-gray-300 px-2 py-1 text-right text-sm" />
-                </div>
-                <div className="flex justify-between border-t pt-2 text-lg font-bold">
-                  <span>TOTAL</span>
-                  <span className="text-blue-700">Rp {invTotal.toLocaleString('id-ID')}</span>
-                </div>
-              </div>
+              <DocumentTotals data-receipt-invoice-total-summary className="grid" subtotal={invSubtotal} discount={invoiceForm.discount} onDiscountChange={discount => setInvoiceForm(current => ({ ...current, discount }))} tax={invoiceForm.tax} onTaxChange={tax => setInvoiceForm(current => ({ ...current, tax }))} total={invTotal} />
 
               {/* Notes */}
               <div>

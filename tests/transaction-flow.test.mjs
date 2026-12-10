@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
+import { readWorkOrderSources } from './helpers/work-order-sources.mjs';
 const source = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 
 test('pembuatan faktur berjalan atomik, memilih gudang, dan mengizinkan stok minus', () => {
@@ -32,17 +33,12 @@ test('faktur dari WO menerima pembayaran awal sebagian dan menolak kelebihan bay
   assert.match(endpoint, /\$recordInitialCustomerPayment\(\$pdo,[\s\S]*\$transferPayment,'Transfer'/);
 });
 
-test('faktur dari WO memilih gudang per barang dan memperingatkan stok negatif', () => {
+test('faktur dari WO hanya lewat modul Faktur; server mengizinkan stok negatif', () => {
   const page = source('src/pages/WorkOrders.tsx');
   const endpoint = source('api/endpoints/sales-invoices.php');
-  assert.match(page, /invoiceItemWarehouses/);
-  assert.match(page, /Gudang Pengeluaran Stok/);
-  assert.match(page, /Butuh \{line\.service\.qty\}/);
-  assert.match(page, /invoiceHasStockShortage/);
-  assert.match(page, /AKAN NEGATIF/);
-  assert.match(page, /saldo gudang akan tercatat negatif/);
-  assert.doesNotMatch(page, /disabled=\{isCreatingInvoice\|\|invoiceHasStockShortage/);
-  assert.match(page, /createInvoiceFromWO\([^;]+invoiceItems/s);
+  // Modal faktur di halaman WO tidak pernah bisa terbuka (dihapus 2026-12-10, keputusan Owner).
+  assert.doesNotMatch(page, /invoiceWO|handleCreateInvoice|invoiceItemWarehouses|createInvoiceFromWO/);
+  assert.match(page, /window\.location\.assign\(`\/invoices\?woId=\$\{encodeURIComponent\(wo\.id\)\}`\)/);
   assert.match(endpoint, /prepareSalesStockItems/);
   assert.match(endpoint, /adjustWarehouseStockAllowNegative\([^;]+-\(int\)\$service\['qty'\]/s);
   assert.doesNotMatch(endpoint, /Stok \{\$requirement\['code'\]\} - \{\$requirement\['name'\]\}/);
@@ -544,7 +540,7 @@ test('tanda terima barang dapat disimpan sebagai gambar, dibagikan, dan dicetak 
 
 test('daftar Order Kerja memakai kepadatan desktop dan field standar Accurate', () => {
   const layout = source('src/components/Layout.tsx');
-  const page = source('src/pages/WorkOrders.tsx');
+  const page = readWorkOrderSources();
   const styles = source('src/index.css');
   const workspace = source('src/styles/workspace.css');
   assert.match(layout, /lg:h-12 lg:py-1/);
@@ -580,14 +576,16 @@ test('daftar Order Kerja memakai kepadatan desktop dan field standar Accurate', 
 });
 
 test('filter daftar WO memakai rentang tanggal di luar menu filter', () => {
-  const page = source('src/pages/WorkOrders.tsx');
-  assert.match(page, /Tanggal awal Order Kerja/);
-  assert.match(page, /Tanggal akhir Order Kerja/);
-  assert.match(page, /absolute right-0 top-\[calc\(100%\+6px\)\] z-40 w-\[min\(360px,calc\(100vw-16px\)\)\]/);
-  assert.match(page, /ActiveFilterResetButton active=\{activeFilterCount > 0\} onReset=\{resetWorkOrderFilters\}/);
-  assert.match(page, /to: dateTo \|\| dateFrom/);
-  const toolbar = page.slice(page.indexOf('{\/\* Filters \*\/}'), page.indexOf('<div className="hidden px-3 py-0.5">'));
-  const filterPanel = toolbar.slice(toolbar.indexOf('Filter Order Kerja'), toolbar.indexOf('</div>}\n          </div>'));
+  // Toolbar daftar WO kini komponen sendiri (src/pages/work-orders/WorkOrderListToolbar.tsx).
+  const toolbar = source('src/pages/work-orders/WorkOrderListToolbar.tsx');
+  assert.match(source('src/pages/WorkOrders.tsx'), /<WorkOrderListToolbar/);
+  assert.match(toolbar, /Tanggal awal Order Kerja/);
+  assert.match(toolbar, /Tanggal akhir Order Kerja/);
+  assert.match(toolbar, /absolute right-0 top-\[calc\(100%\+6px\)\] z-40 w-\[min\(360px,calc\(100vw-16px\)\)\]/);
+  assert.match(toolbar, /ActiveFilterResetButton active=\{activeFilterCount > 0\} onReset=\{resetWorkOrderFilters\}/);
+  assert.match(source('src/lib/workOrderListFilter.ts'), /to: dateTo \|\| dateFrom/);
+  const filterPanel = toolbar.slice(toolbar.indexOf('Filter Order Kerja'), toolbar.indexOf('Terapkan Filter'));
+  assert.ok(filterPanel.length > 0, 'panel filter ditemukan');
   assert.doesNotMatch(filterPanel, /Tanggal|Dari Tanggal|Sampai Tanggal/);
   assert.doesNotMatch(toolbar, /Status: Semua/);
   assert.doesNotMatch(toolbar, /Tanggal: Semua/);
@@ -615,7 +613,7 @@ test('semua daftar utama memakai tombol X Clear Filter hanya saat filter aktif',
   assert.match(resetButton, /title="Clear Filter"/);
   assert.match(resetButton, /aria-label="Clear Filter"/);
   [
-    'src/pages/WorkOrders.tsx',
+    'src/pages/work-orders/WorkOrderListToolbar.tsx',
     'src/pages/SalesInvoice.tsx',
     'src/pages/CustomerPayments.tsx',
     'src/components/InventoryList.tsx',
@@ -713,12 +711,13 @@ test('kolom desktop WO dan Faktur dapat diurutkan dipindah dan diubah lebarnya',
   assert.match(shared, /current\.direction === 'asc'[\s\S]*?direction: 'desc'[\s\S]*?: null/);
   assert.match(shared, /localStorage\.setItem\(storageKey/);
   assert.match(shared, /fixedRightKeys\.includes\(source\) \|\| fixedRightKeys\.includes\(target\)/);
-  assert.match(workOrders, /WORK_ORDER_SORTABLE_COLUMNS[^\n]*'number'[^\n]*'date'[^\n]*'customer'[^\n]*'total'[^\n]*'createdBy'[^\n]*'attention'/);
-  assert.doesNotMatch(workOrders, /WORK_ORDER_SORTABLE_COLUMNS[^\n]*'services'/);
+  const workOrderColumns = source('src/pages/work-orders/workOrderListColumns.ts');
+  assert.match(workOrderColumns, /WORK_ORDER_SORTABLE_COLUMNS[^\n]*'number'[^\n]*'date'[^\n]*'customer'[^\n]*'total'[^\n]*'createdBy'[^\n]*'attention'/);
+  assert.doesNotMatch(workOrderColumns, /WORK_ORDER_SORTABLE_COLUMNS[^\n]*'services'/);
   assert.match(invoices, /SALES_INVOICE_SORTABLE_COLUMNS[^\n]*'date'[^\n]*'number'[^\n]*'customer'[^\n]*'attention'[^\n]*'total'[^\n]*'branch'/);
   assert.doesNotMatch(invoices, /SALES_INVOICE_SORTABLE_COLUMNS[^\n]*'actions'/);
   assert.match(invoices, /key: 'attention', label: 'Perhatian'/);
-  assert.match(workOrders, /Reset Urutan &amp; Lebar/);
+  assert.match(source('src/pages/work-orders/WorkOrderColumnPicker.tsx'), /Reset Urutan &amp; Lebar/);
   assert.match(invoices, /Reset Urutan &amp; Lebar/);
 });
 
@@ -774,14 +773,14 @@ test('Teknisi dapat menyimpan layanan dan melanjutkan Register menjadi Dikerjaka
   assert.match(workOrders, /currentUserIsTechnician \? currentUser\?\.id \|\| '' : ''/);
   assert.match(context, /nextStatus === 'Proses' && !wo\.technicianId && currentUserIsTechnician/);
   assert.match(workOrders, /const latest = data\.workOrders\.find\(\(workOrder\) => workOrder\.id === detailWO\.id\)/);
-  assert.match(workOrders, /onClick=\{\(\) => requestStartProcessing\(detailWO\)\}/);
-  assert.match(workOrders, /formData\.services\.length > 0 && validBillingTotal\(totalServices, formData\.billingTreatment\)/);
+  assert.match(readWorkOrderSources(), /onClick=\{\(\) => requestStartProcessing\(detailWO\)\}/);
+  assert.match(readWorkOrderSources(), /formData\.services\.length > 0 && validBillingTotal\(totalServices, formData\.billingTreatment\)/);
   assert.match(workOrders, /diagnosisSubmitAction\.current = 'process'/);
-  assert.match(workOrders, />\s*Dikerjakan\s*<\/button>/);
+  assert.match(readWorkOrderSources(), />\s*Dikerjakan\s*<\/button>/);
 });
 
 test('form WO memakai header Accurate, keluhan multi pilih, dan tab dokumen samping', () => {
-  const page = source('src/pages/WorkOrders.tsx');
+  const page = readWorkOrderSources();
   const complaints = source('src/components/ComplaintMultiSelect.tsx');
   const tabs = source('src/components/AccurateDocumentSideTabs.tsx');
   assert.match(page, /Pelanggan <span className="text-red-500">\*<\/span>/);
@@ -794,8 +793,8 @@ test('form WO memakai header Accurate, keluhan multi pilih, dan tab dokumen samp
   assert.doesNotMatch(page, /<span>Cabang: <strong className="text-gray-900">\{data\.branches\.find\(branch/);
   assert.match(page, /ariaLabel="Aksi Work Order"/);
   assert.match(page, /lg:pr-\[104px\]/);
-  assert.match(page, /bottom-4 right-4 top-4/);
-  assert.match(page, /\[&>button:first-child\]:mb-1\.5/);
+  // Kelas posisi rail kini di ui.documentRail (dikunci di tests/document-sheet.test.mjs).
+  assert.match(page, /className=\{ui\.documentRail\}/);
   assert.match(page, /const openWorkOrderStandard = \(wo: WorkOrder\)/);
   assert.match(page, /const workOrderViewOnly = explicitWorkOrderViewOnly\s*\|\|\s*Boolean\(editingWO && !canEditWorkOrderInActiveBranch\(editingWO\)\)/);
   assert.match(page, /handleOpenModal\(wo, true\)/);
@@ -803,12 +802,11 @@ test('form WO memakai header Accurate, keluhan multi pilih, dan tab dokumen samp
   assert.doesNotMatch(page, /EDIT PEKERJAAN \{editingWO\.woNumber\}/);
   assert.doesNotMatch(page, /Edit Registrasi WO/);
   assert.doesNotMatch(page, />\s*Edit Data Registrasi\s*</);
-  assert.match(page, /bottom-4 right-4 top-4 z-50 hidden gap-1\.5 lg:flex \[&>button:first-child\]:mb-1\.5 \[&>div\]:mt-1\.5/);
   assert.match(page, /Terjadi Permasalahan pada Pemrosesan/);
   assert.match(page, /id="active-wo-conflict-title"/);
   assert.match(page, /max-w-\[520px\]/);
   assert.match(page, /grid-cols-\[76px_minmax\(0,1fr\)\]/);
-  assert.match(page, /bg-\[#0b3265\]/);
+  assert.match(page, /bg-\[var\(--app-dialog-header\)\]/);
   assert.match(page, /navigator\.clipboard\.writeText\(conflictSummary\)/);
   assert.match(page, /Lanjutkan di Cabang Ini/);
   assert.match(page, /activeWorkOrderActionLabel\(conflict, sameBranch\)/);
@@ -839,7 +837,7 @@ test('form WO memakai header Accurate, keluhan multi pilih, dan tab dokumen samp
   assert.match(page, /aria-label="Tambah kontak"/);
   assert.doesNotMatch(page, />Kontak kunjungan</);
   assert.doesNotMatch(page, /Kontak utama otomatis digunakan/);
-  assert.match(page, /AccurateDocumentSideTabs active=\{documentTab\}/);
+  assert.match(page, /tabs=\{\{ active: documentTab, onChange: setDocumentTab/);
   assert.match(page, /Register WO terlebih dahulu untuk menambah barang\/jasa/);
   assert.match(complaints, /Ketik bebas lalu tekan Enter/);
   assert.match(complaints, /aria-label="Buka pilihan keluhan"/);
@@ -865,7 +863,7 @@ test('form WO memakai header Accurate, keluhan multi pilih, dan tab dokumen samp
   assert.match(source('src/components/VehiclePicker.tsx'), /\.filter\(Boolean\)\.join\(' '\)/);
   assert.doesNotMatch(source('src/components/VehiclePicker.tsx'), /Badge kendaraan terpilih/);
   assert.match(complaints, /event\.currentTarget\.contains\(event\.relatedTarget as Node \| null\)/);
-  assert.match(source('src/pages/WorkOrders.tsx'), /onVehicleSelect=\{handleVehicleSelect\}/);
+  assert.match(readWorkOrderSources(), /onVehicleSelect=\{handleVehicleSelect\}/);
   assert.doesNotMatch(source('src/components/CustomerPicker.tsx'), />\{customer\.customerCode\}<\/span>/);
   assert.match(complaints, /Hapus keluhan \$\{entry\}/);
   assert.match(complaints, /entries\.join\(', '\)/);
@@ -895,8 +893,8 @@ test('form WO memakai header Accurate, keluhan multi pilih, dan tab dokumen samp
   const workOrders = source('src/pages/WorkOrders.tsx');
   assert.match(workOrders, /useAccurateDocumentCanvas\(showModal\)/);
   assert.match(workOrders, /\$\{ui\.childBar\} \$\{showModal \? '!hidden lg:!flex' : ''\}/);
-  assert.match(workOrders, /\$\{ui\.childBar\} !static !z-20 lg:!hidden/);
-  assert.match(workOrders, /aria-label="Kembali ke daftar Order Kerja"/);
+  assert.match(readWorkOrderSources(), /\$\{ui\.childBar\} !static !z-20 lg:!hidden/);
+  assert.match(readWorkOrderSources(), /aria-label="Kembali ke daftar Order Kerja"/);
   assert.match(source('src/pages/SalesInvoice.tsx'), /useAccurateDocumentCanvas\(showModal\)/);
   assert.match(source('src/pages/ItemsAndServices.tsx'), /useAccurateDocumentCanvas\(showItemModal\)/);
   assert.match(complaints, /app-combobox-field/);
@@ -911,37 +909,35 @@ test('tombol Proses WO tetap terpisah dari Simpan dan WO tidak menampilkan tombo
   const invoices = source('src/pages/SalesInvoice.tsx');
   assert.match(standards, /documentAction: 'inline-flex h-9 w-\[104px\]/);
   assert.doesNotMatch(workOrders, />Ambil <span/);
-  assert.match(workOrders, /disabled title="Register WO terlebih dahulu" className=\{ui\.documentAction\}>Proses/);
-  assert.match(workOrders, /data-wo-mobile-process/);
-  assert.match(workOrders, /data-wo-status-lamp/);
-  assert.match(workOrders, /data-wo-mobile-status-lamp/);
+  assert.match(readWorkOrderSources(), /disabled title="Register WO terlebih dahulu" className=\{ui\.documentAction\}>Proses/);
+  assert.match(readWorkOrderSources(), /data-wo-mobile-process/);
+  assert.match(readWorkOrderSources(), /data-wo-status-lamp/);
+  assert.match(readWorkOrderSources(), /data-wo-mobile-status-lamp/);
   assert.match(workOrders, /const statusLampColors: Record<string, string>/);
-  assert.match(workOrders, /editingWO\.status === 'Closed'[\s\S]*?Tindak Lanjut Lost Sales/);
+  assert.match(readWorkOrderSources(), /editingWO\.status === 'Closed'[\s\S]*?Tindak Lanjut Lost Sales/);
   assert.match(invoices, /disabled title="Simpan faktur terlebih dahulu" className=\{ui\.documentAction\}>Proses/);
-  assert.ok((workOrders.match(/ui\.documentAction/g) || []).length >= 2);
+  assert.ok((readWorkOrderSources().match(/ui\.documentAction/g) || []).length >= 2);
   assert.ok((invoices.match(/ui\.documentAction/g) || []).length >= 4);
-  assert.match(workOrders, /data-wo-inline-actions className="hidden items-center justify-end gap-1\.5 lg:col-span-3 lg:col-start-5 lg:row-start-2 lg:flex"/);
+  assert.match(readWorkOrderSources(), /data-wo-inline-actions className="hidden items-center justify-end gap-1\.5 lg:col-span-3 lg:col-start-5 lg:row-start-2 lg:flex"/);
 });
 
 test('kanvas rincian WO memakai tabel kontras dan ringkasan total bergaya Accurate', () => {
   const workOrders = source('src/pages/WorkOrders.tsx');
   assert.match(workOrders, /work-order-entry-form[^>]*lg:bg-\[var\(--app-canvas\)\]/);
   assert.match(workOrders, /data-wo-document-shell/);
-  assert.match(workOrders, /relative min-h-0 bg-white sm:min-h-\[320px\] lg:ml-10 lg:border lg:border-gray-400 lg:bg-white lg:shadow-/);
-  assert.match(workOrders, /data-wo-items-table/);
+  assert.match(readWorkOrderSources(), /<DocumentSheet data-wo-document-shell className="min-h-0 sm:min-h-\[320px\]"/);
+  assert.match(readWorkOrderSources(), /data-wo-items-table/);
   assert.match(workOrders, /const \[showQuickServices, setShowQuickServices\] = useState\(false\)/);
   assert.doesNotMatch(workOrders, /dokterac_wo_quick_services/);
   assert.match(workOrders, /const handleOpenModal = \(wo\?: WorkOrder, servicesOnly = false, viewOnly = false\) => \{\s+setShowQuickServices\(false\)/);
-  assert.match(workOrders, /lg:min-h-\[calc\(100dvh-520px\)\]/);
-  assert.match(workOrders, /min-height:820px/);
-  assert.match(workOrders, /border-gray-400 bg-white shadow-\[0_2px_7px_rgba\(15,23,42,0\.18\)\]/);
-  assert.match(workOrders, /data-wo-total-summary/);
-  assert.match(workOrders, /mt-2 hidden w-full max-w-\[700px\]/);
+  assert.match(readWorkOrderSources(), /lg:min-h-\[calc\(100dvh-520px\)\]/);
+  assert.match(readWorkOrderSources(), /min-height:820px/);
+  assert.match(readWorkOrderSources(), /border-gray-400 bg-white shadow-\[0_2px_7px_rgba\(15,23,42,0\.18\)\]/);
+  assert.match(readWorkOrderSources(), /data-wo-total-summary/);
+  assert.match(readWorkOrderSources(), /mt-2 hidden w-full max-w-\[700px\]/);
   assert.doesNotMatch(workOrders, /lg:fixed lg:bottom-3 lg:right-\[120px\] lg:z-30/);
-  assert.match(workOrders, />Sub Total</);
-  assert.match(workOrders, />Diskon</);
-  assert.match(workOrders, />Total</);
-  assert.match(workOrders, /Rp \{totalServices\.toLocaleString\('id-ID'\)\}/);
+  // Label Sub Total / Diskon / Total kini ada di DocumentTotals (tests/document-totals.test.mjs).
+  assert.match(readWorkOrderSources(), /<DocumentTotals data-wo-total-summary[^>]*subtotal=\{totalServices\} discount=\{0\} total=\{totalServices\}/);
 });
 
 test('tab samping WO menyatu satu piksel dengan lembar dokumen putih', () => {
@@ -960,33 +956,36 @@ test('kanvas WO saat baru, dibuka, dan diedit selalu mulai dari tampilan baku Ri
   assert.ok((workOrders.match(/setDocumentTab\(DEFAULT_WORK_ORDER_DOCUMENT_TAB\)/g) || []).length >= 2);
   assert.doesNotMatch(workOrders, /Pelanggan dan kendaraan sudah teregister/);
   assert.doesNotMatch(workOrders, /Pekerjaan \/ Layanan WO/);
-  assert.match(workOrders, />Koreksi Customer\/Kendaraan</);
+  assert.match(readWorkOrderSources(), />Koreksi Customer\/Kendaraan</);
 });
 
 test('panel Favorit WO langsung tertutup saat kehilangan fokus', () => {
   const workOrders = source('src/pages/WorkOrders.tsx');
   assert.match(workOrders, /const quickServicesRef = useRef<HTMLDivElement \| null>\(null\)/);
-  assert.match(workOrders, /document\.addEventListener\('pointerdown', closeWhenFocusLeaves\)/);
-  assert.match(workOrders, /document\.addEventListener\('focusin', closeWhenFocusLeaves\)/);
-  assert.match(workOrders, /event\.key === 'Escape'/);
-  assert.match(workOrders, /<div ref=\{quickServicesRef\} className="relative z-20 mb-3 sm:mb-4">/);
+  // Listener tutup panel kini di hook bersama src/hooks/useDismissOnOutside.ts.
+  const dismiss = source('src/hooks/useDismissOnOutside.ts');
+  assert.match(workOrders, /useDismissOnOutside\(showQuickServices, quickServicesRef, \(\) => setShowQuickServices\(false\)\)/);
+  assert.match(dismiss, /document\.addEventListener\('pointerdown', closeWhenFocusLeaves\)/);
+  assert.match(dismiss, /document\.addEventListener\('focusin', closeWhenFocusLeaves\)/);
+  assert.match(dismiss, /event\.key === 'Escape'/);
+  assert.match(readWorkOrderSources(), /<div ref=\{quickServicesRef\} className="relative z-20 mb-3 sm:mb-4">/);
 });
 
 test('WO tanpa layanan tetap menampilkan tabel rincian penuh dan panel total', () => {
   const workOrders = source('src/pages/WorkOrders.tsx');
   assert.doesNotMatch(workOrders, /formData\.services\.length > 0 \|\| !editingWO \? \(/);
-  assert.match(workOrders, /data-wo-items-table/);
-  assert.match(workOrders, /Belum ada layanan atau barang\./);
-  assert.match(workOrders, /data-wo-total-summary/);
+  assert.match(readWorkOrderSources(), /data-wo-items-table/);
+  assert.match(readWorkOrderSources(), /Belum ada layanan atau barang\./);
+  assert.match(readWorkOrderSources(), /data-wo-total-summary/);
 });
 
 test('tampilan WO kembali ke kanvas 4d59431 tanpa mengubah alur transaksi', () => {
   const workOrders = source('src/pages/WorkOrders.tsx');
   assert.match(workOrders, /showModal && \(/);
-  assert.match(workOrders, /<thead className="bg-\[var\(--app-table-head\)\] text-xs uppercase text-white">/);
+  assert.match(readWorkOrderSources(), /<thead className="bg-\[var\(--app-table-head\)\] text-xs uppercase text-white">/);
   assert.match(workOrders, /diagnosisMode && editingWO \? \(\s*<div className="space-y-3">/);
   assert.doesNotMatch(workOrders, /formData\.services\.length > 0 \|\| !editingWO \?/);
-  assert.match(workOrders, /data-wo-items-table/);
+  assert.match(readWorkOrderSources(), /data-wo-items-table/);
   assert.doesNotMatch(workOrders, /editingWO && !isAutoRegisteredDraft \? 'mb-3'/);
   assert.match(workOrders, /editingWO && diagnosisMode && <div className="grid items-stretch justify-end gap-3/);
   assert.match(workOrders, /documentTab === 'info'/);
@@ -994,8 +993,8 @@ test('tampilan WO kembali ke kanvas 4d59431 tanpa mengubah alur transaksi', () =
 });
 
 test('daftar WO selalu menampilkan nama cabang pada desktop dan HP', () => {
-  const page = source('src/pages/WorkOrders.tsx');
-  assert.match(page, /label: 'No\. WO \/ Status \/ Cabang'/);
+  const page = readWorkOrderSources();
+  assert.match(source('src/pages/work-orders/workOrderListColumns.ts'), /label: 'No\. WO \/ Status \/ Cabang'/);
   assert.match(page, /<span className="mt-0\.5 block text-xs font-semibold text-gray-500">\{data\.branches\.find\(b => b\.id === wo\.branchId\)\?\.name\.replace\('CABANG ', ''\) \|\| wo\.branchId\}<\/span>/);
   assert.doesNotMatch(page, /wo\.transactionTime \? wo\.transactionTime\.slice\(0, 5\) : '—'\} · \{data\.branches\.find/);
   assert.match(page, /const branchName = data\.branches\.find\(branch => branch\.id === wo\.branchId\)\?\.name\.replace\('CABANG ', ''\) \|\| wo\.branchId;/);
@@ -1007,17 +1006,24 @@ test('daftar WO selalu menampilkan nama cabang pada desktop dan HP', () => {
 test('seluruh notifikasi dan konfirmasi WO memakai modal Accurate, bukan dialog bawaan browser', () => {
   const page = source('src/pages/WorkOrders.tsx');
   const dialog = source('src/components/AccurateNotificationDialog.tsx');
+  // Notifikasi/konfirmasi/isian WO berasal dari hook bersama src/hooks/useAccurateDialogs.tsx.
+  const accurateDialogs = source('src/hooks/useAccurateDialogs.tsx');
+  assert.match(page, /useAccurateDialogs\(\)/);
   assert.doesNotMatch(page, /window\.(alert|confirm|prompt)\s*\(/);
-  assert.match(page, /const showAccurateNotice = \(message: string/);
-  assert.match(page, /const askAccurateConfirmation = \(options:/);
-  assert.match(page, /const askAccurateText = \(options:/);
+  assert.doesNotMatch(accurateDialogs, /window\.(alert|confirm|prompt)\s*\(/);
+  assert.match(accurateDialogs, /const showAccurateNotice = \(message: string/);
+  assert.match(accurateDialogs, /const askAccurateConfirmation = \(options:/);
+  assert.match(accurateDialogs, /const askAccurateText = \(options:/);
   assert.match(page, /const requestCloseEditor = async \(\): Promise<boolean> =>/);
   assert.match(page, /title: editingWO \? `Tutup \$\{editingWO\.woNumber\}` : 'Tutup Data Baru'/);
   assert.match(page, /message: editingWO[\s\S]*?: 'Data yang belum disimpan akan hilang\. Tutup Data Baru sekarang\?',[\s\S]*?confirmLabel: 'Tutup',[\s\S]*?cancelLabel: 'Batal'/);
-  assert.match(page, /setDeleteDialogWO\(wo\)/);
-  assert.match(page, /const confirmDeleteWorkOrder = async \(\) =>/);
-  assert.match(page, /title="Konfirmasi Penghapusan"[\s\S]*?confirmLabel="Hapus"[\s\S]*?cancelLabel="Batal"/);
-  assert.match(page, /title=\{deleteNotice\?\.title \|\| 'Terjadi Permasalahan pada Pemrosesan'\}/);
+  // Dialog hapus WO berasal dari hook src/pages/work-orders/useWorkOrderDelete.tsx.
+  const deleteDialogs = source('src/pages/work-orders/useWorkOrderDelete.tsx');
+  assert.match(page, /\{deleteDialogs\}/);
+  assert.match(deleteDialogs, /setDeleteDialogWO\(wo\)/);
+  assert.match(deleteDialogs, /const confirmDeleteWorkOrder = async \(\) =>/);
+  assert.match(deleteDialogs, /title="Konfirmasi Penghapusan"[\s\S]*?confirmLabel="Hapus"[\s\S]*?cancelLabel="Batal"/);
+  assert.match(deleteDialogs, /title=\{deleteNotice\?\.title \|\| 'Terjadi Permasalahan pada Pemrosesan'\}/);
   assert.match(dialog, /role="dialog" aria-modal="true"/);
   assert.match(dialog, /bg-\[#0d3264\]/);
   assert.match(dialog, /inputLabel && onInputChange/);
@@ -1029,7 +1035,7 @@ test('Semua Cabang menampilkan seluruh WO yang sudah dibatasi oleh server', () =
   assert.match(page, /const branchScopedWorkOrders = useMemo/);
   assert.match(page, /isAllBranchDropdown\s*\? data\.workOrders\s*:\s*data\.workOrders\.filter/);
   assert.match(page, /buildWorkOrderAttentionItems\(\s*branchScopedWorkOrders/);
-  assert.match(page, /return branchScopedWorkOrders\s*\.filter/);
+  assert.match(page, /filterWorkOrderList\(branchScopedWorkOrders,/);
   assert.doesNotMatch(page, /activeBranchIds\.includes\(wo\.branchId\)/);
   assert.doesNotMatch(page, /activeBranchIds\.includes\(workOrder\.branchId\)/);
 });
@@ -1045,7 +1051,7 @@ test('sortir WO tersimpan tidak memakai statusLabel sebelum diinisialisasi', () 
 });
 
 test('data awal WO yang belum lengkap tampil sebagai arahan dan memfokuskan field pertama', () => {
-  const page = source('src/pages/WorkOrders.tsx');
+  const page = readWorkOrderSources();
   assert.match(page, /WO_ENTRY_GUIDANCE_ISSUES/);
   assert.match(page, /entryGuidanceOnly/);
   assert.match(page, /Lengkapi Data Servis/);
@@ -1054,7 +1060,7 @@ test('data awal WO yang belum lengkap tampil sebagai arahan dan memfokuskan fiel
   assert.match(page, /Isi Keluhan Pelanggan/);
   assert.match(page, /Tutup/);
   assert.match(page, /document\.querySelector<HTMLElement>\(selector\)\?\.focus\(\)/);
-  assert.match(page, /processingIssues\.length > 0 && !entryGuidanceOnly/);
+  assert.match(page, /guidanceOnly=\{entryGuidanceOnly\}/);
 });
 
 test('Daftar Laporan memakai katalog kategori Accurate yang padat dan responsif', () => {
@@ -1092,8 +1098,8 @@ test('form Faktur Penjualan mengikuti kerangka padat Data Baru Order Kerja', () 
   assert.match(page, />Pelanggan <span className="ml-1 text-red-500">\*<\/span>/);
   assert.match(page, />No\. Nota Fisik<\/label>/);
   assert.match(page, /className="flex justify-end gap-1 lg:col-span-2"/);
-  assert.match(page, /<AccurateDocumentSideTabs active=\{invoiceDocumentTab\}/);
-  assert.match(page, /ariaLabel="Bagian dokumen Faktur Penjualan"/);
+  assert.match(page, /tabs=\{\{ active: invoiceDocumentTab, onChange: setInvoiceDocumentTab/);
+  assert.match(page, /ariaLabel: 'Bagian dokumen Faktur Penjualan'/);
   assert.match(page, /data-invoice-document-shell/);
   assert.match(page, /data-invoice-items-table/);
   assert.match(page, /data-invoice-total-summary/);
@@ -1111,8 +1117,8 @@ test('detail Faktur Penjualan mengikuti kanvas dokumen dan tab samping baku WO',
   assert.match(page, /data-invoice-view-identity/);
   assert.match(page, /data-invoice-view-items/);
   assert.match(page, /data-invoice-view-total-summary/);
-  assert.match(page, /ariaLabel="Bagian detail Faktur Penjualan"/);
-  assert.match(page, /lg:ml-10 lg:border lg:border-gray-400/);
+  assert.match(page, /ariaLabel: 'Bagian detail Faktur Penjualan'/);
+  assert.match(page, /<DocumentSheet data-invoice-view-document-shell/);
   assert.match(page, /app-locked-field flex h-9 min-w-0 items-center rounded border border-gray-500 bg-white/);
   assert.match(page, /invoiceDocumentTab === 'details'/);
   assert.match(page, /invoiceDocumentTab === 'payment'/);
@@ -1123,7 +1129,7 @@ test('lonceng, filter, dan kolom Perhatian memakai aturan tindak lanjut WO yang 
   const rules = source('src/lib/workOrderAttention.ts');
   const layout = source('src/components/Layout.tsx');
   const mobileDashboard = source('src/components/MobileDashboard.tsx');
-  const workOrders = source('src/pages/WorkOrders.tsx');
+  const workOrders = readWorkOrderSources();
   const help = source('src/data/helpArticles.ts');
 
   assert.match(rules, /Register Mengambang/);
@@ -1144,15 +1150,16 @@ test('lonceng, filter, dan kolom Perhatian memakai aturan tindak lanjut WO yang 
   assert.match(workOrders, /Nonaktif — Selesai &amp; Lost Sales/);
   assert.match(workOrders, /<option value="attention">Butuh Tindakan<\/option>/);
   assert.match(workOrders, /<option value="overdue">Terlambat \/ Kritis<\/option>/);
-  assert.match(workOrders, /key: 'attention', label: 'Perhatian', locked: true/);
-  assert.doesNotMatch(workOrders, /key: 'status', label: 'Status'/);
-  assert.match(workOrders, /key: 'number', label: 'No\. WO \/ Status \/ Cabang'/);
-  assert.match(workOrders, /key: 'date', label: 'Tanggal'/);
+  const workOrderColumns = source('src/pages/work-orders/workOrderListColumns.ts');
+  assert.match(workOrderColumns, /key: 'attention', label: 'Perhatian', locked: true/);
+  assert.doesNotMatch(workOrderColumns, /key: 'status', label: 'Status'/);
+  assert.match(workOrderColumns, /key: 'number', label: 'No\. WO \/ Status \/ Cabang'/);
+  assert.match(workOrderColumns, /key: 'date', label: 'Tanggal'/);
   assert.match(workOrders, /formatBusinessDate\(wo\.date\)/);
   assert.doesNotMatch(workOrders, />No\. WO \/ Status \/ Tanggal</);
   assert.match(workOrders, /CircleAlert className="h-5 w-5"/);
   assert.match(workOrders, /AlertTriangle className="h-5 w-5"/);
-  assert.match(workOrders, /key: 'customer', label: 'Pelanggan \/ Kendaraan'/);
+  assert.match(workOrderColumns, /key: 'customer', label: 'Pelanggan \/ Kendaraan'/);
   assert.match(workOrders, /const WorkOrderCustomerVehicleIdentity/);
   assert.match(workOrders, /customerName=\{customerIdentityForWO\(wo\)\.title\}[\s\S]*?plateNumber=\{wo\.plateNumber\}/);
   assert.match(workOrders, /formatPlateNumber\(plateNumber\)/);
@@ -1209,8 +1216,8 @@ test('semua jalur buka WO memakai form Data Baru sebagai kanvas baku', () => {
 
   assert.match(page, /const openWorkOrderStandard = \(wo: WorkOrder\) => \{[\s\S]*?handleOpenModal\(wo, true, false\)/);
   assert.doesNotMatch(page, /const openWorkOrderStandard = \(wo: WorkOrder\) => \{[\s\S]*?if \(readOnly\) \{\s*openDetailTab\(wo\)/);
-  assert.match(page, /workOrderViewOnly \|\| \(editingWO \? !editorHasUnsavedChanges : isAutoRegistering\)/);
-  assert.match(page, />Pembayaran \/ Saldo<\/button>/);
+  assert.match(readWorkOrderSources(), /workOrderViewOnly \|\| \(editingWO \? !editorHasUnsavedChanges : isAutoRegistering\)/);
+  assert.match(readWorkOrderSources(), />Pembayaran \/ Saldo<\/button>/);
 });
 
 test('modul WO dikunci pada kontrak tampilan kanvas baku', () => {
@@ -1218,23 +1225,23 @@ test('modul WO dikunci pada kontrak tampilan kanvas baku', () => {
   const tabs = source('src/components/AccurateDocumentSideTabs.tsx');
   const rail = source('src/components/AccurateFormActionRail.tsx');
 
-  assert.match(page, /const WORK_ORDER_UI_STANDARD_VERSION = 'wo-canonical-2026-08-29'/);
+  assert.match(page, /const WORK_ORDER_UI_STANDARD_VERSION = 'wo-canonical-2026-12-10'/);
   assert.match(page, /data-wo-ui-standard=\{WORK_ORDER_UI_STANDARD_VERSION\}/);
   assert.match(page, /const DEFAULT_WORK_ORDER_DOCUMENT_TAB: AccurateDocumentTab = 'details'/);
   assert.match(page, /const \[showQuickServices, setShowQuickServices\] = useState\(false\)/);
   assert.match(page, /data-wo-document-shell/);
-  assert.match(page, /data-wo-items-table/);
-  assert.match(page, /data-wo-total-summary/);
-  assert.match(page, /data-wo-inline-actions/);
-  assert.match(page, /AccurateFormActionRail/);
-  assert.match(page, /AccurateDocumentSideTabs active=\{documentTab\}/);
+  assert.match(readWorkOrderSources(), /data-wo-items-table/);
+  assert.match(readWorkOrderSources(), /data-wo-total-summary/);
+  assert.match(readWorkOrderSources(), /data-wo-inline-actions/);
+  assert.match(readWorkOrderSources(), /AccurateFormActionRail/);
+  assert.match(page, /tabs=\{\{ active: documentTab, onChange: setDocumentTab/);
   assert.match(tabs, /lg:absolute lg:right-full lg:top-0/);
   assert.match(rail, /aria-label=\{ariaLabel\}/);
 });
 
 test('Info lainnya WO memisahkan catatan dan audit, mengunci faktur, serta memakai ledger pembayaran', () => {
   const types = source('src/types/index.ts');
-  const page = source('src/pages/WorkOrders.tsx');
+  const page = readWorkOrderSources();
   const context = source('src/context/AppContext.tsx');
   const endpoint = source('api/endpoints/work-orders.php');
   const helpers = source('api/helpers.php');
@@ -1253,16 +1260,17 @@ test('Info lainnya WO memisahkan catatan dan audit, mengunci faktur, serta memak
   assert.doesNotMatch(page, />Hasil Kerja/);
   assert.match(page, /data-wo-measurements/);
   assert.match(page, /data-wo-progress-notes/);
-  assert.match(page, /api\.create\(`work-orders\/\$\{encodeURIComponent\(editingWO\.id\)\}\/notes`, \{ note \}\)/);
-  assert.match(page, /setWorkResultText\(wo\.findings \|\| ''\)/);
-  assert.doesNotMatch(page, /setWorkResultText\(wo\.findings \|\| wo\.notes/);
+  assert.match(source('src/pages/work-orders/useWorkOrderWorkNotes.ts'), /api\.create\(`work-orders\/\$\{encodeURIComponent\(editingWO\.id\)\}\/notes`, \{ note \}\)/);
+  const completion = source('src/pages/work-orders/useWorkOrderCompletion.ts');
+  assert.match(completion, /setWorkResultText\(wo\.findings \|\| ''\)/);
+  assert.doesNotMatch(completion, /setWorkResultText\(wo\.findings \|\| wo\.notes/);
   assert.match(context, /const hasCompletionNote = Boolean\(wo\.findings\?\.trim\(\)\)/);
   assert.doesNotMatch(context, /hasCompletionNote[^;]*wo\.notes/);
   assert.match(page, /formData\.complaintComment \|\| formData\.notes \|\| formData\.findings/);
   assert.match(page, /formData\.technicianId \|\| formData\.assistantTechnicianIds\.length > 0/);
   assert.match(page, /documentTab === 'payment'/);
-  assert.match(page, /documentTab === 'payment' \|\| documentTab === 'info'/);
-  assert.match(page, /work-orders\/\$\{timelineTarget\.id\}\/timeline/);
+  assert.match(source('src/pages/work-orders/workOrderFinancialTimeline.ts'), /documentTab === 'payment' \|\| documentTab === 'info'/);
+  assert.match(source('src/pages/work-orders/useWorkOrderFinancialTimeline.ts'), /work-orders\/\$\{timelineTarget\.id\}\/timeline/);
   assert.match(page, /financialTimeline\.payments\.map/);
   assert.match(page, />Informasi Faktur</);
   assert.match(page, />Riwayat Pembayaran</);

@@ -21,9 +21,9 @@ test('expired Register diagnoses auto-close as audited Lost Sales with a require
   assert.match(helper, /Diagnosa tidak dikerjakan sampai akhir hari/);
   assert.match(helper, /AUTO_LOST_SALES_END_OF_DAY/);
   assert.match(allData, /require_once __DIR__.'\/\.\.\/auto-close-diagnosis\.php'/);
-  assert.match(allData, /autoCloseExpiredDiagnoses\(\$pdo\)/);
+  assert.match(allData, /autoCloseExpiredDiagnosesIfDue\(\$pdo\)/);
   assert.match(workOrders, /require_once __DIR__.'\/\.\.\/auto-close-diagnosis\.php'/);
-  assert.match(workOrders, /autoCloseExpiredDiagnoses\(\$pdo\)/);
+  assert.match(workOrders, /autoCloseExpiredDiagnosesIfDue\(\$pdo\)/);
   assert.match(helpArticles, /otomatis ditutup menjadi Lost Sales setelah pukul 17\.30/);
   assert.doesNotMatch(helpArticles, /Sistem tidak mengubah Register menjadi Lost Sales secara otomatis/);
 });

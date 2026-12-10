@@ -7,6 +7,7 @@ import { AccountingListToolbar, AccountingModuleTabs } from '../components/Accou
 import JournalListFilters, { type JournalBranch } from '../components/JournalListFilters';
 import JournalEntryEditor, { journalMoney, type JournalAccount, type JournalDetail } from '../components/JournalEntryEditor';
 import { DEFAULT_JOURNAL_COLUMNS, JOURNAL_COLUMNS, journalCell, journalCsv, journalDateBounds, journalSourceType, visibleJournals, type DateSelection, type JournalRow } from '../lib/journalList';
+import { useBeforeUnloadWarning } from '../hooks/useBeforeUnloadWarning';
 
 const COLUMN_STORAGE = 'cerdik-journal-columns-v1';
 function initialColumns(): string[] {
@@ -72,12 +73,7 @@ export default function GeneralJournal() {
     }).catch(error => { if (!cancelled) setNotice(error instanceof Error ? error.message : 'Daftar akun/cabang gagal dimuat.'); });
     return () => { cancelled = true; detailSequence.current++; };
   }, []);
-  useEffect(() => {
-    if (!draftDirty) return;
-    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ''; };
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [draftDirty]);
+  useBeforeUnloadWarning(draftDirty);
   const discardDraft = () => !draftDirty || window.confirm('Perubahan jurnal belum disimpan. Batalkan perubahan dan lanjutkan?');
   const openDetail = async (id: string) => {
     if (editorBusy) return;

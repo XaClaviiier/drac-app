@@ -3,6 +3,7 @@ require_once __DIR__ . '/../customer-document-identity.php';
 require_once __DIR__.'/../billing-treatment.php';
 require_once __DIR__.'/../work-order-overtime.php';
 require_once __DIR__.'/../auto-close-diagnosis.php';
+require_once __DIR__ . '/../work-order-rules.php';
 if (!class_exists('WorkOrderVersionConflictException')) {
     class WorkOrderVersionConflictException extends RuntimeException {}
 }
@@ -82,14 +83,7 @@ $timelineStageFromStatusLog = static function (array $statusLog, string $coreSta
 };
 
 $isTimelineStageTransitionAllowed = static function (string $current, string $next): bool {
-    $allowedTransitions = [
-        'diagnosis' => ['working'],
-        'working' => ['working', 'approval', 'parts'],
-        'approval' => ['working'],
-        'parts' => ['working'],
-        'lost' => [],
-    ];
-    return in_array($next, $allowedTransitions[$current] ?? [], true);
+    return workOrderTimelineStageTransitionAllowed($current, $next);
 };
 
 $assertActiveBranchWithinTransaction = static function (PDO $pdo, string $branchId): void {
@@ -386,7 +380,7 @@ if ($id && $action === 'notes' && $method === 'POST') {
 switch ($method) {
     case 'GET':
         $actor = $requestUser ?? requireAuthenticatedUser($pdo);
-        autoCloseExpiredDiagnoses($pdo);
+        autoCloseExpiredDiagnosesIfDue($pdo);
         if ($id && $action === 'timeline') {
             $woStmt = $pdo->prepare("SELECT id, branch_id, invoice_id, invoice_number FROM work_orders WHERE id=? LIMIT 1");
             $woStmt->execute([$id]);
@@ -918,27 +912,21 @@ switch ($method) {
             $complaint = trim((string)($d['description'] ?? $currentWorkOrder['description'] ?? ''));
             if ($complaint === '') throw new InvalidArgumentException('Keluhan pelanggan wajib diisi.');
             $technicianId = trim((string)($d['technicianId'] ?? $currentWorkOrder['technician_id'] ?? ''));
-            $allowedTransitions = [
-                'Register' => ['Register', 'Proses', 'Closed'],
-                'Proses' => ['Proses', 'Selesai', 'Closed'],
-                'Selesai' => ['Selesai', 'Proses', 'Closed'],
-                'Closed' => ['Closed'],
-            ];
-            if (!isset($allowedTransitions[$currentStatus]) || !in_array($nextStatus, $allowedTransitions[$currentStatus], true)) {
+            if (!workOrderStatusTransitionAllowed($currentStatus, $nextStatus)) {
                 if ($currentStatus === 'Closed' && $nextStatus === 'Proses') {
                     throw new InvalidArgumentException('Gunakan Tindak Lanjut pada WO Lost Sales untuk membuat WO kunjungan baru.');
                 }
                 throw new InvalidArgumentException("Perubahan status {$currentStatus} ke {$nextStatus} tidak diizinkan.");
             }
             $hasPositiveEstimate = !empty($normalizedServices['services']) && validBillingTotal($normalizedServices['total'], $billingTreatment);
-            if (in_array($nextStatus, ['Proses', 'Selesai'], true) && !$hasPositiveEstimate) {
+            if (workOrderStatusRequiresServices($nextStatus) && !$hasPositiveEstimate) {
                 throw new InvalidArgumentException(
                     $nextStatus === 'Proses'
                         ? 'Persetujuan tidak dapat diproses. Tambahkan minimal satu layanan. Untuk total Rp0, pilih Gratis / Goodwill.'
                         : 'WO tidak dapat diselesaikan. Tambahkan minimal satu layanan. Untuk total Rp0, pilih Gratis / Goodwill.'
                 );
             }
-            if (in_array($nextStatus, ['Proses', 'Selesai'], true) && $technicianId === '') {
+            if (workOrderStatusRequiresTechnician($nextStatus) && $technicianId === '') {
                 throw new InvalidArgumentException('Teknisi utama wajib dipilih sebelum WO dikerjakan atau diselesaikan.');
             }
             $isStartingWork = $nextStatus === 'Proses' && $currentStatus !== 'Proses';
@@ -959,16 +947,11 @@ switch ($method) {
                 );
             }
             if ($nextStatus === 'Selesai') {
-                $hasMeasurementSet = static function (array $keys) use ($d): bool {
-                    foreach ($keys as $key) {
-                        if (!array_key_exists($key, $d) || $d[$key] === null || $d[$key] === '' || !is_numeric($d[$key])) {
-                            return false;
-                        }
-                    }
-                    return true;
-                };
-                $hasDiagnosisMeasurements = $hasMeasurementSet(['diagnosisTemperature', 'diagnosisLp', 'diagnosisHp']);
-                $hasFinalMeasurements = $hasMeasurementSet(['finalTemperature', 'finalLp', 'finalHp']);
+                // Kumpulan kunci ukur berasal dari work-order-rules.json: [0] diagnosis, [1] akhir.
+                $measurementSets = workOrderRules()['completionMeasurementSets'];
+                $hasMeasurementSet = static fn(array $keys): bool => workOrderMeasurementSetComplete($d, $keys);
+                $hasDiagnosisMeasurements = $hasMeasurementSet($measurementSets[0]);
+                $hasFinalMeasurements = $hasMeasurementSet($measurementSets[1]);
                 $hasCompletionNote = trim((string)($d['findings'] ?? '')) !== '';
                 if (!$hasDiagnosisMeasurements && !$hasFinalMeasurements && !$hasCompletionNote) {
                     throw new InvalidArgumentException('WO belum dapat diselesaikan. Isi Suhu, LP, dan HP secara lengkap atau tuliskan catatan hasil pekerjaan.');

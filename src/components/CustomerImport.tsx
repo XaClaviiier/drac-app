@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { api } from '../lib/apiClient';
 import { downloadImportCsv, guessCustomerMapping, importFields, mapCustomerRows, readCustomerFile } from '../lib/customerImport';
 import type { ImportMapping, ImportPreview, ImportRow, ImportTable } from '../lib/customerImport';
+import { useBeforeUnloadWarning } from '../hooks/useBeforeUnloadWarning';
 
 const labels = { name: 'Nama', phone: 'Telepon / Handphone', businessPhone: 'Telepon bisnis', category: 'Kategori', accurateId: 'ID Accurate', email: 'Email', address: 'Alamat', contact: 'Kontak', description: 'Deskripsi sumber' };
 const statuses: Record<string, string> = { new: 'Baru', existing: 'Existing (skip)', duplicate: 'Duplikat', conflict: 'Konflik', invalid: 'Invalid', created: 'Berhasil' };
@@ -22,11 +23,7 @@ export default function CustomerImport({ branches, defaultBranchId, onClose, onC
   const [uncertain, setUncertain] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
   const guard = useRef(false);
-  useEffect(() => {
-    if (!busy && !uncertain) return;
-    const stop = (event: BeforeUnloadEvent) => { event.preventDefault(); };
-    window.addEventListener('beforeunload', stop); return () => window.removeEventListener('beforeunload', stop);
-  }, [busy, uncertain]);
+  useBeforeUnloadWarning(Boolean(busy) || uncertain);
   const invalidate = () => { setPreview(undefined); setAttempt(undefined); setConfirmed(false); setPage(0); setError(''); };
   const load = async (file?: File) => {
     if (!file || guard.current) return;

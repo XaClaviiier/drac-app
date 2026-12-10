@@ -12,6 +12,7 @@ import IndonesianDateInput from '../components/IndonesianDateInput';
 import './OpeningStockImport.css';
 import './SimpleStockOpname.css';
 import { InventoryDocumentTable, InventoryListToolbar, matchesInventoryPeriod, useInventoryColumns, useInventoryPeriod } from '../components/InventoryList';
+import { useBeforeUnloadWarning } from '../hooks/useBeforeUnloadWarning';
 
 type Row = { itemId:string;code:string;name:string;unit:string;categoryName:string;systemQuantity:number;movementIn?:number;movementOut?:number;editVersion:string;finalQuantity:number|null;count:string };
 type Document = {id:string;orderNumber:string;endDate:string;warehouseId:string;warehouseName:string;assignedUserName:string;notes:string;revision:number;entryMode:string;createdAt:string;lastUpdatedAt?:string;rows?:Row[];result?:{id?:string;resultNumber?:string;status?:string;adjustmentId?:string;adjustmentNumber?:string;notes?:string}};
@@ -98,7 +99,7 @@ export default function SimpleStockOpname({legacy}:{legacy:ReactNode}) {
   const warehouses=data.warehouses.filter(w=>w.isActive&&!w.isSystem&&(currentBranchId==='ALL'||w.branchId===currentBranchId));
   const loadList=async()=>{const result=await api.get<Document[]>('stock-opnames');if(!result.success)throw new Error(result.message);setDocuments(result.data||[]);setDocumentsLoaded(true);};
   useEffect(()=>{void loadList().catch(e=>setMessage(e.message));},[]);
-  useEffect(()=>{const warn=(e:BeforeUnloadEvent)=>{if(dirty){e.preventDefault();e.returnValue='';}};window.addEventListener('beforeunload',warn);return()=>window.removeEventListener('beforeunload',warn);},[dirty]);
+  useBeforeUnloadWarning(dirty);
   const run=async(work:()=>Promise<void>)=>{if(lock.current)return;lock.current=true;setBusy(true);setMessage('');try{await work();}catch(e){setMessage(e instanceof Error?e.message:'Proses gagal.');}finally{lock.current=false;setBusy(false);}};
   const discard=()=>!dirty||window.confirm('Perubahan belum disimpan. Tutup tanpa menyimpan?');
   const clear=()=>{clearWorkspaceSnapshot();setDetailItemId('');setDocument(null);setRows([]);setCatalog([]);setAddSearch('');setAddOpen(false);setTableSearchOpen(false);setDate(localDateKey());setWarehouse('');setNotes('');setDirty(false);setSearch('');setFilter('all');setRequestKey(key());setInfo(false);setImportOpen(false);setMessage('');setCategoryOpen(false);setSaveMenuOpen(false);};

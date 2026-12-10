@@ -41,3 +41,22 @@ function autoCloseExpiredDiagnoses(PDO $pdo, ?DateTimeImmutable $now = null): in
         throw $error;
     }
 }
+
+/**
+ * True bila sudah lewat $interval detik sejak penutupan terakhir. Stempel waktu
+ * disimpan sebagai mtime file; bila file tidak bisa ditulis, tetap jalan
+ * (perilaku lama) supaya Lost Sales otomatis tidak pernah berhenti.
+ */
+function autoCloseDue(string $stampFile, ?int $now = null, int $interval = 300): bool {
+    $now = $now ?? time();
+    $last = is_file($stampFile) ? (int)@filemtime($stampFile) : 0;
+    if ($last > 0 && ($now - $last) < $interval) return false;
+    @touch($stampFile, $now);
+    return true;
+}
+
+/** Dipakai request baca (GET) agar tidak mengunci dan menulis WO di setiap muat data. */
+function autoCloseExpiredDiagnosesIfDue(PDO $pdo, ?string $stampFile = null): int {
+    $stampFile = $stampFile ?? sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'drac-auto-close-' . substr(md5(__DIR__), 0, 12) . '.stamp';
+    return autoCloseDue($stampFile) ? autoCloseExpiredDiagnoses($pdo) : 0;
+}

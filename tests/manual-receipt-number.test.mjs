@@ -27,8 +27,9 @@ test('semua jalur pembuatan faktur membawa dan memeriksa nomor nota fisik', () =
 
   assert.match(invoicePage, /No\. Nota Fisik/);
   assert.match(invoicePage, /duplicateManualReceipt/);
-  assert.match(workOrders, /invoiceManualReceiptNumber/);
-  assert.match(workOrders, /duplicateManualReceipt/);
+  // Faktur dari WO dibuat di modul Faktur, jadi pemeriksaan nota fisiknya ikut jalur itu.
+  assert.doesNotMatch(workOrders, /createInvoiceFromWO/);
+  assert.match(invoicePage, /createInvoiceFromWO\([\s\S]*?normalizedManualReceiptNumber/);
   assert.match(apiClient, /manualReceiptNumber/);
   assert.match(appContext, /manualReceiptNumber/);
 });

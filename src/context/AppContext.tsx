@@ -2,10 +2,12 @@ import { createContext, useContext, useState, useEffect, useRef, ReactNode } fro
 import { Vehicle, Customer, SalesInvoice, WorkOrder, AppData, AppSettings, Item, ItemCategory, Branch, Role, User, Permission, Supplier, GoodsReceipt, PurchaseInvoice, PurchasePayment, WOStatus, WorkOrderTimelineStage } from '../types';
 import { api } from '../lib/apiClient';
 import { validBillingTotal } from '../lib/billingTreatment';
+import { isMeasurementValue, isStatusTransitionAllowed, statusRequiresServices, statusRequiresTechnician } from '../lib/workOrderStatusRules';
 import { overtimeSessions, witaDate, witaMinute } from '../lib/workOrderTimelineHistory';
 import { demoData } from '../lib/demoData';
 import { failSystemProcess, finishSystemProcess, startSystemProcess } from '../lib/processQueue';
 import { localDateKey } from '../lib/date';
+import { coalesceAsync } from '../lib/coalesce';
 import {
   appendTimelineStageLog, isTimelineStageTransitionAllowed, timelineStageFromWorkOrder,
 } from '../lib/workOrderTimeline';
@@ -134,7 +136,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const refreshRequestId = useRef(0);
 
   // Load all data from API (with demo fallback)
-  const refreshData = async () => {
+  const refreshDataNow = async () => {
     const processId = startSystemProcess('Refresh Data', 'Mengambil data terbaru dari server');
     const requestId = ++refreshRequestId.current;
     setIsLoading(true);
@@ -223,6 +225,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setIsLoading(false);
     }
   };
+
+  // Mutasi context dan halaman sering memanggil refreshData berurutan untuk
+  // satu aksi. Gabungkan supaya /all-data tidak dimuat penuh berkali-kali;
+  // pemanggil tetap menunggu satu putaran yang dimulai setelah panggilannya.
+  const refreshImplRef = useRef(refreshDataNow);
+  refreshImplRef.current = refreshDataNow;
+  const refreshCoalescer = useRef<() => Promise<void>>(null as unknown as () => Promise<void>);
+  if (!refreshCoalescer.current) refreshCoalescer.current = coalesceAsync(() => refreshImplRef.current());
+  const refreshData = () => refreshCoalescer.current();
 
   // Load data on startup
   useEffect(() => {
@@ -672,18 +683,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }) || null;
   };
 
-  /** Validasi alur status berurutan. */
-  const isStatusTransitionAllowed = (from: WOStatus, to: WOStatus): boolean => {
-    if (from === to) return false;
-    const forward: Record<WOStatus, WOStatus[]> = {
-      Register: ['Proses', 'Closed'],
-      Proses: ['Selesai', 'Closed'],
-      Selesai: ['Proses', 'Closed'],
-      Closed: [],
-    };
-    return forward[from]?.includes(to) ?? false;
-  };
-
   const changeWorkOrderStatus = async (
     woId: string,
     nextStatus: WOStatus,
@@ -704,9 +703,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
       return { ok: false, message: `Perubahan status ${wo.status} → ${nextStatus} tidak diizinkan.` };
     }
 
+    // Server menolak Lost Sales untuk WO berfaktur; tolak lebih awal dengan pesan yang sama.
+    if (nextStatus === 'Closed' && (wo.invoiceId || wo.invoiceNumber)) {
+      return { ok: false, message: 'WO yang sudah memiliki faktur tidak dapat dijadikan Lost Sales. Batalkan transaksi melalui Maintenance Data terlebih dahulu.' };
+    }
+
     // Faktur dibuat terpisah; status WO tetap Selesai.
     const positiveTotal = wo.services.reduce((sum, service) => sum + Number(service.price || 0) * Number(service.qty || 0), 0);
-    if (['Proses', 'Selesai'].includes(nextStatus) && (!wo.services.length || !validBillingTotal(positiveTotal, wo.billingTreatment))) {
+    if (statusRequiresServices(nextStatus) && (!wo.services.length || !validBillingTotal(positiveTotal, wo.billingTreatment))) {
       return {
         ok: false,
         message: nextStatus === 'Proses'
@@ -716,9 +720,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
     if (nextStatus === 'Selesai') {
       const hasDiagnosisMeasurements = [wo.diagnosisTemperature, wo.diagnosisLp, wo.diagnosisHp]
-        .every(value => value !== undefined && value !== null && Number.isFinite(Number(value)));
+        .every(isMeasurementValue);
       const hasFinalMeasurements = [wo.finalTemperature, wo.finalLp, wo.finalHp]
-        .every(value => value !== undefined && value !== null && Number.isFinite(Number(value)));
+        .every(isMeasurementValue);
       const hasCompletionNote = Boolean(wo.findings?.trim());
       if (!hasDiagnosisMeasurements && !hasFinalMeasurements && !hasCompletionNote) {
         return {
@@ -751,6 +755,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       || normalizedRoleName.includes('technician');
     if (nextStatus === 'Proses' && !wo.technicianId && !currentUserIsTechnician) {
       return { ok: false, message: 'Pilih teknisi sebelum WO mulai dikerjakan.' };
+    }
+    if (nextStatus !== 'Proses' && statusRequiresTechnician(nextStatus) && !wo.technicianId) {
+      return { ok: false, message: 'Teknisi utama wajib dipilih sebelum WO diselesaikan.' };
     }
     const log = [
       ...(wo.statusLog || []),

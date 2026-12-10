@@ -8,6 +8,7 @@ import {ui} from '../components/ui/interfaceStandards';
 import {AccountingModuleTabs,AccountingListToolbar} from '../components/AccountingListHeader';
 import IndonesianDateInput from '../components/IndonesianDateInput';
 import {localDateKey} from '../lib/date';
+import { useBeforeUnloadWarning } from '../hooks/useBeforeUnloadWarning';
 
 const types=['Kas & Bank','Piutang Usaha','Persediaan','Aset Lancar Lainnya','Aset Tetap','Akumulasi Penyusutan','Aset Lainnya','Utang Usaha','Liabilitas Jangka Pendek','Liabilitas Jangka Panjang','Modal','Pendapatan','Beban Pokok Penjualan','Beban','Beban Lainnya','Pendapatan Lainnya'];
 type Account={revision?:number;accountType?:string;normalBalance?:string;id:string;code:string;name:string;type:string;parent:string;balance:number|null;openingBalance:number|null;openingBalanceDate:string|null;includesSubaccounts:boolean;date:string;notes:string;inactive:boolean};
@@ -56,7 +57,7 @@ export default function ChartOfAccounts(){
  const ledger=history?.key===historyKey?history.data:null;
  const normalAmount=(amount:number)=>form.normalBalance==='Credit'?-amount:amount;
  const sourceLabel=(type:string)=>({manual:'Jurnal umum',opening_balance:'Saldo awal',customer_payment:'Pembayaran pelanggan',supplier_payment:'Pembayaran supplier',branch_deposit:'Setoran kas',sales_invoice:'Faktur penjualan',purchase_invoice:'Faktur pembelian'}[type]||'Jurnal');
- useEffect(()=>{const warn=(e:BeforeUnloadEvent)=>{if(dirty){e.preventDefault();e.returnValue=''}};window.addEventListener('beforeunload',warn);return()=>window.removeEventListener('beforeunload',warn)},[dirty]);
+ useBeforeUnloadWarning(dirty);
  useOutsideDismiss(['.coa-filter-picker, .coa-outline, .coa-menu-anchor, .coa-parent-picker'],()=>{setActiveMenuOpen(false);setTypeMenuOpen(false);setParentOpen(false)});
  const update=(value:Partial<Account>)=>{setForm(f=>({...f,...value}));setDirty(true)};
  const close=()=>{if(dirty&&!confirm('Perubahan yang Anda lakukan akan dibatalkan, lanjutkan?'))return;setOpened(false);setList(true);setDirty(false);setParentOpen(false)};

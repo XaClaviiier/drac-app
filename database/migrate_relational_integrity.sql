@@ -7,11 +7,10 @@
 
 SET NAMES utf8mb4;
 
--- Status WO final yang digunakan aplikasi.
-ALTER TABLE `work_orders`
-  MODIFY COLUMN `status`
-  ENUM('Pengecekan','Proses','Selesai','Invoiced','Closed')
-  NOT NULL DEFAULT 'Pengecekan';
+-- Status WO TIDAK diubah di file ini. Daftar status final aplikasi
+-- (Register, Proses, Selesai, Closed) diatur oleh database/migrate_wo_status_simplification.sql
+-- dan bootstrap api/endpoints/all-data.php. Versi lama file ini mengembalikan
+-- daftar status lama dengan default 'Pengecekan', sehingga dihapus.
 
 -- Sequence atomik untuk nomor dokumen per cabang dan tanggal.
 CREATE TABLE IF NOT EXISTS `document_sequences` (

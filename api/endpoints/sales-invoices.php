@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../customer-document-identity.php';
 require_once __DIR__.'/../billing-treatment.php';
+require_once __DIR__ . '/../work-order-status.php';
 $logSalesInvoiceFailure = static function(string $operation, Throwable $error): string {
     $reference = substr(hash('sha256', uniqid('', true)), 0, 10);
     error_log(sprintf('Sales invoice %s failed [%s] %s in %s:%d', $operation, $reference, $error->getMessage(), $error->getFile(), $error->getLine()));
@@ -599,6 +600,8 @@ switch ($method) {
                 ->execute([$actor['id']??null,substr($deleteReason,0,255),$id]);
             deleteOperationalJournal($pdo,'sales_invoice',(string)$id,'SALES_REVENUE');
             if ($linkedWoId !== null) {
+                // Catat dulu bila WO ternyata tidak berstatus Selesai (mis. dibuka ulang).
+                transitionWorkOrderStatus($pdo, $linkedWoId, 'Selesai', $actor, '[SYSTEM_SYNC] Faktur ' . $invoiceRow['invoice_number'] . ' dihapus; WO dikembalikan ke Selesai.');
                 $unlinkWoStmt = $pdo->prepare("UPDATE work_orders SET status='Selesai', invoice_id=NULL, invoice_number=NULL, updated_at=CURRENT_TIMESTAMP(6) WHERE id=? AND invoice_id=? AND invoice_number=?");
                 $unlinkWoStmt->execute([$linkedWoId, $id, $invoiceRow['invoice_number']]);
                 if ($unlinkWoStmt->rowCount() !== 1) throw new DomainException('Relasi WO berubah saat faktur dihapus. Muat ulang data lalu coba lagi.');
