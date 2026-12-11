@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Download, Printer, RefreshCw, Send, ShoppingCart } from 'lucide-react';
+import { Building2, Download, Printer, RefreshCw, Send, ShoppingCart } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { api } from '../lib/apiClient';
 import { localDateKey } from '../lib/date';
@@ -33,7 +33,6 @@ export default function StockReorderReport() {
   const { currentBranchId, currentUser, dataUpdatedAt, data, hasPermission } = useApp();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
-  const warehouseId = params.get('warehouseId') || '';
   const categoryNames = params.getAll('category').filter(Boolean);
   const activityParam = params.get('activity');
   const activity: Activity = ACTIVITIES.some(([value]) => value === activityParam) ? activityParam as Activity : 'all';
@@ -94,11 +93,11 @@ export default function StockReorderReport() {
 
   // Minimum berlaku per cabang (atau default global), jadi stok dijumlahkan per cabang.
   // Bila satu gudang dipilih, hanya stok gudang itu yang dibandingkan.
-  const baseOptions = { warehouseId, keyword: search, avgPerWeek, onOrder, soldQty, receivedQty, onlyEmpty, activity };
+  const baseOptions = { keyword: search, avgPerWeek, onOrder, soldQty, receivedQty, onlyEmpty, activity };
   const categoryPool = useMemo(
     () => buildReorderLines(report?.rows || [], itemsById, baseOptions),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [report, warehouseId, search, itemsById, avgPerWeek, onOrder, soldQty, receivedQty, onlyEmpty, activity],
+    [report, search, itemsById, avgPerWeek, onOrder, soldQty, receivedQty, onlyEmpty, activity],
   );
   const rows = useMemo(
     () => categoryNames.length ? buildReorderLines(report?.rows || [], itemsById, { ...baseOptions, categoryNames }) : categoryPool,
@@ -117,7 +116,9 @@ export default function StockReorderReport() {
   // Seperti Diterima Oleh di Terima Barang: akun aktif yang bertugas di cabang PO.
   const orderBranchId = selection.ok ? selection.branchId : selectedLines[0]?.branchId ?? currentBranchId;
   const requesters = data.users.filter(user => user.isActive && (user.branchId === orderBranchId || user.branchIds?.includes(orderBranchId) || user.isOwner));
-  const showBranch = new Set(rows.map(row => row.branchId)).size > 1;
+  // Satu cabang satu gudang: kolom Cabang hanya perlu saat Semua Cabang.
+  const showBranch = currentBranchId === 'ALL';
+  const branchLabel = currentBranchId === 'ALL' ? 'Semua Cabang' : data.branches.find(branch => branch.id === currentBranchId)?.name || currentBranchId;
 
   const setParam = (key: string, value: string) => {
     const next = new URLSearchParams(params);
@@ -126,7 +127,7 @@ export default function StockReorderReport() {
   };
   const clearFilters = () => {
     const next = new URLSearchParams(params);
-    for (const key of ['warehouseId', 'category', 'activity', 'days', 'empty']) next.delete(key);
+    for (const key of ['category', 'activity', 'days', 'empty']) next.delete(key);
     setParams(next, { replace: true });
   };
   const setCategories = (names: string[]) => {
@@ -135,7 +136,7 @@ export default function StockReorderReport() {
     for (const name of names) next.append('category', name);
     setParams(next, { replace: true });
   };
-  const filterCount = [warehouseId, categoryNames.length > 0, activity !== 'all', days !== 90, onlyEmpty].filter(Boolean).length;
+  const filterCount = [categoryNames.length > 0, activity !== 'all', days !== 90, onlyEmpty].filter(Boolean).length;
 
   const editQuantity = (key: string, raw: string) => {
     setQuantities(current => ({ ...current, [key]: raw }));
@@ -176,8 +177,8 @@ export default function StockReorderReport() {
   };
 
   const downloadCsv = () => {
-    const headers = ['Kode', 'Barang', 'Cabang', 'Gudang', 'Stok Saat Ini', 'Stok Minimum', 'Target', 'Terpakai/Minggu', 'Terjual', 'Saran Pesan', 'Satuan'];
-    const csvRows = displayRows.map(row => [row.code, row.name, row.branchName, row.warehouseName, row.quantity, row.minStock, row.targetStock ?? '', row.avgPerWeek, row.soldQty, row.suggestedQty, row.unit].map(csvCell));
+    const headers = ['Kode', 'Barang', 'Cabang', 'Stok Saat Ini', 'Stok Minimum', 'Target', 'Terpakai/Minggu', 'Terjual', 'Saran Pesan', 'Satuan'];
+    const csvRows = displayRows.map(row => [row.code, row.name, row.branchName, row.quantity, row.minStock, row.targetStock ?? '', row.avgPerWeek, row.soldQty, row.suggestedQty, row.unit].map(csvCell));
     const content = [headers.map(csvCell).join(','), ...csvRows.map(r => r.join(','))].join('\n');
     const blob = new Blob([content], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
@@ -198,6 +199,7 @@ export default function StockReorderReport() {
     </header>
     {error && <div role="alert" className="inventory-report-error">{error}</div>}
     <p className="reorder-summary-strip">
+      <span className="reorder-branch-label"><Building2 size={14} aria-hidden="true"/><b>{branchLabel}</b></span>
       <span>Kritis <b>{itemCount}</b></span>
       <button type="button" className="print:hidden" aria-pressed={onlyEmpty} onClick={() => setParam('empty', onlyEmpty ? '' : '1')}>Stok kosong <b>{zeroStockCount}</b></button>
       <span className="hidden print:inline">Stok kosong <b>{zeroStockCount}</b></span>
@@ -206,11 +208,10 @@ export default function StockReorderReport() {
       Purchase Order {created.number} {createdText[created.status]}. <Link to={`/requests/${encodeURIComponent(created.id)}`}>Buka</Link>
     </div>}
     <div className="print:hidden">
-      <InventoryListToolbar name="Stok Kurang" search={search} onSearch={setSearch} placeholder="Cari kode, barang, kategori, gudang…"
+      <InventoryListToolbar name="Stok Kurang" search={search} onSearch={setSearch} placeholder="Cari kode, barang, kategori…"
         primaryFilters={<SearchableMultiSelect label="Kategori" allLabel="Semua Kategori" values={categoryNames} options={categoryChoices} onChange={setCategories}/>}
         count={rows.length} filterCount={filterCount} clearFilters={clearFilters} applyLabel="Terapkan Filter"
         filters={<>
-          <label>Gudang<select aria-label="Filter gudang" value={warehouseId} onChange={event => setParam('warehouseId', event.target.value)}><option value="">Semua Gudang</option>{report?.warehouses.map(warehouse => <option key={warehouse.id} value={warehouse.id}>{warehouse.branchName} · {warehouse.name}</option>)}</select></label>
           <label>Periode<select aria-label="Periode penjualan" value={days} onChange={event => setParam('days', event.target.value === '90' ? '' : event.target.value)}>{PERIODS.map(value => <option key={value} value={value}>{value} hari</option>)}</select></label>
           <label>Aktivitas<select aria-label="Filter aktivitas" value={activity} onChange={event => setParam('activity', event.target.value === 'all' ? '' : event.target.value)}>{ACTIVITIES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
           <label className="reorder-check"><input type="checkbox" checked={onlyEmpty} onChange={event => setParam('empty', event.target.checked ? '1' : '')}/>Hanya stok kosong (≤ 0)</label>
@@ -225,7 +226,7 @@ export default function StockReorderReport() {
     {canCreateRequest && !branchChosen && <p className="reorder-branch-notice print:hidden">Pilih satu cabang di bagian atas untuk mengisi jumlah pesan. Semua Cabang hanya untuk melihat data.</p>}
     <div ref={tableRef} className="inventory-report-table app-table-scroll" aria-busy={loading}>
       <table><thead><tr>
-        <th>Kode</th><th>Barang</th>{showBranch && <th>Cabang</th>}<th>Gudang</th><th className="numeric">Stok</th><th className="numeric">Min Stok</th><th className="numeric">Target</th>
+        <th>Kode</th><th>Barang</th>{showBranch && <th>Cabang</th>}<th className="numeric">Stok</th><th className="numeric">Min Stok</th><th className="numeric">Target</th>
         <th className="numeric">Terpakai/minggu</th><th className="numeric">Terjual {days} hr</th><th className="numeric">Sudah Dipesan</th>
         <th className="numeric">{canCreateRequest ? 'Jumlah Pesan' : 'Saran Pesan'}</th><th>Satuan</th>
       </tr></thead>
@@ -234,9 +235,8 @@ export default function StockReorderReport() {
             const typed = quantities[row.key];
             return <tr key={row.key}>
               <td>{row.code}</td>
-              <td><Link to={`/reports/stock-card?itemId=${encodeURIComponent(row.itemId)}${warehouseId ? `&warehouseId=${encodeURIComponent(warehouseId)}` : ''}`} title="Lihat kartu stok">{row.name}</Link></td>
+              <td><Link to={`/reports/stock-card?itemId=${encodeURIComponent(row.itemId)}`} title="Lihat kartu stok">{row.name}</Link></td>
               {showBranch && <td>{row.branchName}</td>}
-              <td>{row.warehouseName}</td>
               <td className={`numeric ${row.quantity <= 0 ? 'text-red-700 font-semibold' : 'text-amber-700 font-medium'}`}>{reportNumber(row.quantity)}</td>
               <td className="numeric text-slate-600">{row.minStock > 0 ? reportNumber(row.minStock) : '—'}</td>
               <td className="numeric text-slate-600">{row.targetStock === null ? '—' : reportNumber(row.targetStock)}</td>

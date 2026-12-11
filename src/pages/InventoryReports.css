@@ -101,3 +101,5 @@
 .reorder-review-button { height:30px; padding:0 12px; border:1px solid #2563eb; border-radius:4px; background:#fff; color:#1d4ed8; font-size:13px; font-weight:600; }
 .reorder-review-button:hover { background:#eff6ff; }
 .reorder-review-button[aria-pressed=true] { background:#2563eb; color:#fff; }
+.reorder-branch-label { display:inline-flex; align-items:center; gap:6px; padding:2px 10px; border-radius:4px; background:#eff6ff; color:#1e3a8a; }
+.reorder-branch-label b { color:#1d4ed8; }

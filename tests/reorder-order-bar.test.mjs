@@ -91,3 +91,13 @@ test('order bar names the branch, splits units, and Cek Pesanan narrows the tabl
   assert.match(page, /setReviewKeys\(null\)/);
   assert.match(css, /\.reorder-order-count\s*\{/);
 });
+
+test('report names the active branch and drops the warehouse column and filter (one branch, one warehouse)', () => {
+  assert.match(page, /className="reorder-branch-label"/);
+  assert.match(page, /currentBranchId === 'ALL' \? 'Semua Cabang' : data\.branches\.find\(branch => branch\.id === currentBranchId\)\?\.name/);
+  assert.match(page, /const showBranch = currentBranchId === 'ALL';/);
+  assert.doesNotMatch(page, /<th>Gudang<\/th>/);
+  assert.doesNotMatch(page, /row\.warehouseName/);
+  assert.doesNotMatch(page, /Filter gudang/);
+  assert.doesNotMatch(page, /warehouseId/);
+});
