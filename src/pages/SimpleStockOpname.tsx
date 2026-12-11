@@ -15,6 +15,7 @@ import { InventoryDocumentTable, InventoryListToolbar, matchesInventoryPeriod, u
 import { useBeforeUnloadWarning } from '../hooks/useBeforeUnloadWarning';
 import { useDismissOnOutside } from '../hooks/useDismissOnOutside';
 import useAccurateDialogs from '../hooks/useAccurateDialogs';
+import { previousOpnameMonth, warehousesMissingOpname } from '../lib/opnameReminder';
 
 type Row = { itemId:string;code:string;name:string;unit:string;categoryName:string;systemQuantity:number;movementIn?:number;movementOut?:number;editVersion:string;finalQuantity:number|null;count:string };
 type Document = {id:string;orderNumber:string;endDate:string;warehouseId:string;warehouseName:string;assignedUserName:string;notes:string;revision:number;entryMode:string;createdAt:string;lastUpdatedAt?:string;rows?:Row[];result?:{id?:string;resultNumber?:string;status?:string;adjustmentId?:string;adjustmentNumber?:string;notes?:string}};
@@ -107,6 +108,8 @@ export default function SimpleStockOpname({legacy}:{legacy:ReactNode}) {
   const discard=async()=>!dirty||askAccurateConfirmation({title:'Perubahan Belum Disimpan',message:'Perubahan belum disimpan. Tutup tanpa menyimpan?',confirmLabel:'Tutup'});
   const clear=()=>{clearWorkspaceSnapshot();setDetailItemId('');setDocument(null);setRows([]);setCatalog([]);setAddSearch('');setAddOpen(false);setTableSearchOpen(false);setDate(localDateKey());setWarehouse('');setNotes('');setDirty(false);setSearch('');setFilter('all');setRequestKey(key());setInfo(false);setImportOpen(false);setMessage('');setCategoryOpen(false);setSaveMenuOpen(false);};
   const newDocument=async()=>{if(!await discard())return;clear();setTab(true);setList(false);};
+  // Dari pengingat bulanan: Data Baru dengan gudang dan tanggal akhir bulan sudah terisi.
+  const newDocumentFor=async(warehouseId:string,targetDate:string)=>{if(!await discard())return;clear();setTab(true);setList(false);void run(async()=>{await preview(warehouseId,targetDate);setWarehouse(warehouseId);setDate(targetDate);});};
   const close=async()=>{if(!await discard())return;clear();setTab(false);setList(true);};
   const open=async(id:string)=>{
     const result=await api.get<Document>(`stock-opnames/${encodeURIComponent(id)}`);
@@ -224,6 +227,9 @@ export default function SimpleStockOpname({legacy}:{legacy:ReactNode}) {
   const selectedCategoryAvailable=catalog.filter(row=>selectedCategories.includes(row.categoryName)&&!rows.some(old=>old.itemId===row.itemId));
   const selectedCategoryRows=categoryRows.filter(row=>selectedCategories.includes(row.categoryName)&&!rows.some(old=>old.itemId===row.itemId));
   const takeCategories=()=>{if(!selectedCategoryRows.length)return;setRows(current=>[...current,...selectedCategoryRows.filter(row=>!current.some(old=>old.itemId===row.itemId)).map(row=>({...row,count:''}))]);setDirty(true);setCategoryOpen(false);setSearch('');setFilter('all');setMessage(`${selectedCategoryRows.length} barang dari ${selectedCategories.length} kategori ditambahkan.`);};
+  const reminder=previousOpnameMonth(localDateKey());
+  const missingOpname=documentsLoaded?warehousesMissingOpname(warehouses,documents,reminder.month):[];
+  const reminderMonthLabel=new Intl.DateTimeFormat('id-ID',{month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(`${reminder.lastDate}T00:00:00Z`));
   const checked=rows.filter(row=>row.count!=='').length;
   const differences=rows.filter(row=>row.count!==''&&countValue(row.count)!==row.systemQuantity).length;
   const print=()=>{
@@ -243,6 +249,15 @@ export default function SimpleStockOpname({legacy}:{legacy:ReactNode}) {
     </DocumentTabBar>
     {list?<div className="app-fill-stack">
       {notice}
+      {missingOpname.length>0&&<section className="opname-reminder" aria-label={`Pengingat Stok Opname ${reminderMonthLabel}`}>
+        <p>Stok Opname {reminderMonthLabel} belum diterapkan untuk gudang berikut. Buat opname bertanggal {reminder.lastDate.split('-').reverse().join('/')} agar selisih stok bulan itu tercatat.</p>
+        <ul>{missingOpname.map(item=><li key={item.warehouseId}>
+          <span>{item.warehouseName}{item.draftId?' · masih draf':''}</span>
+          {item.draftId
+            ?<button type="button" className="adjustment-outline" disabled={busy} onClick={async()=>{const draftId=item.draftId!;if(await discard())void run(()=>open(draftId));}}>Lanjutkan draf</button>
+            :<button type="button" className="adjustment-outline" disabled={busy||!canCreate} onClick={()=>void newDocumentFor(item.warehouseId,reminder.lastDate)}>Buat opname</button>}
+        </li>)}</ul>
+      </section>}
       <InventoryListToolbar name="Stok Opname" {...period} search={listSearch} onSearch={setListSearch} placeholder="Cari nomor, gudang, keterangan…" count={visibleDocuments.length}
         filterCount={[listWarehouse, listSearch.trim()].filter(Boolean).length} clearFilters={() => { setListWarehouse(''); setListSearch(''); }}
         filters={<label>Gudang<select value={listWarehouse} onChange={event => setListWarehouse(event.target.value)}>
