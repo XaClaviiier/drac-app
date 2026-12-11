@@ -24,6 +24,11 @@
 .order-barang-header label > span { font-weight:500; text-align:right; color:#1f2937; }
 .order-barang-header :is(input, select) { height:34px; min-width:0; padding:0 10px; border:1px solid #cbd5e1; border-radius:4px; background:white; }
 .order-barang-header input:read-only { background:#f8fafc; color:#334155; }
+/* Seperti Terima Barang: kolom kiri Cabang/Diminta Oleh, kolom kanan Tanggal lalu kotak Keterangan. */
+.order-barang-header-date { grid-column:2; grid-row:1; }
+.order-barang-header-notes { grid-column:2; grid-row:2 / span 2; align-items:start !important; }
+.order-barang-header-notes > span { padding-top:8px; }
+.order-barang-header textarea { min-width:0; padding:8px 12px; border:1px solid #cbd5e1; border-radius:4px; resize:vertical; }
 .order-barang-error { color:#b91c1c; font-weight:600; }
 .order-barang-tab-branch { margin-left:auto; margin-right:8px; font-size:13px; white-space:nowrap; }
 .order-barang-mobile-actions { display:none; }
@@ -37,6 +42,7 @@
   .order-barang-form { padding-bottom:calc(8rem + env(safe-area-inset-bottom)); }
   .order-barang-header { grid-template-columns:minmax(0, 1fr); }
   .order-barang-header label { grid-template-columns:96px minmax(0, 1fr); }
+  .order-barang-header-date, .order-barang-header-notes { grid-column:auto; grid-row:auto; }
   .order-barang-mobile-actions {
     position:fixed; inset-inline:12px; bottom:calc(76px + env(safe-area-inset-bottom)); z-index:30; margin:auto; max-width:448px;
     display:grid; grid-template-columns:1fr auto; gap:8px; padding:8px; border:1px solid #e2e8f0; border-radius:16px; background:white; box-shadow:0 6px 20px #0002;

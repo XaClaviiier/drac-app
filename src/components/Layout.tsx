@@ -777,7 +777,7 @@ export default function Layout() {
   const canMapReceiptSupplier = hasPermission('receipt:supplier');
   useEffect(() => {
     const path = workspacePathFor(location.pathname);
-    const label = path === "/receipts" ? "Penerimaan Barang" : getPageTitle();
+    const label = path === "/receipts" ? "Penerimaan Barang" : path === "/requests" ? "Order Barang" : getPageTitle();
     setWorkspaceTabs((current) => {
       const accessibleTabs = canMapReceiptSupplier
         ? current
