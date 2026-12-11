@@ -39,7 +39,7 @@ test('list: + Baru needs one branch, rows open the order', () => {
 
 test('the new-order page has its own window title', () => {
   const layout = read('src/components/Layout.tsx');
-  assert.match(layout, /if \(location\.pathname === "\/requests\/new"\) return "Order Barang Baru";\s*if \(location\.pathname\.startsWith\("\/requests\/"\)\) return "Detail Order Barang";/);
+  assert.match(layout, /if \(location\.pathname === "\/requests\/new"\) return "Order Barang Baru";\s*if \(location\.pathname\.startsWith\("\/requests\/"\)\) return "Order Barang";/);
 });
 
 test('the top workspace tab stays "Order Barang" on new and view pages', () => {
