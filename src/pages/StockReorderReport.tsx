@@ -259,8 +259,7 @@ export default function StockReorderReport() {
       <div className="reorder-order-summary">
         <span className="reorder-order-heading">Isi Purchase Order{orderBranchName && ` · ${orderBranchName}`}</span>
         <span className="reorder-order-line">
-          <span className="reorder-order-count"><strong>{summary.count}</strong> barang</span>
-          <span className="reorder-order-units">{unitTotals.map(total => `${reportNumber(total.qty)} ${total.unit}`).join(' · ')}</span>
+          <span className="reorder-order-count" title={unitTotals.map(total => `${reportNumber(total.qty)} ${total.unit}`).join(' · ')}><strong>{summary.count}</strong> Item ({reportNumber(summary.totalQty)})</span>
           <button type="button" className="reorder-review-button" aria-pressed={reviewing} onClick={toggleReview}>{reviewing ? 'Tampilkan Semua' : `Cek Pesanan (${summary.count})`}</button>
         </span>
         {barError && <span role="alert" className="reorder-order-error">{barError}</span>}
