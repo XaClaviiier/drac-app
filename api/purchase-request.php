@@ -51,6 +51,14 @@ function purchaseRequestCollate(PDO $pdo): string {
     return $pdo->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql' ? ' COLLATE utf8mb4_unicode_ci' : '';
 }
 
+/** Status saat dibuat: Draf (bawaan), Diajukan, atau langsung Dipesan. */
+function purchaseRequestInitialStatus(mixed $raw): string {
+    $status = trim((string)($raw ?? ''));
+    if ($status === '') return 'draft';
+    if (!in_array($status, ['draft', 'submitted', 'ordered'], true)) throw new InvalidArgumentException('Status awal Purchase Order tidak valid');
+    return $status;
+}
+
 function purchaseRequestTransitionAllowed(string $from, string $to): bool {
     return in_array($to, PURCHASE_REQUEST_TRANSITIONS[$from] ?? [], true);
 }
@@ -111,16 +119,18 @@ function nextPurchaseRequestNumber(PDO $pdo, string $branchId, string $branchCod
     $select = $pdo->prepare('SELECT last_number FROM purchase_request_sequences WHERE branch_id=? AND period=?');
     $select->execute([$branchId, $period]);
     $code = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', $branchCode)) ?: 'X';
-    return sprintf('PR-%s-%s-%04d', $code, $period, (int)$select->fetchColumn());
+    return sprintf('PO-%s-%s-%04d', $code, $period, (int)$select->fetchColumn());
 }
 
 /**
- * @param array{id:string,requestNumber:string,branchId:string,supplierId:?string,notes:string,requestedBy:?string} $header
+ * @param array{id:string,requestNumber:string,branchId:string,supplierId:?string,notes:string,requestedBy:?string,status?:string} $header
  * @param list<array{itemId:string,quantity:int,note:string}> $items hasil parsePurchaseRequestItems
  */
 function insertPurchaseRequest(PDO $pdo, array $header, array $items): void {
-    $pdo->prepare("INSERT INTO purchase_requests(id,request_number,branch_id,supplier_id,status,notes,requested_by) VALUES(?,?,?,?,'draft',?,?)")
-        ->execute([$header['id'], $header['requestNumber'], $header['branchId'], $header['supplierId'], $header['notes'], $header['requestedBy']]);
+    $status = $header['status'] ?? 'draft';
+    $orderedAt = $status === 'ordered' ? date('Y-m-d H:i:s') : null;
+    $pdo->prepare('INSERT INTO purchase_requests(id,request_number,branch_id,supplier_id,status,notes,requested_by,ordered_by,ordered_at) VALUES(?,?,?,?,?,?,?,?,?)')
+        ->execute([$header['id'], $header['requestNumber'], $header['branchId'], $header['supplierId'], $status, $header['notes'], $header['requestedBy'], $orderedAt === null ? null : $header['requestedBy'], $orderedAt]);
     replacePurchaseRequestItems($pdo, $header['id'], $items);
 }
 

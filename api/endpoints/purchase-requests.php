@@ -74,6 +74,10 @@ try {
             }
             if ($id) respondError('Endpoint tidak tersedia', 404);
 
+            $initialStatus = purchaseRequestInitialStatus($input['status'] ?? '');
+            if ($initialStatus === 'ordered' && !authenticatedUserHasPermission($pdo, $actor, 'request:order')) {
+                respondError('Akun tidak memiliki izin memesan atau menandai permintaan diterima', 403);
+            }
             $branchId = trim((string)($input['branchId'] ?? ''));
             assertAccessibleBranch($pdo, $actor, $branchId);
             assertActiveBranch($pdo, $branchId);
@@ -86,9 +90,10 @@ try {
             $requestId = generateId();
             $number = nextPurchaseRequestNumber($pdo, $branchId, (string)$branch->fetchColumn(), date('Ym'));
             insertPurchaseRequest($pdo, ['id' => $requestId, 'requestNumber' => $number, 'branchId' => $branchId, 'supplierId' => $supplierId,
-                'notes' => $notes, 'requestedBy' => $actor['id'] ?? null], $items);
+                'notes' => $notes, 'requestedBy' => $actor['id'] ?? null, 'status' => $initialStatus], $items);
             $pdo->commit();
-            respondSuccess(['id' => $requestId, 'requestNumber' => $number], 'Permintaan barang dibuat');
+            $createdMessage = ['draft' => 'Purchase Order disimpan sebagai Draf', 'submitted' => 'Purchase Order diajukan', 'ordered' => 'Purchase Order dipesan'][$initialStatus];
+            respondSuccess(['id' => $requestId, 'requestNumber' => $number, 'status' => $initialStatus], $createdMessage);
 
         case 'PUT':
             if (!$id) respondError('ID permintaan wajib diisi', 422);

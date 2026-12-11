@@ -39,6 +39,8 @@ movement($pdo, 'I2', 'WA', null, 1, 'sale', 'sales_invoice', '2026-11-30 23:59:5
 movement($pdo, 'I2', null, 'WA', 8, 'reversal', 'sales_invoice', '2026-11-20 10:00:00');       // reversal melebihi penjualan
 movement($pdo, 'SVC', 'WA', null, 4, 'sale', 'sales_invoice', '2026-11-03 10:00:00');         // jasa, bukan persediaan
 
+movement($pdo, 'I1', null, 'WB', 7, 'transfer_receive', 'warehouse_transfer', '2026-11-08 10:00:00'); // masuk, bukan pemakaian
+
 $warehouses = [
     ['id' => 'WA', 'branchId' => 'A'],
     ['id' => 'WB', 'branchId' => 'B'],
@@ -68,5 +70,13 @@ check(count($one) === 1 && $one[0]['itemId'] === 'I1' && $one[0]['usedQty'] === 
 $oct = $byKey(inventoryUsageReport($pdo, $warehouses, '', '2026-10-01', '2026-10-31'));
 check(isset($oct['I1|A']) && $oct['I1|A']['usedQty'] === 2, 'date range is applied');
 check(inventoryUsageReport($pdo, [], '', '2026-11-01', '2026-11-30') === [], 'no accessible warehouses yields no rows');
+
+check($all['I1|A']['soldQty'] === 6 && $all['I1|B']['soldQty'] === 6 && $all['I2|A']['soldQty'] === 0, 'soldQty = penjualan dikurangi retur, tanpa pemakaian internal');
+$in = $byKey(inventoryInboundReport($pdo, $warehouses, '', '2026-11-01', '2026-11-30'));
+check(isset($in['I1|A']) && $in['I1|A']['receivedQty'] === 50 && $in['I1|A']['lastReceivedAt'] === '2026-11-05 10:00:00', 'penerimaan masuk cabang A');
+check(isset($in['I1|B']) && $in['I1|B']['receivedQty'] === 7, 'transfer masuk dihitung untuk cabang B');
+check(count($in) === 2, 'hanya receipt dan transfer_receive');
+check(inventoryInboundReport($pdo, $warehouses, '', '2026-10-01', '2026-10-31') === [], 'rentang tanggal inbound diterapkan');
+foreach (inventoryInboundReport($pdo, [$warehouses[0]], '', '2026-11-01', '2026-11-30') as $row) check($row['branchId'] === 'A', 'inbound tidak membocorkan cabang B');
 
 echo json_encode(['success' => true, 'checks' => $checks]);
