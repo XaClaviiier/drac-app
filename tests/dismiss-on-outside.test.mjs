@@ -64,7 +64,7 @@ test('komponen dengan panel tutup-di-luar memakai hook bersama, bukan listener s
     'src/components/ComplaintMultiSelect.tsx',
     'src/components/InventoryList.tsx',
     'src/pages/ItemsAndServices.tsx',
-    'src/pages/SimpleStockOpname.tsx',
+    'src/components/AccurateActionRailButton.tsx',
   ];
   for (const path of users) {
     const source = readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
