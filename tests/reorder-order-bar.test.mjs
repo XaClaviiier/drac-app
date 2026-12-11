@@ -61,6 +61,8 @@ test('category filter is a searchable multi-select with blue removable chips, sh
   assert.match(picker, /aria-label=\{`Cari \$\{label\.toLocaleLowerCase\('id-ID'\)\}`\}/);
   assert.match(picker, /aria-label=\{`Hapus \$\{label\} \$\{entry\}`\}/);
   assert.match(picker, /useDismissOnOutside/);
+  assert.match(picker, /aria-label=\{`Buka pilihan \$\{label\.toLocaleLowerCase\('id-ID'\)\}`\}[^\n]*\n[^\n]*setOpen[^\n]*\n\s*<Search /, 'kaca pembesar di ujung kanan membuka daftar');
+  assert.doesNotMatch(picker, /ChevronDown/);
   assert.match(picker, /searchable-multi-chip/);
   assert.match(page, /<SearchableMultiSelect[^>]*label="Kategori"[^>]*allLabel="Semua Kategori"/);
   assert.match(page, /onChange=\{setCategories\}/);

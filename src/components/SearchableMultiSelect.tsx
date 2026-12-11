@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Check, ChevronDown, Search, X } from 'lucide-react';
+import { Check, Search, X } from 'lucide-react';
 import { useDismissOnOutside } from '../hooks/useDismissOnOutside';
 
 type SearchableMultiSelectProps = {
@@ -56,7 +56,10 @@ export default function SearchableMultiSelect({ label, allLabel, values, options
           }}/>
         {values.length > 0 && <button type="button" className="searchable-multi-clear" aria-label={`Hapus semua ${label.toLocaleLowerCase('id-ID')}`}
           onClick={event => { event.stopPropagation(); onChange([]); }}><X size={14} aria-hidden="true"/></button>}
-        <ChevronDown size={16} aria-hidden="true" className="searchable-multi-caret"/>
+        <button type="button" className="searchable-multi-toggle" aria-expanded={open} aria-label={`Buka pilihan ${label.toLocaleLowerCase('id-ID')}`}
+          onClick={event => { event.stopPropagation(); if (open) { setOpen(false); setQuery(''); } else openList(); }}>
+          <Search size={16} aria-hidden="true"/>
+        </button>
       </div>
       {open && (
         <div className="searchable-multi-panel">
