@@ -287,3 +287,25 @@ test('repair ignores drafts and opnames that already have a journal; zero value 
  const zero=ok(run3({repair:true,sql:["UPDATE stock_movements SET unit_cost=0"],unitCosts:{I2:0}}));
  assert.deepEqual(zero.data,{posted:0,zero:1,skipped:0});assert.equal(zero.tables.stock_opname_journal_repair_audit[0].status,'zero');
 });
+const yesterday=(()=>{const d=new Date(date+'T00:00:00Z');d.setUTCDate(d.getUTCDate()-1);return d.toISOString().slice(0,10);})();
+test('a new backdated opname cannot change stock of an item counted by a later opname',t=>{
+ const run=setup(t),first=ok(run({payload:payload()}));
+ // I2 sudah dihitung hari ini (selisih -3). Opname kemarin untuk I2 harus ditolak utuh.
+ const backdated={...payload([null,9,4]),date:yesterday,requestKey:'555555555555555555555555'};
+ backdated.rows[1].editVersion='2';
+ const denied=run({payload:backdated});
+ assert.equal(denied.status,409);assert.match(denied.message,/BRG-002 sudah dihitung pada opname SO-/);
+ assert.deepEqual(denied.tables.warehouse_stocks.map(x=>x.quantity),[5,7,5]);
+ assert.equal(denied.tables.stock_count_orders.length,1);assert.equal(denied.tables.journal_postings.length,1);
+ // I3 belum pernah dihitung di opname lebih baru, jadi opname kemarin untuknya boleh.
+ const allowed=ok(run({payload:{...backdated,rows:[backdated.rows[2]]}}));
+ assert.deepEqual(allowed.tables.warehouse_stocks.map(x=>x.quantity),[5,7,4]);
+ // Barang yang cocok (selisih 0) tidak mengubah stok, jadi tidak dihalangi.
+ const matched={...backdated,requestKey:'666666666666666666666666',rows:[{...backdated.rows[1],finalQuantity:10}]};
+ ok(run({payload:matched}));
+});
+test('a new opname dated the same day as an existing one is treated as later and allowed',t=>{
+ const run=setup(t);ok(run({payload:payload()}));
+ const p={...payload([null,6,null]),requestKey:'777777777777777777777777'};p.rows[1].editVersion='2';p.rows[1].systemQuantity=7;
+ const r=ok(run({payload:p}));assert.equal(r.tables.warehouse_stocks[1].quantity,6);
+});
