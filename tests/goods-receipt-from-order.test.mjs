@@ -1,0 +1,44 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import { build } from 'esbuild';
+
+async function loadBundled(path) {
+  const result = await build({ entryPoints: [new URL(path, import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')], bundle: true, write: false, format: 'esm', platform: 'node' });
+  return import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].text).toString('base64')}`);
+}
+const { receiptLinesFromOrder } = await loadBundled('../src/lib/receiptFromOrder.ts');
+const read = path => readFileSync(path, 'utf8');
+
+test('receipt lines take the remaining quantity of each order line', () => {
+  const items = [{ id: 'I1', code: 'K-1', name: 'Kompresor', unit: 'PCS' }, { id: 'I2', code: 'F-1', name: 'Freon', unit: 'KG' }];
+  const order = { items: [
+    { id: 'O1-001', itemId: 'I1', remainingQuantity: 4 },
+    { id: 'O1-002', itemId: 'I2', remainingQuantity: 0 },
+    { id: 'O1-003', itemId: 'GONE', remainingQuantity: 2 },
+  ] };
+  assert.deepEqual(receiptLinesFromOrder(order, items), [{ itemId: 'I1', qty: 4, requestItemId: 'O1-001' }]);
+});
+
+test('Terima Barang on an order opens a receipt prefilled from it', () => {
+  const editor = read('src/pages/OrderBarangEditor.tsx');
+  assert.match(editor, /navigate\('\/receipts\/new', \{ state: \{ fromOrder: \{ id: order\.id, requestNumber: order\.requestNumber, lines: receiptLinesFromOrder\(order, data\.items\) \} \} \}\)/);
+  const workspace = read('src/pages/GoodsReceiptWorkspace.tsx');
+  assert.match(workspace, /fromOrder/);
+  assert.ok(workspace.includes('Ganti draf penerimaan dengan barang dari Order Barang'));
+  // '.' di route layout menunjuk /receipts; state dibersihkan di halaman yang sama.
+  assert.match(workspace, /navigate\(location\.pathname, \{ replace: true, state: null \}\)/);
+  assert.match(workspace, /handledOrderState\.current === location\.key/, 'state handled once even when effects rerun');
+  const entry = read('src/pages/GoodsReceiptEntry.tsx');
+  assert.ok(entry.includes('Dari Order Barang'));
+  assert.ok(entry.includes('requestId: form.requestId'));
+  const types = read('src/types/index.ts');
+  assert.match(types, /requestItemId\?: string;/);
+  assert.match(types, /requestId\?: string \| null;/);
+});
+
+test('receipts loaded for the app keep their order links, so editing a receipt keeps them', () => {
+  const allData = read('api/endpoints/all-data.php');
+  assert.ok(allData.includes("'requestItemId' => $i['request_item_id'] ?? null"));
+  assert.ok(allData.includes("$r['requestId'] = $r['request_id'] ?? null;"));
+});

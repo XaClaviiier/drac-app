@@ -259,7 +259,8 @@ export interface ItemProductType {
   isActive: boolean;
 }
 
-export type PurchaseRequestStatus = 'draft' | 'submitted' | 'ordered' | 'received' | 'cancelled';
+/** 'ordered' hanya data lama (dulu "Dipesan"); diperlakukan sama dengan Diajukan. */
+export type PurchaseRequestStatus = 'draft' | 'submitted' | 'ordered' | 'partial' | 'received' | 'closed' | 'cancelled';
 
 export interface PurchaseRequestItem {
   id: string;
@@ -269,7 +270,16 @@ export interface PurchaseRequestItem {
   unit: string;
   quantity: number;
   receivedQuantity: number;
+  /** Sisa yang belum diterima, tidak pernah negatif. */
+  remainingQuantity?: number;
   note: string;
+}
+
+export interface PurchaseRequestReceipt {
+  id: string;
+  receiptNumber: string;
+  date: string;
+  status: string;
 }
 
 export interface PurchaseRequest {
@@ -288,7 +298,11 @@ export interface PurchaseRequest {
   orderedByName: string | null;
   orderedAt: string | null;
   closedAt: string | null;
+  /** Keterangan saat order yang diterima sebagian ditutup (barang tidak tersedia). */
+  closeNote?: string | null;
   items: PurchaseRequestItem[];
+  /** Hanya pada GET satu order: penerimaan yang tertaut, terbaru dulu. */
+  receipts?: PurchaseRequestReceipt[];
 }
 
 export interface ItemBranchMinimum {
@@ -543,6 +557,8 @@ export interface GoodsReceiptItem {
   isDeferred?: boolean;
   deferReason?: string;
   deferUntil?: string;
+  /** Baris Order Barang yang dipenuhi baris ini. */
+  requestItemId?: string;
 }
 
 export interface GoodsReceipt {
@@ -560,6 +576,8 @@ export interface GoodsReceipt {
   sourceWarehouseId?: string;
   sourceBranchId?: string;
   transferNumber?: string;
+  /** Order Barang yang dipenuhi penerimaan ini. */
+  requestId?: string | null;
   items: GoodsReceiptItem[];
   status: 'Draft' | 'Diterima' | 'Difakturkan' | 'Sebagian' | 'Batal';
   notes: string;

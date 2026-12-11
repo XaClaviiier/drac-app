@@ -44,8 +44,9 @@ const CashBankReport = lazy(() => import('./pages/CashBankReport'));
 const HistoricalQuickEntry = lazy(() => import('./pages/HistoricalQuickEntry'));
 const OpeningStockImport = lazy(() => import('./pages/OpeningStockImport'));
 const StockReorderReport = lazy(() => import('./pages/StockReorderReport'));
-const PurchaseRequests = lazy(() => import('./pages/PurchaseRequests'));
-const PurchaseRequestDetail = lazy(() => import('./pages/PurchaseRequestDetail'));
+const OrderBarangWorkspace = lazy(() => import('./pages/OrderBarangWorkspace'));
+const OrderBarangEditor = lazy(() => import('./pages/OrderBarangEditor'));
+const LegacyOrderBarangRedirect = lazy(() => import('./pages/OrderBarangWorkspace').then(module => ({ default: module.LegacyOrderBarangRedirect })));
 const ItemUsages = lazy(() => import('./pages/ItemUsages'));
 const StockCountSheetReport = lazy(() => import('./pages/StockCountSheetReport'));
 const StockCountSheetPrintReport = lazy(() => import('./pages/StockCountSheetPrintReport'));
@@ -142,8 +143,12 @@ function AppRoutes() {
         <Route path="settings" element={protectedPage('settings:view', <SettingsPage />)} />
         <Route path="warehouses" element={protectedPage('item:view', <Warehouses />)} />
         <Route path="warehouse-transfers" element={protectedPage('item:view', <WarehouseTransfers />)} />
-        <Route path="requests" element={protectedPage('request:view', <PurchaseRequests />)} />
-        <Route path="requests/:id" element={protectedPage('request:view', <PurchaseRequestDetail />)} />
+        <Route path="requests" element={protectedPage('request:view', <OrderBarangWorkspace />)}>
+          <Route index element={null} />
+          <Route path="new" element={protectedPage('request:create', <OrderBarangEditor mode="new" />)} />
+          <Route path="view/:id" element={<OrderBarangEditor mode="view" />} />
+        </Route>
+        <Route path="requests/:id" element={protectedPage('request:view', <LegacyOrderBarangRedirect />)} />
         <Route path="opening-stock" element={protectedAnyPage(['item:edit', 'stock_adjustment:hpp'], <OpeningStockImport />)} />
         <Route path="item-usages" element={protectedPage('item_usage:view', <ItemUsages />)} />
         <Route path="help" element={<OnlineHelp />} />

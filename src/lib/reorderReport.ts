@@ -40,7 +40,7 @@ export type ReorderLine = {
   hasStockRecord: boolean;
 };
 
-type ReorderOptions = {
+export type ReorderOptions = {
   warehouseId?: string;
   keyword: string;
   /** Kunci `${branchId}:${itemId}`. */
@@ -55,6 +55,8 @@ type ReorderOptions = {
   /** Masuk dalam periode, kunci `${branchId}:${itemId}`. */
   receivedQty?: Record<string, number>;
   activity?: 'all' | 'sold' | 'received' | 'any';
+  /** Order Barang "Tampilkan semua barang": semua barang dengan minimum atau yang pernah tercatat, tidak hanya yang kurang. */
+  includeAll?: boolean;
 };
 
 const UNCATEGORIZED = 'Tanpa Kategori';
@@ -97,9 +99,9 @@ export function buildReorderLines(
   }
   return [...grouped.values()].filter(line => {
     if (line.minStock > 0) {
-      if (!isReorderNeeded(line.minStock, line.quantity)) return false;
-      line.suggestedQty = suggestedOrderQty(line.minStock, line.targetStock, line.quantity, line.onOrder);
-    } else if (line.quantity > 0 || !line.hasStockRecord) {
+      if (isReorderNeeded(line.minStock, line.quantity)) line.suggestedQty = suggestedOrderQty(line.minStock, line.targetStock, line.quantity, line.onOrder);
+      else if (!options.includeAll) return false;
+    } else if (options.includeAll ? !line.hasStockRecord : line.quantity > 0 || !line.hasStockRecord) {
       // Barang tanpa minimum hanya tampil bila kosong dan pernah tercatat di gudang; jumlah diisi sendiri.
       return false;
     }

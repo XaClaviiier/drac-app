@@ -1,0 +1,79 @@
+/* Order Barang: daftar dan editor. Warna mengikuti token tabel inventori yang sudah ada. */
+.order-barang-table { width:100%; min-width:760px; font-size:13px; }
+.order-barang-table tbody tr { cursor:pointer; }
+.order-barang-table tbody tr:nth-child(even) { background:#f8fafc; }
+.order-barang-table tbody tr:hover { background:#eaf3ff; }
+.order-barang-table tbody tr:focus-visible { outline:2px solid #2563eb; outline-offset:-2px; }
+.order-barang-number { color:#1d4ed8; white-space:nowrap; }
+.order-barang-notes { max-width:320px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+
+.order-barang-status { display:inline-block; border-radius:4px; padding:2px 8px; font-size:12px; font-weight:600; white-space:nowrap; }
+.order-barang-status--draft { background:#f1f5f9; color:#334155; }
+.order-barang-status--submitted { background:#fef3c7; color:#92400e; }
+.order-barang-status--partial { background:#dbeafe; color:#1e40af; }
+.order-barang-status--received { background:#d1fae5; color:#065f46; }
+.order-barang-status--closed { background:#e2e8f0; color:#334155; }
+.order-barang-status--cancelled { background:#fee2e2; color:#b91c1c; }
+
+/* Editor: rail aksi baku di kanan (desktop), tombol tetap di bawah (mobile). */
+.order-barang-form { position:relative; display:flex; flex-direction:column; gap:12px; min-height:100%; padding:12px 16px 16px; background:#f2f2f2; }
+.order-barang-notice { margin:0; padding:8px 12px; border:1px solid #fcd34d; border-radius:4px; background:#fffbeb; color:#92400e; font-size:13px; }
+.order-barang-header { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:8px 24px; max-width:900px; font-size:13px; }
+.order-barang-header label { display:grid; grid-template-columns:112px minmax(0, 1fr); align-items:center; gap:8px; }
+.order-barang-header label > span { font-weight:500; text-align:right; color:#1f2937; }
+.order-barang-header :is(input, select) { height:34px; min-width:0; padding:0 10px; border:1px solid #cbd5e1; border-radius:4px; background:white; }
+.order-barang-header input:read-only { background:#f8fafc; color:#334155; }
+.order-barang-toolbar { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.order-barang-toolbar .stock-movement-quick-search { min-width:220px; }
+.order-barang-toggle { display:inline-flex; align-items:center; gap:6px; height:34px; padding:0 12px; border:1px solid #93c5fd; border-radius:4px; background:white; color:#1d4ed8; font-size:13px; font-weight:600; }
+.order-barang-toggle[aria-pressed="true"] { background:#1d4ed8; border-color:#1d4ed8; color:white; }
+.order-barang-toggle:disabled { opacity:.5; cursor:not-allowed; }
+.order-barang-link { height:34px; padding:0 8px; color:#1d4ed8; font-size:13px; text-decoration:underline; text-underline-offset:2px; }
+.order-barang-lines { flex:1 1 auto; min-height:240px; background:white; }
+.order-barang-lines table { width:100%; min-width:900px; font-size:13px; }
+.order-barang-summary { display:flex; flex-wrap:wrap; align-items:center; gap:12px; font-size:14px; color:#1f2937; }
+.order-barang-error { color:#b91c1c; font-weight:600; }
+.order-barang-tab-branch { margin-left:auto; margin-right:8px; font-size:13px; white-space:nowrap; }
+.order-barang-mobile-actions { display:none; }
+
+@media (min-width: 1024px) {
+  .order-barang-form { padding-right:var(--app-form-action-inset); }
+  .order-barang-rail { position:absolute; top:12px; right:16px; z-index:20; }
+}
+@media (max-width: 1023px) {
+  .order-barang-rail { display:none; }
+  .order-barang-form { padding-bottom:calc(8rem + env(safe-area-inset-bottom)); }
+  .order-barang-header { grid-template-columns:minmax(0, 1fr); }
+  .order-barang-header label { grid-template-columns:96px minmax(0, 1fr); }
+  .order-barang-toolbar .stock-movement-quick-search { min-width:0; flex:1 1 100%; }
+  .order-barang-mobile-actions {
+    position:fixed; inset-inline:12px; bottom:calc(76px + env(safe-area-inset-bottom)); z-index:30; margin:auto; max-width:448px;
+    display:grid; grid-template-columns:1fr auto; gap:8px; padding:8px; border:1px solid #e2e8f0; border-radius:16px; background:white; box-shadow:0 6px 20px #0002;
+  }
+  .order-barang-mobile-actions button { height:48px; padding:0 16px; border-radius:12px; font-weight:700; }
+  .order-barang-mobile-actions button:first-child { background:#0874c9; color:white; }
+  .order-barang-mobile-actions button:last-child { border:1px solid #bfdbfe; background:#eff6ff; color:#1d4ed8; }
+  .order-barang-mobile-actions button:disabled { opacity:.5; }
+}
+
+/* Tampilan order tersimpan */
+.order-barang-title { display:flex; flex-wrap:wrap; align-items:center; gap:10px; }
+.order-barang-title h1 { margin:0; font-size:18px; font-weight:600; color:#0f172a; font-variant-numeric:tabular-nums; }
+.order-barang-success { margin:0; color:#047857; font-weight:600; font-size:13px; }
+.order-barang-lines--view { flex:0 0 auto; min-height:0; }
+.order-barang-lines--view table { min-width:720px; }
+.order-barang-note-input { width:100%; min-width:140px; height:30px; padding:0 8px; border:1px solid #cbd5e1; border-radius:4px; }
+.order-barang-receipts { max-width:640px; padding:12px 16px; border:1px solid #e2e8f0; border-radius:4px; background:white; font-size:13px; }
+.order-barang-receipts h2 { margin:0 0 8px; font-size:14px; font-weight:600; color:#0f172a; }
+.order-barang-receipts ul { display:grid; gap:6px; margin:0; padding:0; list-style:none; }
+.order-barang-receipts li { display:grid; grid-template-columns:minmax(0, 1fr) auto auto; gap:12px; }
+.order-barang-receipts a { color:#1d4ed8; text-decoration:underline; text-underline-offset:2px; }
+.order-barang-receipts p { margin:0; color:#475569; }
+.order-barang-closed { max-width:640px; margin-bottom:12px; padding:12px 16px; border:1px solid #cbd5e1; border-radius:4px; background:#f8fafc; font-size:13px; }
+.order-barang-closed h2 { margin:0 0 6px; font-size:14px; font-weight:600; color:#0f172a; }
+.order-barang-closed p { margin:0 0 4px; color:#334155; }
+.order-barang-hint { margin-top:6px !important; color:#92400e !important; }
+@media print {
+  .order-barang-rail, .order-barang-mobile-actions, .order-barang-hint { display:none !important; }
+  .order-barang-form { padding:0; background:white; }
+}

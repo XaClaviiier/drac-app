@@ -108,3 +108,14 @@ test('activity filter keeps lines sold or received in the period and exposes sol
   assert.deepEqual(buildReorderLines(rows, items, { ...opts, activity: 'any' }).map(line => line.itemId).sort(), ['I1', 'I3']);
   assert.deepEqual(buildReorderLines(rows, items, { ...base, activity: 'any' }), []);
 });
+
+test('includeAll lists every monitored or recorded item, with a suggestion only when short', () => {
+  const pool = new Map([...items, ['N2', {}], ['N3', {}]]);
+  const rows = [row('I1', 'A', 'WA1', 8), row('I3', 'A', 'WA1', 1), row('N2', 'A', 'WA1', 0, { hasStockRecord: false }), row('N3', 'A', 'WA1', 4, { hasStockRecord: true })];
+  assert.deepEqual(buildReorderLines(rows, pool, base).map(line => line.itemId), ['I3'], 'default stays a shortage list');
+  const all = buildReorderLines(rows, pool, { ...base, includeAll: true });
+  assert.deepEqual(all.map(line => line.itemId), ['I1', 'I3', 'N3']);
+  assert.equal(all.find(line => line.itemId === 'I1').suggestedQty, 0, 'not short: no suggestion');
+  assert.ok(all.find(line => line.itemId === 'I3').suggestedQty > 0, 'short: suggestion kept');
+  assert.equal(all.find(line => line.itemId === 'N3').suggestedQty, 0);
+});

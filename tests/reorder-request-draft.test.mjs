@@ -44,7 +44,7 @@ test('order summary counts lines and sums valid quantities with suggestions as d
 
 test('selection hint explains why the order button is disabled', () => {
   assert.equal(selectionHintText({ ok: false, reason: 'empty' }), 'Isi jumlah pesan pada barang yang akan dipesan.');
-  assert.equal(selectionHintText({ ok: false, reason: 'multi-branch' }), 'Pilih barang dari satu cabang saja untuk satu Purchase Order.');
+  assert.equal(selectionHintText({ ok: false, reason: 'multi-branch' }), 'Pilih barang dari satu cabang saja untuk satu Order Barang.');
   assert.equal(selectionHintText({ ok: true, branchId: 'A' }), '');
 });
 

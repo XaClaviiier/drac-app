@@ -51,6 +51,8 @@ final class ReceiptZeroSourcePDO extends PDO {
         }
         $receiver=['id'=>'receiver','name'=>'Receiver','branch_id'=>'DEST','role_id'=>'role','is_active'=>1,'is_owner'=>0];
         if(str_contains($q,'FROM information_schema.COLUMNS'))return [[1]];
+        // Skema Order Barang dianggap sudah terpasang (penanda migrasi ada).
+        if(str_contains($q,'app_schema_migrations'))return [[1]];
         if(str_starts_with($q,'SELECT ')&&str_contains($q,' FROM roles WHERE'))return [$role];
         if(str_contains($q,'FROM user_branch_access')) {
             $rows=[];foreach($p as $uid)foreach(($uid==='receiver'?['DEST']:($this->transaction?($this->input['lockedMemberships']??$this->input['memberships']??['DEST',$this->input['source']??'0']):($this->input['memberships']??['DEST',$this->input['source']??'0']))) as $bid)$rows[]=['user_id'=>$uid,'branch_id'=>$bid];return $rows;
@@ -83,7 +85,7 @@ final class ReceiptZeroSourcePDO extends PDO {
         if(str_starts_with($q,'INSERT INTO warehouse_stocks(')) {$this->state['warehouse'][$p[0]]+=$p[2];$this->state['versions'][$p[0]]++;return [];}
         if(str_starts_with($q,'INSERT INTO branch_item_stocks(')) {$this->state['branch']['b:'.$p[0]][0]+=$p[2];$this->state['branch']['b:'.$p[0]][1]+=$p[3];return [];}
         if(str_starts_with($q,'UPDATE items i JOIN branch_item_stocks')) {if($p[1]===($this->input['source']??'0'))$this->state['itemStock']=$this->state['branch']['b:'.$p[1]][0];return [];}
-        if(str_starts_with($q,'INSERT INTO goods_receipts ')) {$cols=['id','receipt_number','date','supplier_id','supplier_name','do_number','delivery_method','delivery_other','shipping_notes','shipping_cost','source_type','source_warehouse_id','source_branch_id','transfer_number','status','notes','branch_id','warehouse_id','received_by','received_by_id'];$this->state['receipt']=array_combine($cols,$p);return [];}
+        if(str_starts_with($q,'INSERT INTO goods_receipts ')) {$cols=['id','receipt_number','date','supplier_id','supplier_name','do_number','delivery_method','delivery_other','shipping_notes','shipping_cost','source_type','source_warehouse_id','source_branch_id','transfer_number','status','notes','branch_id','warehouse_id','received_by','received_by_id','request_id'];$this->state['receipt']=array_combine($cols,$p);return [];}
         if($q==='UPDATE goods_receipts SET supplier_id=?,supplier_name=? WHERE id=?') {$this->state['receipt']['supplier_id']=$p[0];$this->state['receipt']['supplier_name']=$p[1];return [];}
         if(str_starts_with($q,'UPDATE goods_receipts SET')) {$cols=['receipt_number','date','supplier_id','supplier_name','do_number','delivery_method','delivery_other','shipping_notes','shipping_cost','status','notes','branch_id','warehouse_id','received_by','received_by_id'];$this->state['receipt']=array_replace($this->state['receipt'],array_combine($cols,array_slice($p,0,15)));return [];}
         if(str_starts_with($q,'DELETE FROM goods_receipt_items')) {$this->state['lines']=[];return [];}

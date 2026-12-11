@@ -45,6 +45,8 @@ final class ScopedZeroPDO extends PDO {
         }
         if(str_starts_with($q,'SELECT * FROM customer_contact_logs'))return array_values(array_filter($this->contacts,fn($r)=>!$p||$r['customer_id']===$p[0]));
         if(str_contains($q,'FROM information_schema.COLUMNS'))return [[1]];
+        // Skema Order Barang dianggap sudah terpasang (penanda migrasi ada).
+        if(str_contains($q,'app_schema_migrations'))return [[1]];
         if($q==='SELECT is_active FROM branches WHERE id=? LIMIT 1')return [['is_active'=>1]];
         if($q==='SELECT id FROM branches WHERE id=? AND is_active=1 FOR UPDATE')return ($this->input['missingBranch']??false)||!($this->input['branchActive']??1)?[]:[['id'=>$p[0]]];
         if($q==='SELECT branch_id,is_default,is_system,is_active FROM warehouses WHERE id=? FOR UPDATE')return [['branch_id'=>$this->input['currentBranchId']??$this->input['body']['branchId'],'is_default'=>0,'is_system'=>0,'is_active'=>1]];
