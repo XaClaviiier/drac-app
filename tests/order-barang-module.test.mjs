@@ -81,17 +81,30 @@ test('list: a Stok Kurang button sits beside + for people who may open the repor
   assert.ok(list.indexOf('title="Order Barang Baru"') < list.indexOf('title="Dari Stok Kurang"'), 'tombol Stok Kurang tepat setelah +');
 });
 
-test('list toolbar: + and refresh side by side, then Daftar Barang, print and CSV like other modules', () => {
+test('list toolbar: +, refresh and a blue Daftar Barang side by side; print and CSV on the right', () => {
   const list = read('src/pages/OrderBarangList.tsx');
   const actions = list.slice(list.indexOf('actions={<>'), list.indexOf('tools={<>'));
-  assert.ok(actions.includes('title="Order Barang Baru"') && actions.includes('title="Perbarui daftar"'), '+ dan refresh di kiri');
-  assert.ok(!actions.includes('Dari Stok Kurang'), 'keranjang tidak di antara + dan refresh');
+  const order = ['title="Order Barang Baru"', 'title="Perbarui daftar"', 'title="Dari Stok Kurang"'].map(text => actions.indexOf(text));
+  assert.ok(order.every(index => index >= 0) && order[0] < order[1] && order[1] < order[2], '+, refresh, lalu Daftar Barang di kiri');
+  assert.ok(actions.includes('<ShoppingCart size={18}/><span>Daftar Barang</span>'));
   const tools = list.slice(list.indexOf('tools={<>'));
-  assert.match(tools, /title="Dari Stok Kurang"[\s\S]*?<ShoppingCart[^>]*\/><span>Daftar Barang<\/span>/);
-  assert.match(tools, /title="Cetak daftar Order Barang"[\s\S]*?<Printer/);
-  assert.match(tools, /title="Unduh CSV"[\s\S]*?<Download/);
+  assert.ok(tools.includes('title="Cetak daftar Order Barang"') && tools.includes('<Printer'));
+  assert.ok(tools.includes('title="Unduh CSV"') && tools.includes('<Download'));
   assert.ok(list.includes('downloadReportCsv('));
   assert.ok(list.includes('escapeHtml('), 'teks dicetak lewat HTML yang di-escape');
+  // Tombol di kiri toolbar otomatis biru (.stock-movement-action-left .stock-movement-tool-button).
+  assert.match(read('src/pages/OrderBarang.css'), /\.order-barang-tool-label \{[^}]*width:auto/);
+});
+
+test('list filters like other modules: date from-to beside Filter, status and requester in the panel', () => {
+  const list = read('src/pages/OrderBarangList.tsx');
+  assert.ok(list.includes('const period = useInventoryPeriod();'));
+  assert.ok(list.includes('<InventoryListToolbar name="Order Barang" {...period}'));
+  assert.ok(list.includes('matchesInventoryPeriod(request.requestedAt.slice(0, 10), period.from, period.to)'));
+  assert.ok(list.includes('aria-label="Diminta Oleh"'));
+  assert.ok(list.includes('aria-label="Status Order Barang"'));
+  assert.ok(list.includes('filterCount={[status, requester, period.from].filter(Boolean).length}'));
+  assert.ok(list.includes("period.onFrom('')"), 'Hapus filter juga mengosongkan tanggal');
 });
 
 test('viewing an order shows requested, received and remaining per line, and its receipts', () => {
