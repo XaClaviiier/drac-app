@@ -76,6 +76,10 @@ test('category filter is a searchable multi-select with blue removable chips, sh
 test('order bar names the branch, splits units, and Cek Pesanan narrows the table to ordered rows', () => {
   assert.match(page, /Isi Purchase Order/);
   assert.match(page, /orderUnitTotals\(selectedLines, quantities\)/);
+  // Format pengguna: "2 Item (20)" = jenis barang dan total jumlah pesan; rincian per satuan di tooltip.
+  assert.match(page, /<strong>\{summary\.count\}<\/strong> Item \(\{reportNumber\(summary\.totalQty\)\}\)/);
+  assert.match(page, /title=\{unitTotals\.map\(/);
+  assert.doesNotMatch(page, /reorder-order-units/);
   assert.doesNotMatch(page, /selectedUnit/, 'tidak lagi menjumlah satuan campuran sebagai "unit"');
   assert.match(page, /Cek Pesanan \(\$\{summary\.count\}\)/);
   assert.match(page, /Tampilkan Semua/);
