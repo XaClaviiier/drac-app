@@ -49,9 +49,9 @@ test('all matched counts save a record without mutation or stock-version bump',t
  const run=setup(t),r=ok(run({payload:payload([5,10,5])}));assert.equal(r.data.adjustmentId,null);assert.equal(r.tables.stock_movements.length,0);assert.deepEqual(r.tables.warehouse_stocks.map(x=>x.stock_version),[1,1,1]);
 });
 test('stale stock, stale document and unauthorized warehouse reject atomically',t=>{
- const run=setup(t);run({bump:{itemId:'I1',delta:0}});
+ const run=setup(t);run({bump:{itemId:'I1',delta:1}});
  let r=run({payload:payload()});assert.equal(r.status,409);assert.equal(r.tables.stock_count_orders.length,0);
- const p=payload();p.rows[0].editVersion='2';const first=ok(run({payload:p}));
+ const p=payload();p.rows[0].editVersion='2';p.rows[0].systemQuantity=6;const first=ok(run({payload:p}));
  const doc=ok(run({method:'GET',id:first.data.id})).data;
  ok(run({method:'PUT',id:first.data.id,payload:edit(doc,[5,8,null])}));
  r=run({method:'PUT',id:first.data.id,payload:edit(doc,[5,9,null])});assert.equal(r.status,409);assert.equal(r.tables.warehouse_stocks[1].quantity,8);
@@ -308,4 +308,28 @@ test('a new opname dated the same day as an existing one is treated as later and
  const run=setup(t);ok(run({payload:payload()}));
  const p={...payload([null,6,null]),requestKey:'777777777777777777777777'};p.rows[1].editVersion='2';p.rows[1].systemQuantity=7;
  const r=ok(run({payload:p}));assert.equal(r.tables.warehouse_stocks[1].quantity,6);
+});
+// Opname bulanan sering disimpan setelah tanggal opname. Mutasi sesudah tanggal itu menaikkan
+// versi stok, tetapi tidak mengubah stok per tanggal opname, jadi tidak boleh menolak simpan.
+const laterSale=(itemId,qty)=>{const next=new Date(Date.now()+86400000).toISOString().slice(0,10);return [
+ `INSERT INTO stock_movements(id,item_id,source_warehouse_id,quantity,movement_type,reference_type,reference_id,notes,occurred_at) VALUES('LATER-${itemId}','${itemId}','W1',${qty},'sale','sales_invoice','INV-LATER','Penjualan sesudah opname','${next} 10:00:00')`,
+ `UPDATE warehouse_stocks SET quantity=quantity-${qty},stock_version=stock_version+1 WHERE warehouse_id='W1' AND item_id='${itemId}'`];};
+test('a draft applies after later-dated movements without reloading, measured at the opname date',t=>{
+ const run=setup(t),saved=ok(run({payload:{...payload(),mode:'draft'}})),id=saved.data.id;
+ const doc=ok(run({sql:laterSale('I2',3),method:'GET',id})).data;
+ const applied=ok(run({method:'PUT',id,payload:edit(doc,[5,7,null])}));
+ // Stok per tanggal opname 10, hitung 7: selisih -3 dari stok sekarang 7.
+ assert.equal(applied.tables.stock_count_result_items.find(row=>row.item_id==='I2').variance,-3);
+ assert.equal(applied.tables.warehouse_stocks[1].quantity,4);
+});
+test('a new opname saves with a stale version when stock at the opname date is unchanged',t=>{
+ const run=setup(t);ok(run({sql:laterSale('I2',3),method:'GET',query:{preview:'1',warehouseId:'W1',date}}));
+ const saved=ok(run({payload:payload([5,7,null])}));assert.equal(saved.tables.warehouse_stocks[1].quantity,4);
+});
+test('a change at or before the opname date still rejects and names the item and both quantities',t=>{
+ const run=setup(t),saved=ok(run({payload:{...payload(),mode:'draft'}})),id=saved.data.id;
+ run({bump:{itemId:'I2',delta:1}});
+ const doc=ok(run({method:'GET',id})).data;const rejected=run({method:'PUT',id,payload:edit(doc,[5,7,null])});
+ assert.equal(rejected.status,409);assert.match(rejected.message,/BRG-002/);assert.match(rejected.message,/10/);assert.match(rejected.message,/11/);
+ assert.equal(rejected.tables.stock_adjustments.length,0);
 });
