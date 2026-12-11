@@ -58,3 +58,25 @@ test('typed quantities survive search, category and show-all changes', () => {
   assert.match(editor, /const pool = useMemo\(\(\) => buildReorderLines\(balanceRows, itemsById, \{ [^}]*includeAll: true/);
   assert.match(editor, /const selectedLines = pool\.filter\(line => ordered\.has\(line\.key\)\)/);
 });
+
+test('viewing an order shows requested, received and remaining per line, and its receipts', () => {
+  const editor = read('src/pages/OrderBarangEditor.tsx');
+  for (const text of ['>Diminta<', '>Diterima<', '>Sisa<', 'remainingQuantity', 'Belum ada penerimaan.', '/receipts/view/', "api.get<PurchaseRequest>('purchase-requests/' + encodeURIComponent(id))", 'rememberDocument(']) {
+    assert.ok(editor.includes(text), text);
+  }
+  assert.equal(existsSync('src/pages/PurchaseRequestDetail.tsx'), false);
+});
+
+test('view rail: save/submit a draft, print, receive, cancel with confirmation, delete only drafts', () => {
+  const editor = read('src/pages/OrderBarangEditor.tsx');
+  assert.ok(editor.includes("label: 'Ajukan'"));
+  assert.ok(editor.includes("label: 'Terima Barang'"));
+  assert.ok(editor.includes("label: 'Batalkan Order'"));
+  assert.ok(editor.includes("label: 'Salin teks'"));
+  assert.match(editor, /askAccurateConfirmation\(\{ title: 'Batalkan Order Barang',[^\n]*confirmLabel: 'Batalkan Order', destructive: true \}\)/);
+  assert.match(editor, /availableTransitions\(order\.status\)/);
+  assert.match(editor, /window\.print\(\)/);
+  assert.match(editor, /remove=\{order\.status === 'draft' && hasPermission\('request:delete'\)/);
+  assert.match(editor, /api\.remove\('purchase-requests', order\.id\)/);
+  assert.doesNotMatch(editor, /Tandai (Diterima|Dipesan)/);
+});

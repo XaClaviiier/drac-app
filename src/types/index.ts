@@ -270,7 +270,16 @@ export interface PurchaseRequestItem {
   unit: string;
   quantity: number;
   receivedQuantity: number;
+  /** Sisa yang belum diterima, tidak pernah negatif. */
+  remainingQuantity?: number;
   note: string;
+}
+
+export interface PurchaseRequestReceipt {
+  id: string;
+  receiptNumber: string;
+  date: string;
+  status: string;
 }
 
 export interface PurchaseRequest {
@@ -290,6 +299,8 @@ export interface PurchaseRequest {
   orderedAt: string | null;
   closedAt: string | null;
   items: PurchaseRequestItem[];
+  /** Hanya pada GET satu order: penerimaan yang tertaut, terbaru dulu. */
+  receipts?: PurchaseRequestReceipt[];
 }
 
 export interface ItemBranchMinimum {

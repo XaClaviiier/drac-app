@@ -1,5 +1,5 @@
-import { useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Building2, ListChecks, Search } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { api } from '../lib/apiClient';
@@ -9,6 +9,9 @@ import { buildReorderLines, reorderCategoryOptions } from '../lib/reorderReport'
 import { buildRequestItems, orderSummary, orderUnitTotals, orderedKeys } from '../lib/reorderRequestDraft';
 import { useReorderData } from '../hooks/useReorderData';
 import { useBeforeUnloadWarning } from '../hooks/useBeforeUnloadWarning';
+import useAccurateDialogs from '../hooks/useAccurateDialogs';
+import { availableTransitions, formatPurchaseRequestText, purchaseRequestStatusLabels } from '../lib/purchaseRequestText';
+import type { PurchaseRequest, PurchaseRequestStatus } from '../types';
 import AccurateFormActionRail, { RAIL_SAVE_DRAFT_LABEL } from '../components/AccurateFormActionRail';
 import SearchableMultiSelect from '../components/SearchableMultiSelect';
 import { useOrderBarangSession } from './OrderBarangWorkspace';
@@ -24,9 +27,165 @@ export default function OrderBarangEditor({ mode }: { mode: 'new' | 'view' }) {
   return <NewOrderBarang/>;
 }
 
+type DraftLine = { id: string; itemId: string; quantity: string; note: string };
+const RECEIVABLE: PurchaseRequestStatus[] = ['submitted', 'ordered', 'partial'];
+const statusGroup = (status: PurchaseRequestStatus) => status === 'ordered' ? 'submitted' : status;
+
 function OrderBarangView() {
-  const { renderTabs } = useOrderBarangSession();
-  return <div className="app-module-page">{renderTabs()}<div className="app-module-panel"/></div>;
+  const { id = '' } = useParams();
+  const { currentBranchId, hasPermission } = useApp();
+  const { renderTabs, rememberDocument, closeDocument, refreshList } = useOrderBarangSession();
+  const { askAccurateConfirmation, accurateDialogs } = useAccurateDialogs();
+  const navigate = useNavigate();
+  const [order, setOrder] = useState<PurchaseRequest | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [notes, setNotes] = useState('');
+  const [lines, setLines] = useState<DraftLine[]>([]);
+
+  const load = useCallback(async () => {
+    setLoading(true); setError('');
+    const response = await api.get<PurchaseRequest>('purchase-requests/' + encodeURIComponent(id));
+    if (response.success && response.data) {
+      const loaded = response.data;
+      setOrder(loaded);
+      setNotes(loaded.notes);
+      setLines(loaded.items.map(item => ({ id: item.id, itemId: item.itemId, quantity: String(item.quantity), note: item.note })));
+      rememberDocument(loaded.id, loaded.requestNumber);
+    } else { setOrder(null); setError(response.message || 'Order Barang tidak ditemukan.'); }
+    setLoading(false);
+  }, [id, rememberDocument]);
+  useEffect(() => { void load(); }, [load]);
+
+  if (!order) return <div className="app-module-page">{renderTabs()}<div className="app-module-panel">
+    <p className="p-6 text-center">{loading ? 'Memuat Order Barang…' : error || 'Order Barang tidak ditemukan.'}</p>
+  </div></div>;
+
+  const editable = order.status === 'draft' && hasPermission('request:edit');
+  const cancellable = hasPermission('request:edit') && availableTransitions(order.status).includes('cancelled');
+  const receivable = RECEIVABLE.includes(order.status) && hasPermission('receipt:create') && currentBranchId === order.branchId;
+  const receiveHint = !RECEIVABLE.includes(order.status) ? 'Order ini tidak sedang menunggu barang.'
+    : currentBranchId !== order.branchId ? `Pilih cabang ${order.branchName} di bagian atas untuk menerima barang.` : '';
+  const itemsById = new Map(order.items.map(item => [item.id, item]));
+  const dirty = editable && (notes !== order.notes || lines.length !== order.items.length
+    || lines.some(line => line.quantity !== String(itemsById.get(line.id)?.quantity) || line.note !== itemsById.get(line.id)?.note));
+  const shownItems = editable ? lines.flatMap(line => itemsById.get(line.id) ?? []) : order.items;
+  const editLine = (lineId: string, change: Partial<DraftLine>) => setLines(rows => rows.map(row => row.id === lineId ? { ...row, ...change } : row));
+
+  const saveDraft = async (): Promise<boolean> => {
+    const items = lines.map(line => ({ itemId: line.itemId, quantity: Number(line.quantity), note: line.note }));
+    if (!items.length) { setError('Order Barang wajib memuat minimal satu barang.'); return false; }
+    if (items.some(item => !Number.isInteger(item.quantity) || item.quantity < 1)) { setError('Jumlah setiap barang harus bilangan bulat minimal 1.'); return false; }
+    setBusy(true); setError(''); setNotice('');
+    const response = await api.update('purchase-requests', order.id, { notes, items });
+    setBusy(false);
+    if (!response.success) { setError(response.message || 'Perubahan gagal disimpan.'); return false; }
+    return true;
+  };
+  const save = async () => { if (await saveDraft()) { setNotice('Perubahan disimpan.'); refreshList(); await load(); } };
+  const changeStatus = async (next: PurchaseRequestStatus, message: string) => {
+    setBusy(true); setError(''); setNotice('');
+    const response = await api.create(`purchase-requests/${encodeURIComponent(order.id)}/status`, { status: next });
+    setBusy(false);
+    if (response.success) { setNotice(message); refreshList(); await load(); } else setError(response.message || 'Status gagal diperbarui.');
+  };
+  const submit = async () => { if (!dirty || await saveDraft()) await changeStatus('submitted', 'Order Barang diajukan.'); };
+  const cancel = async () => {
+    if (!await askAccurateConfirmation({ title: 'Batalkan Order Barang', message: `Batalkan ${order.requestNumber}? Order yang dibatalkan tidak bisa diajukan lagi.`, confirmLabel: 'Batalkan Order', destructive: true })) return;
+    await changeStatus('cancelled', 'Order Barang dibatalkan.');
+  };
+  const remove = async () => {
+    if (!await askAccurateConfirmation({ title: `Hapus draf ${order.requestNumber}?`, message: 'Draf dan daftar barangnya akan dihapus.', confirmLabel: 'Hapus draf', destructive: true })) return;
+    setBusy(true); setError('');
+    const response = await api.remove('purchase-requests', order.id);
+    setBusy(false);
+    if (response.success) { refreshList(); closeDocument(order.id); } else setError(response.message || 'Draf gagal dihapus.');
+  };
+  const copyText = async () => {
+    try { await navigator.clipboard.writeText(formatPurchaseRequestText(order)); setNotice('Teks order disalin.'); }
+    catch { setError('Teks tidak bisa disalin di perangkat ini.'); }
+  };
+  const startReceipt = () => navigate('/receipts/new');
+
+  const moreOptions = [
+    { label: 'Terima Barang', onSelect: startReceipt, disabled: !receivable || busy },
+    { label: 'Batalkan Order', onSelect: () => void cancel(), disabled: !cancellable || busy },
+    { label: 'Salin teks', onSelect: () => void copyText() },
+  ];
+  const receipts = order.receipts ?? [];
+  return <div className="app-module-page">{accurateDialogs}
+    {renderTabs(undefined, busy)}
+    <div className="app-module-panel !block !p-0">
+      <div className="order-barang-form">
+        <div className="order-barang-title">
+          <h1>{order.requestNumber}</h1>
+          <span className={`order-barang-status order-barang-status--${statusGroup(order.status)}`}>{purchaseRequestStatusLabels[order.status]}</span>
+        </div>
+        {notice && <p role="status" className="order-barang-success">{notice}</p>}
+        {error && <p role="alert" className="order-barang-error">{error}</p>}
+        <div className="order-barang-header">
+          <label><span>Cabang</span><input readOnly value={order.branchName}/></label>
+          <label><span>Tanggal</span><input readOnly value={dateLabel(order.requestedAt.slice(0, 10))}/></label>
+          <label><span>Diminta Oleh</span><input readOnly value={order.requestedByName || '—'}/></label>
+          <label><span>Catatan</span><input readOnly={!editable} value={notes} maxLength={255} onChange={event => setNotes(event.target.value)}/></label>
+        </div>
+        <div className="inventory-report-table app-table-scroll order-barang-lines order-barang-lines--view">
+          <table><thead><tr>
+            <th>Kode</th><th>Barang</th><th className="numeric">Diminta</th><th className="numeric">Diterima</th><th className="numeric">Sisa</th><th>Satuan</th><th>Catatan</th>{editable && <th className="print:hidden"><span className="sr-only">Hapus baris</span></th>}
+          </tr></thead>
+            <tbody>
+              {shownItems.map(item => {
+                const line = lines.find(row => row.id === item.id);
+                const remaining = item.remainingQuantity ?? Math.max(0, item.quantity - item.receivedQuantity);
+                return <tr key={item.id}>
+                  <td>{item.code}</td>
+                  <td>{item.name}</td>
+                  <td className="numeric">{editable && line
+                    ? <input className="reorder-qty" type="text" inputMode="numeric" aria-label={`Jumlah ${item.name}`} value={line.quantity} onChange={event => editLine(item.id, { quantity: event.target.value })}/>
+                    : reportNumber(item.quantity)}</td>
+                  <td className="numeric">{reportNumber(item.receivedQuantity)}</td>
+                  <td className={`numeric ${remaining > 0 && order.status !== 'cancelled' ? 'font-semibold text-amber-700' : 'text-slate-500'}`}>{reportNumber(remaining)}</td>
+                  <td>{item.unit}</td>
+                  <td>{editable && line
+                    ? <input className="order-barang-note-input" aria-label={`Catatan ${item.name}`} maxLength={255} value={line.note} onChange={event => editLine(item.id, { note: event.target.value })}/>
+                    : item.note || '—'}</td>
+                  {editable && <td className="print:hidden"><button type="button" className="order-barang-link" disabled={lines.length <= 1}
+                    onClick={() => setLines(rows => rows.filter(row => row.id !== item.id))}>Hapus</button></td>}
+                </tr>;
+              })}
+            </tbody>
+          </table>
+        </div>
+        <section className="order-barang-receipts" aria-labelledby="order-barang-receipts-title">
+          <h2 id="order-barang-receipts-title">Penerimaan Barang</h2>
+          {receipts.length ? <ul>{receipts.map(receipt => <li key={receipt.id}>
+            <Link to={`/receipts/view/${encodeURIComponent(receipt.id)}`}>{receipt.receiptNumber}</Link>
+            <span>{dateLabel(receipt.date.slice(0, 10))}</span><span>{receipt.status === 'Draft' ? 'Draf' : receipt.status}</span>
+          </li>)}</ul> : <p>Belum ada penerimaan.</p>}
+          {receiveHint && hasPermission('receipt:create') && <p className="order-barang-hint">{receiveHint}</p>}
+        </section>
+        <AccurateFormActionRail className="order-barang-rail" ariaLabel="Aksi Order Barang"
+          save={{ title: 'Simpan', disabled: !editable || busy, onClick: () => void save(), options: [{ label: 'Ajukan', onSelect: () => void submit(), disabled: !editable || busy }] }}
+          print={{ title: 'Cetak', onClick: () => window.print() }}
+          more={{ title: receivable ? 'Terima Barang' : 'Salin teks', onClick: receivable ? startReceipt : () => void copyText(), options: moreOptions }}
+          remove={order.status === 'draft' && hasPermission('request:delete') ? { title: 'Hapus draf', disabled: busy, onClick: () => void remove() } : undefined}/>
+        <div className="order-barang-mobile-actions">
+          {editable ? <>
+            <button type="button" disabled={busy} onClick={() => void submit()}>Ajukan</button>
+            <button type="button" disabled={busy} onClick={() => void save()}>Simpan</button>
+          </> : receivable ? <>
+            <button type="button" disabled={busy} onClick={startReceipt}>Terima Barang</button>
+            <button type="button" disabled={busy || !cancellable} onClick={() => void cancel()}>Batalkan</button>
+          </> : <>
+            <button type="button" onClick={() => window.print()}>Cetak</button>
+            <button type="button" onClick={() => void copyText()}>Salin teks</button>
+          </>}
+        </div>
+      </div>
+    </div>
+  </div>;
 }
 
 function NewOrderBarang() {
