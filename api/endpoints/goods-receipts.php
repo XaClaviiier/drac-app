@@ -287,7 +287,9 @@ switch ($method) {
             // Tautan Order Barang: tetap yang lama bila klien tidak mengirim requestId.
             $oldRequestId=(string)($oldRow['request_id']??'');
             $requestId=array_key_exists('requestId',$d)?trim((string)$d['requestId']):$oldRequestId;
-            if($requestId!=='')assertReceiptMatchesRequest($pdo,$requestId,$newBranchId,array_map(fn($line)=>(string)($line['requestItemId']??''),$d['items']),$requestId!==$oldRequestId);
+            // Draf/Batal pada tautan yang sama tidak dihitung, jadi tetap boleh diedit walau ordernya sudah dibatalkan.
+            $receiptCounts=!in_array($newStatus,['Draft','Batal'],true);
+            if($requestId!==''&&($requestId!==$oldRequestId||$receiptCounts))assertReceiptMatchesRequest($pdo,$requestId,$newBranchId,array_map(fn($line)=>(string)($line['requestItemId']??''),$d['items']),$requestId!==$oldRequestId);
 
             $stmt=$pdo->prepare("UPDATE goods_receipts SET receipt_number=?,date=?,supplier_id=?,supplier_name=?,do_number=?,delivery_method=?,delivery_other=?,shipping_notes=?,shipping_cost=?,status=?,notes=?,branch_id=?,warehouse_id=?,received_by=?,received_by_id=?,request_id=? WHERE id=?");
             $stmt->execute([

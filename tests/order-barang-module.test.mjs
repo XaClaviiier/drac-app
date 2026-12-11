@@ -80,3 +80,8 @@ test('view rail: save/submit a draft, print, receive, cancel with confirmation, 
   assert.match(editor, /api\.remove\('purchase-requests', order\.id\)/);
   assert.doesNotMatch(editor, /Tandai (Diterima|Dipesan)/);
 });
+
+test('switching between order tabs remounts the view so one order never shows under another', () => {
+  const editor = read('src/pages/OrderBarangEditor.tsx');
+  assert.match(editor, /if \(mode === 'view'\) return <OrderBarangView key=\{id\}\/>;/);
+});

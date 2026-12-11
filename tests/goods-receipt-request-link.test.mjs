@@ -33,3 +33,17 @@ test('order status is recomputed after every receipt write, inside the transacti
   const put = receipts.slice(receipts.indexOf("case 'PUT':"), receipts.indexOf("case 'DELETE':"));
   assert.ok(put.includes("$oldRow['request_id']"), 'PUT also resyncs the order the receipt used to point at');
 });
+
+test('a counted receipt is always checked against its order, even on the same link', () => {
+  const put = receipts.slice(receipts.indexOf("case 'PUT':"), receipts.indexOf("case 'DELETE':"));
+  assert.ok(put.includes("$receiptCounts=!in_array($newStatus,['Draft','Batal'],true);"));
+  assert.match(put, /if\(\$requestId!==''&&\(\$requestId!==\$oldRequestId\|\|\$receiptCounts\)\)assertReceiptMatchesRequest\(/);
+});
+
+test('receipt-to-order SQL forces no collation on goods receipt columns', () => {
+  const library = readFileSync('api/purchase-request.php', 'utf8');
+  const sync = library.slice(library.indexOf('function syncPurchaseRequestReceipts'), library.indexOf('function assertPurchaseRequestCancellable'));
+  const cancellable = library.slice(library.indexOf('function assertPurchaseRequestCancellable'));
+  assert.ok(sync.includes('JOIN goods_receipts gr ON gr.id=gri.receipt_id\n') || /JOIN goods_receipts gr ON gr\.id=gri\.receipt_id\s*\r?\n/.test(sync));
+  assert.doesNotMatch(sync + cancellable, /\$c\b/);
+});

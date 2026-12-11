@@ -24,7 +24,8 @@ const DAYS = 90;
 const dateLabel = (key: string) => key.split('-').reverse().join('/');
 
 export default function OrderBarangEditor({ mode }: { mode: 'new' | 'view' }) {
-  if (mode === 'view') return <OrderBarangView/>;
+  const { id = '' } = useParams();
+  if (mode === 'view') return <OrderBarangView key={id}/>;
   return <NewOrderBarang/>;
 }
 

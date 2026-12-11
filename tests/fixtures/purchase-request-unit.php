@@ -146,6 +146,13 @@ check(!isset(openPurchaseRequestQuantities($pdo, ['A'])['A:I2']), 'order diterim
 check(throwsClass(fn() => assertReceiptMatchesRequest($pdo, 'O1', 'A', [$l1])) === 'DomainException', 'order diterima tidak bisa ditautkan penerimaan baru');
 check(assertReceiptMatchesRequest($pdo, 'O1', 'A', [$l1], false) === null, 'penerimaan lama tetap bisa diedit walau order sudah diterima');
 check(throwsClass(fn() => assertReceiptMatchesRequest($pdo, 'O1', 'B', [$l1], false)) === 'DomainException', 'tanpa syarat terbuka, cabang tetap harus sama');
+// Draf penerimaan dari order yang kemudian dibatalkan tidak boleh diposting ke order itu.
+insertPurchaseRequest($pdo, ['id' => 'OX', 'requestNumber' => 'OB-D-202612-0099', 'branchId' => 'A', 'supplierId' => null, 'notes' => '', 'requestedBy' => 'U1', 'status' => 'cancelled'], [['itemId' => 'I1', 'quantity' => 1, 'note' => '']]);
+check(throwsClass(fn() => assertReceiptMatchesRequest($pdo, 'OX', 'A', [], false)) === 'DomainException', 'order dibatalkan menolak penerimaan walau tautannya lama');
+$pdo->exec("UPDATE purchase_requests SET status='draft' WHERE id='OX'");
+check(throwsClass(fn() => assertReceiptMatchesRequest($pdo, 'OX', 'A', [], false)) === 'DomainException', 'order draf menolak penerimaan walau tautannya lama');
+$pdo->exec("DELETE FROM purchase_request_items WHERE request_id='OX'");
+$pdo->exec("DELETE FROM purchase_requests WHERE id='OX'");
 
 $pdo->exec("UPDATE goods_receipts SET status='Batal' WHERE id='GR2'");
 syncPurchaseRequestReceipts($pdo, 'O1');

@@ -254,6 +254,8 @@ function assertReceiptMatchesRequest(PDO $pdo, string $requestId, string $branch
     $request = $stmt->fetch();
     if (!$request) throw new DomainException('Order Barang tidak ditemukan', 422);
     if ((string)$request['branch_id'] !== $branchId) throw new DomainException('Order Barang milik cabang lain', 422);
+    // Tautan lama boleh tetap dipakai saat order sudah Diterima, tetapi tidak untuk order draf atau dibatalkan.
+    if (!$requireOpen && in_array((string)$request['status'], ['draft', 'cancelled'], true)) throw new DomainException('Order Barang sudah dibatalkan atau belum diajukan', 422);
     if ($requireOpen && !in_array((string)$request['status'], PURCHASE_REQUEST_OPEN_STATUSES, true)) throw new DomainException('Order Barang tidak sedang terbuka untuk diterima', 422);
     $requestItemIds = array_values(array_unique(array_filter(array_map('strval', $requestItemIds), fn($id) => $id !== '')));
     if (!$requestItemIds) return;
@@ -275,9 +277,8 @@ function syncPurchaseRequestReceipts(PDO $pdo, string $requestId): void {
     $stmt->execute([$requestId]);
     $status = $stmt->fetchColumn();
     if ($status === false || in_array((string)$status, ['draft', 'cancelled'], true)) return;
-    $c = purchaseRequestCollate($pdo);
     $totals = $pdo->prepare("SELECT gri.request_item_id, SUM(gri.qty) AS qty
-        FROM goods_receipt_items gri JOIN goods_receipts gr ON gr.id=gri.receipt_id$c
+        FROM goods_receipt_items gri JOIN goods_receipts gr ON gr.id=gri.receipt_id
         WHERE gr.request_id=? AND gr.status NOT IN ('Draft','Batal') AND gri.request_item_id IS NOT NULL
         GROUP BY gri.request_item_id");
     $totals->execute([$requestId]);
@@ -306,8 +307,7 @@ function syncPurchaseRequestReceipts(PDO $pdo, string $requestId): void {
 
 /** Order Barang yang sudah punya penerimaan berlaku tidak bisa dibatalkan. */
 function assertPurchaseRequestCancellable(PDO $pdo, string $requestId): void {
-    $c = purchaseRequestCollate($pdo);
-    $stmt = $pdo->prepare("SELECT 1 FROM goods_receipts gr WHERE gr.request_id=?$c AND gr.status NOT IN ('Draft','Batal') LIMIT 1");
+    $stmt = $pdo->prepare("SELECT 1 FROM goods_receipts gr WHERE gr.request_id=? AND gr.status NOT IN ('Draft','Batal') LIMIT 1");
     $stmt->execute([$requestId]);
     if ($stmt->fetchColumn()) throw new DomainException('Order Barang sudah ada penerimaan barang; tidak bisa dibatalkan', 409);
 }
