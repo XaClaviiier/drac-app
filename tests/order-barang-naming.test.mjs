@@ -14,7 +14,7 @@ test('internal orders are called Order Barang everywhere the user reads them', (
   const layout = readFileSync('src/components/Layout.tsx', 'utf8');
   assert.match(layout, /\{ label: "Order Barang", path: "\/requests", icon: FilePlus2, perm: "request:view", tone: "green" \}/);
   assert.match(layout, /"\/requests": "Order Barang"/);
-  assert.match(layout, /"Detail Order Barang"/);
+  assert.doesNotMatch(layout, /"Detail Order Barang"/, 'page title stays Order Barang on phones too');
   const roles = readFileSync('src/pages/UsersAndRoles.tsx', 'utf8');
   assert.match(roles, /'request:view': 'Lihat Order Barang'/);
   assert.match(roles, /'request:create': 'Buat Order Barang'/);

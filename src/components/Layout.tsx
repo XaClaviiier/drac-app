@@ -743,7 +743,7 @@ export default function Layout() {
       );
     }
     if (location.pathname === "/requests/new") return "Order Barang Baru";
-    if (location.pathname.startsWith("/requests/")) return "Detail Order Barang";
+    if (location.pathname.startsWith("/requests/")) return "Order Barang";
     return (
       pageTitles[location.pathname] ||
       visibleNavItems.find((item) => item.path === location.pathname)?.label ||
