@@ -41,3 +41,20 @@ test('the new-order page has its own window title', () => {
   const layout = read('src/components/Layout.tsx');
   assert.match(layout, /if \(location\.pathname === "\/requests\/new"\) return "Order Barang Baru";\s*if \(location\.pathname\.startsWith\("\/requests\/"\)\) return "Detail Order Barang";/);
 });
+
+test('new order editor lists short items, can show all, and saves from the standard rail', () => {
+  const editor = read('src/pages/OrderBarangEditor.tsx');
+  for (const text of ['<AccurateFormActionRail', "save('submitted')", 'RAIL_SAVE_DRAFT_LABEL', 'useReorderData(', 'includeAll', 'Tampilkan semua barang', 'orderedKeys(', "navigate('/requests/view/'", 'Pilih satu cabang di bagian atas untuk membuat Order Barang.', 'SearchableMultiSelect', 'Diminta Oleh', "api.create('purchase-requests'"]) {
+    assert.ok(editor.includes(text), text);
+  }
+  assert.match(editor, /aria-pressed=\{includeAll\}/);
+  assert.doesNotMatch(editor, /supplier|price/i);
+  for (const label of ['Kode', 'Barang', 'Stok', 'Min Stok', 'Target', 'Terpakai/minggu', 'Sudah Dipesan', 'Jumlah Pesan', 'Satuan']) assert.ok(editor.includes(`>${label}<`), label);
+});
+
+test('typed quantities survive search, category and show-all changes', () => {
+  const editor = read('src/pages/OrderBarangEditor.tsx');
+  // Pilihan diambil dari semua barang (includeAll), bukan dari baris yang sedang difilter.
+  assert.match(editor, /const pool = useMemo\(\(\) => buildReorderLines\(balanceRows, itemsById, \{ [^}]*includeAll: true/);
+  assert.match(editor, /const selectedLines = pool\.filter\(line => ordered\.has\(line\.key\)\)/);
+});
