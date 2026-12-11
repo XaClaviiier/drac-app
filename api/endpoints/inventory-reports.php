@@ -61,6 +61,8 @@ try {
                 'categoryName' => $item['categoryName'], 'warehouseId' => $warehouse['id'], 'warehouseName' => $warehouse['name'],
                 'branchId' => $warehouse['branchId'], 'branchName' => $warehouse['branchName'], 'quantity' => $quantity,
                 'reservedQuantity' => (int)($stock['reserved_quantity'] ?? 0),
+                // Pernah tercatat di gudang ini: dipakai untuk menampilkan barang kosong tanpa minimum.
+                'hasStockRecord' => $stock !== [],
             ];
             if ($canViewCosts) {
                 $cost = $costs[$item['id']]['averageCost'] ?? $costs[$item['id']]['defaultCost'] ?? 0;
@@ -79,7 +81,8 @@ try {
         if ($dateFrom > $dateTo) throw new InvalidArgumentException('Tanggal awal harus sebelum atau sama dengan tanggal akhir');
         if (!$allTime && strtotime($dateTo) - strtotime($dateFrom) > 366 * 86400) throw new InvalidArgumentException('Rentang pemakaian maksimal 1 tahun');
         $payload += ['dateFrom' => $dateFrom, 'dateTo' => $dateTo,
-            'rows' => inventoryUsageReport($pdo, $warehouses, $warehouseId, $dateFrom, $dateTo)];
+            'rows' => inventoryUsageReport($pdo, $warehouses, $warehouseId, $dateFrom, $dateTo),
+            'received' => inventoryInboundReport($pdo, $warehouses, $warehouseId, $dateFrom, $dateTo)];
     } elseif ($id === 'movements') {
         require_once __DIR__.'/../inventory-movement-report.php';
         $dateFrom = itemUsageDate($_GET['dateFrom'] ?? '');

@@ -41,7 +41,7 @@ export default function PurchaseRequestDetail() {
       setSupplierId(loaded.supplierId || '');
       setNotes(loaded.notes);
       setLines(loaded.items.map(item => ({ itemId: item.itemId, code: item.code, name: item.name, unit: item.unit, quantity: String(item.quantity), note: item.note })));
-    } else { setRequest(null); setError(response.message || 'Permintaan tidak ditemukan.'); }
+    } else { setRequest(null); setError(response.message || 'Purchase Order tidak ditemukan.'); }
     setLoading(false);
   }, [id]);
   useEffect(() => { void load(); }, [load]);
@@ -56,7 +56,7 @@ export default function PurchaseRequestDetail() {
   const save = async () => {
     if (!request) return;
     const items = lines.map(line => ({ itemId: line.itemId, quantity: Number(line.quantity), note: line.note }));
-    if (!items.length) { setError('Permintaan wajib memuat minimal satu barang.'); return; }
+    if (!items.length) { setError('Purchase Order wajib memuat minimal satu barang.'); return; }
     if (items.some(item => !Number.isInteger(item.quantity) || item.quantity < 1)) { setError('Jumlah setiap barang harus bilangan bulat minimal 1.'); return; }
     setBusy(true); setError(''); setNotice('');
     const response = await api.update('purchase-requests', request.id, { supplierId, notes, items });
@@ -66,7 +66,7 @@ export default function PurchaseRequestDetail() {
 
   const changeStatus = async (next: PurchaseRequestStatus) => {
     if (!request) return;
-    if (next === 'cancelled' && !await askAccurateConfirmation({ title: 'Batalkan Permintaan', message: `Batalkan permintaan ${request.requestNumber}? Tindakan ini tidak dapat dibatalkan.`, confirmLabel: 'Batalkan Permintaan', destructive: true })) return;
+    if (next === 'cancelled' && !await askAccurateConfirmation({ title: 'Batalkan Purchase Order', message: `Batalkan Purchase Order ${request.requestNumber}? Tindakan ini tidak dapat dibatalkan.`, confirmLabel: 'Batalkan Purchase Order', destructive: true })) return;
     setBusy(true); setError(''); setNotice('');
     const response = await api.create(`purchase-requests/${encodeURIComponent(request.id)}/status`, { status: next });
     setBusy(false);
@@ -89,14 +89,14 @@ export default function PurchaseRequestDetail() {
   return <div className="inventory-report app-fill-stack">{accurateDialogs}
     <header className="inventory-report-header">
       <div>
-        <h1>{request?.requestNumber || 'Permintaan Barang'}</h1>
-        <p>{request ? `${request.branchName} · ${purchaseRequestStatusLabels[request.status]} · dibuat ${request.requestedByName || '—'} pada ${request.requestedAt.slice(0, 16)}` : 'Detail permintaan barang'}</p>
+        <h1>{request?.requestNumber || 'Purchase Order'}</h1>
+        <p>{request ? `${request.branchName} · ${purchaseRequestStatusLabels[request.status]} · dibuat ${request.requestedByName || '—'} pada ${request.requestedAt.slice(0, 16)}` : 'Detail Purchase Order'}</p>
       </div>
       <div className="inventory-report-actions print:hidden">
-        <Link className="inventory-report-button" to="/requests">Daftar Permintaan</Link>
+        <Link className="inventory-report-button" to="/requests">Daftar Purchase Order</Link>
         <button onClick={() => void load()} disabled={loading || busy} aria-label="Muat ulang"><RefreshCw size={17}/></button>
         {request && <button onClick={() => window.print()}><Printer size={17}/>Cetak</button>}
-        {request && <ReceiptShareButton text={shareText} subject="Permintaan Barang" />}
+        {request && <ReceiptShareButton text={shareText} subject="Purchase Order" />}
       </div>
     </header>
     {error && <div role="alert" className="inventory-report-error">{error}</div>}
@@ -128,7 +128,7 @@ export default function PurchaseRequestDetail() {
                 ? <input aria-label={`Catatan ${line.name}`} value={line.note} maxLength={255} onChange={event => setLines(rows => rows.map((row, position) => position === index ? { ...row, note: event.target.value } : row))} className="h-8 w-full min-w-40 rounded border border-slate-300 bg-white px-2" />
                 : line.note || '—'}</td>
               {request.status === 'ordered' || request.status === 'received' ? <td className="numeric">{request.items[index]?.receivedQuantity ?? 0}</td> : null}
-              {editable && <td className="print:hidden"><button type="button" onClick={() => setLines(rows => rows.filter((_, position) => position !== index))} className="rounded p-1 text-red-600 hover:bg-red-50" aria-label={`Hapus ${line.name} dari permintaan`}><Trash2 size={16}/></button></td>}
+              {editable && <td className="print:hidden"><button type="button" onClick={() => setLines(rows => rows.filter((_, position) => position !== index))} className="rounded p-1 text-red-600 hover:bg-red-50" aria-label={`Hapus ${line.name} dari Purchase Order`}><Trash2 size={16}/></button></td>}
             </tr>)}
           </tbody>
         </table>
@@ -138,8 +138,8 @@ export default function PurchaseRequestDetail() {
         {transitions.map(next => <button key={next} type="button" disabled={busy} onClick={() => void changeStatus(next)} className={`inventory-report-button ${next === 'cancelled' ? 'text-red-700' : 'bg-blue-700 text-white'}`}>{transitionLabels[next] || next}</button>)}
         {editable && hasPermission('request:delete') && <button type="button" disabled={busy} onClick={() => void remove()} className="inventory-report-button text-red-700">Hapus Draf</button>}
       </div>
-      {editable && <p className="text-xs text-slate-600 print:hidden">Simpan perubahan sebelum mengajukan. Permintaan yang sudah diajukan tidak dapat diubah isinya.</p>}
+      {editable && <p className="text-xs text-slate-600 print:hidden">Simpan perubahan sebelum mengajukan. Purchase Order yang sudah diajukan tidak dapat diubah isinya.</p>}
     </>}
-    {!request && !error && <p className="inventory-report-empty">{loading ? 'Memuat permintaan…' : 'Permintaan tidak ditemukan.'}</p>}
+    {!request && !error && <p className="inventory-report-empty">{loading ? 'Memuat Purchase Order…' : 'Purchase Order tidak ditemukan.'}</p>}
   </div>;
 }

@@ -31,7 +31,7 @@ export default function PurchaseRequests() {
     void api.get<PurchaseRequest[]>(`purchase-requests?${query.toString()}`).then(response => {
       if (!active) return;
       if (response.success && Array.isArray(response.data)) setRequests(response.data);
-      else { setRequests([]); setError(response.message || 'Daftar permintaan barang gagal dimuat.'); }
+      else { setRequests([]); setError(response.message || 'Daftar Purchase Order gagal dimuat.'); }
       setLoading(false);
     });
     return () => { active = false; };
@@ -39,7 +39,7 @@ export default function PurchaseRequests() {
 
   return <div className="inventory-report app-fill-stack">
     <header className="inventory-report-header">
-      <div><h1>Permintaan Barang</h1><p>Daftar barang yang diminta cabang untuk dipesan ke supplier</p></div>
+      <div><h1>Purchase Order</h1><p>Daftar barang yang diminta cabang untuk dipesan ke supplier</p></div>
       <div className="inventory-report-actions">
         <button onClick={() => setRefresh(value => value + 1)} disabled={loading} aria-label="Perbarui daftar"><RefreshCw size={17}/></button>
         {hasPermission('request:create') && <Link className="inventory-report-button bg-blue-700 text-white" to="/reports/stock-reorder">Buat dari Stok Kurang</Link>}

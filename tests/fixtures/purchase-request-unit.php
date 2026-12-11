@@ -51,10 +51,10 @@ foreach ([['draft', 'ordered'], ['draft', 'received'], ['submitted', 'draft'], [
 check(purchaseRequestStatusNeedsOrderPermission('ordered') && purchaseRequestStatusNeedsOrderPermission('received') && !purchaseRequestStatusNeedsOrderPermission('submitted') && !purchaseRequestStatusNeedsOrderPermission('cancelled'), 'only ordered and received need the order permission');
 
 // --- numbering
-check(nextPurchaseRequestNumber($pdo, 'A', 'D', '202612') === 'PR-D-202612-0001', 'first number of a branch and month');
-check(nextPurchaseRequestNumber($pdo, 'A', 'D', '202612') === 'PR-D-202612-0002', 'second number increments');
-check(nextPurchaseRequestNumber($pdo, 'B', 'C', '202612') === 'PR-C-202612-0001', 'another branch has its own counter');
-check(nextPurchaseRequestNumber($pdo, 'A', 'D', '202701') === 'PR-D-202701-0001', 'a new month restarts the counter');
+check(nextPurchaseRequestNumber($pdo, 'A', 'D', '202612') === 'PO-D-202612-0001', 'first number of a branch and month');
+check(nextPurchaseRequestNumber($pdo, 'A', 'D', '202612') === 'PO-D-202612-0002', 'second number increments');
+check(nextPurchaseRequestNumber($pdo, 'B', 'C', '202612') === 'PO-C-202612-0001', 'another branch has its own counter');
+check(nextPurchaseRequestNumber($pdo, 'A', 'D', '202701') === 'PO-D-202701-0001', 'a new month restarts the counter');
 
 // --- insert + fetch
 insertPurchaseRequest($pdo, ['id' => 'R1', 'requestNumber' => 'PR-D-202612-0001', 'branchId' => 'A', 'supplierId' => 'S1', 'notes' => 'Mingguan', 'requestedBy' => 'U1'], $items);
@@ -83,5 +83,27 @@ $pdo->exec("UPDATE purchase_requests SET status='received' WHERE id='R2'");
 $pdo->exec("UPDATE purchase_requests SET status='cancelled' WHERE id='R1'");
 check(openPurchaseRequestQuantities($pdo, ['A', 'B']) === [], 'received and cancelled requests are no longer on order');
 check(openPurchaseRequestQuantities($pdo, []) === [], 'no accessible branches yields nothing');
+
+check(purchaseRequestInitialStatus('') === 'draft' && purchaseRequestInitialStatus(null) === 'draft', 'status awal kosong = draft');
+foreach (['draft', 'submitted', 'ordered'] as $ok) check(purchaseRequestInitialStatus($ok) === $ok, "status awal $ok diterima");
+foreach (['received', 'cancelled', 'Diajukan', 'x'] as $bad) check(throwsClass(fn() => purchaseRequestInitialStatus($bad)) === 'InvalidArgumentException', "status awal $bad ditolak");
+insertPurchaseRequest($pdo, ['id' => 'R9', 'requestNumber' => 'PO-D-202612-0009', 'branchId' => 'A', 'supplierId' => 'S1', 'notes' => '', 'requestedBy' => 'U1', 'status' => 'ordered'], $items);
+$nine = $pdo->query("SELECT status, ordered_by, ordered_at FROM purchase_requests WHERE id='R9'")->fetch();
+check($nine['status'] === 'ordered' && $nine['ordered_by'] === 'U1' && $nine['ordered_at'] !== null, 'insert dengan status ordered mengisi ordered_by/at');
+insertPurchaseRequest($pdo, ['id' => 'R10', 'requestNumber' => 'PO-D-202612-0010', 'branchId' => 'A', 'supplierId' => null, 'notes' => '', 'requestedBy' => 'U1', 'status' => 'submitted'], $items);
+check($pdo->query("SELECT status FROM purchase_requests WHERE id='R10'")->fetchColumn() === 'submitted', 'insert dengan status submitted');
+
+// Peminta: akun aktif yang bertugas di cabang PO (pemilik boleh di semua cabang).
+$pdo->exec('ALTER TABLE users ADD COLUMN branch_id TEXT');
+$pdo->exec('ALTER TABLE users ADD COLUMN is_active INTEGER DEFAULT 1');
+$pdo->exec('ALTER TABLE users ADD COLUMN is_owner INTEGER DEFAULT 0');
+$pdo->exec('CREATE TABLE user_branch_access(user_id TEXT, branch_id TEXT)');
+$pdo->exec("INSERT INTO users(id,name,branch_id,is_active,is_owner) VALUES ('T1','Teknisi A','A',1,0),('T2','Teknisi B','B',1,0),('T3','Nonaktif','A',0,0),('O1','Pemilik',NULL,1,1),('T4','Akses A','B',1,0)");
+$pdo->exec("INSERT INTO user_branch_access VALUES ('T4','A')");
+check(purchaseRequestRequesterId($pdo, '', 'T1', 'A') === 'T1', 'peminta kosong = akun yang membuat');
+check(purchaseRequestRequesterId($pdo, 'T1', 'O1', 'A') === 'T1', 'teknisi cabang A boleh jadi peminta PO cabang A');
+check(purchaseRequestRequesterId($pdo, 'O1', 'T1', 'A') === 'O1', 'pemilik boleh di semua cabang');
+check(purchaseRequestRequesterId($pdo, 'T4', 'T1', 'A') === 'T4', 'akses cabang tambahan dihitung');
+foreach (['T2', 'T3', 'XX'] as $bad) check(throwsClass(fn() => purchaseRequestRequesterId($pdo, $bad, 'T1', 'A')) === 'InvalidArgumentException', "peminta $bad ditolak untuk cabang A");
 
 echo json_encode(['success' => true, 'checks' => $checks]);

@@ -6,7 +6,7 @@ async function loadBundled(path) {
   const result = await build({ entryPoints: [new URL(path, import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')], bundle: true, write: false, format: 'esm', platform: 'node' });
   return import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].text).toString('base64')}`);
 }
-const { buildReorderLines } = await loadBundled('../src/lib/reorderReport.ts');
+const { buildReorderLines, reorderCategoryOptions } = await loadBundled('../src/lib/reorderReport.ts');
 
 const row = (itemId, branchId, warehouseId, quantity, extra = {}) => ({
   itemId, code: itemId, name: `Barang ${itemId}`, categoryName: 'Kat', branchId, branchName: `Cabang ${branchId}`,
@@ -75,4 +75,36 @@ test('default item target drives the suggestion when the branch has no target of
   assert.equal(byItem.D1.suggestedQty, 3, 'default target 6 - stock 1 - on order 2');
   assert.equal(byItem.D2.suggestedQty, 9, 'branch target 10 wins over default 6');
   assert.equal(byItem.D3.suggestedQty, 1, 'no target: fill up to minimum 2');
+});
+
+test('category and empty-stock filters narrow the list; category options cover every listed line', () => {
+  const rows = [row('I1', 'A', 'WA1', 0, { categoryName: 'Filter' }), row('I3', 'A', 'WA1', 1, { categoryName: 'Evaporator' }), row('I2', 'A', 'WA1', 0, { categoryName: '', hasStockRecord: true })];
+  const all = buildReorderLines(rows, items, base);
+  assert.deepEqual(reorderCategoryOptions(all), ['Evaporator', 'Filter', 'Tanpa Kategori']);
+  assert.deepEqual(buildReorderLines(rows, items, { ...base, categoryNames: ['Filter'] }).map(line => line.itemId), ['I1']);
+  assert.deepEqual(buildReorderLines(rows, items, { ...base, categoryNames: ['Tanpa Kategori'] }).map(line => line.itemId), ['I2']);
+  assert.deepEqual(buildReorderLines(rows, items, { ...base, categoryNames: ['Filter', 'Evaporator'] }).map(line => line.itemId).sort(), ['I1', 'I3'], 'several categories are combined');
+  assert.equal(buildReorderLines(rows, items, { ...base, categoryNames: [] }).length, 3, 'no category chosen means all');
+  assert.deepEqual(buildReorderLines(rows, items, { ...base, onlyEmpty: true }).map(line => line.itemId).sort(), ['I1', 'I2']);
+});
+
+test('empty items without a minimum are listed with no suggestion, but only where stock was ever recorded', () => {
+  const noMin = new Map([['N1', {}], ['N2', {}], ['N3', {}]]);
+  const rows = [row('N1', 'A', 'WA1', 0, { hasStockRecord: true }), row('N2', 'A', 'WA1', 0, { hasStockRecord: false }), row('N3', 'A', 'WA1', 4, { hasStockRecord: true })];
+  const lines = buildReorderLines(rows, noMin, base);
+  assert.deepEqual(lines.map(line => line.itemId), ['N1']);
+  assert.equal(lines[0].suggestedQty, 0);
+  assert.equal(lines[0].minStock, 0);
+});
+
+test('activity filter keeps lines sold or received in the period and exposes sold quantity', () => {
+  const rows = [row('I1', 'A', 'WA1', 0), row('I3', 'A', 'WA1', 0)];
+  const opts = { ...base, soldQty: { 'A:I1': 5 }, receivedQty: { 'A:I3': 3 } };
+  const lines = buildReorderLines(rows, items, opts);
+  assert.equal(lines.find(line => line.itemId === 'I1').soldQty, 5);
+  assert.equal(lines.find(line => line.itemId === 'I3').receivedQty, 3);
+  assert.deepEqual(buildReorderLines(rows, items, { ...opts, activity: 'sold' }).map(line => line.itemId), ['I1']);
+  assert.deepEqual(buildReorderLines(rows, items, { ...opts, activity: 'received' }).map(line => line.itemId), ['I3']);
+  assert.deepEqual(buildReorderLines(rows, items, { ...opts, activity: 'any' }).map(line => line.itemId).sort(), ['I1', 'I3']);
+  assert.deepEqual(buildReorderLines(rows, items, { ...base, activity: 'any' }), []);
 });
