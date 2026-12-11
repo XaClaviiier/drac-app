@@ -72,3 +72,18 @@ test('category filter is a searchable multi-select with blue removable chips, sh
   assert.doesNotMatch(page, /aria-label="Filter kategori"/, 'kategori tidak lagi tersembunyi di panel Filter');
   assert.match(css, /\.searchable-multi-chip\s*\{[^}]*background:#2563eb/);
 });
+
+test('order bar names the branch, splits units, and Cek Pesanan narrows the table to ordered rows', () => {
+  assert.match(page, /Isi Purchase Order/);
+  assert.match(page, /orderUnitTotals\(selectedLines, quantities\)/);
+  assert.doesNotMatch(page, /selectedUnit/, 'tidak lagi menjumlah satuan campuran sebagai "unit"');
+  assert.match(page, /Cek Pesanan \(\$\{summary\.count\}\)/);
+  assert.match(page, /Tampilkan Semua/);
+  assert.match(page, /aria-pressed=\{reviewing\}/);
+  // Baris yang dikosongkan saat cek tetap tampil sampai keluar mode cek, agar tidak hilang saat diketik ulang.
+  assert.match(page, /const displayRows = reviewing \? rows\.filter\(row => reviewKeys\.has\(row\.key\)\) : rows;/);
+  assert.match(page, /\{displayRows\.map\(row => \{/);
+  assert.match(page, /const csvRows = displayRows\.map/);
+  assert.match(page, /setReviewKeys\(null\)/);
+  assert.match(css, /\.reorder-order-count\s*\{/);
+});

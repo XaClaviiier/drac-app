@@ -3,7 +3,7 @@ import test from 'node:test';
 import { transformSync } from 'esbuild';
 
 const source = await import('node:fs').then(fs => fs.readFileSync(new URL('../src/lib/reorderRequestDraft.ts', import.meta.url), 'utf8'));
-const { selectionBranch, buildRequestItems, orderedKeys, orderSummary, selectionHintText } = await import(`data:text/javascript;base64,${Buffer.from(transformSync(source, { loader: 'ts', format: 'esm' }).code).toString('base64')}`);
+const { selectionBranch, buildRequestItems, orderedKeys, orderSummary, orderUnitTotals, selectionHintText } = await import(`data:text/javascript;base64,${Buffer.from(transformSync(source, { loader: 'ts', format: 'esm' }).code).toString('base64')}`);
 
 const line = (itemId, branchId, suggestedQty = 4) => ({ key: `${branchId}:${itemId}`, itemId, branchId, suggestedQty });
 
@@ -46,4 +46,12 @@ test('selection hint explains why the order button is disabled', () => {
   assert.equal(selectionHintText({ ok: false, reason: 'empty' }), 'Isi jumlah pesan pada barang yang akan dipesan.');
   assert.equal(selectionHintText({ ok: false, reason: 'multi-branch' }), 'Pilih barang dari satu cabang saja untuk satu Purchase Order.');
   assert.equal(selectionHintText({ ok: true, branchId: 'A' }), '');
+});
+
+test('order totals are split per unit so PCS and BOTOL are never added together', () => {
+  const unitLine = (itemId, unit) => ({ key: `A:${itemId}`, itemId, branchId: 'A', suggestedQty: 0, unit });
+  const lines = [unitLine('I1', 'PCS'), unitLine('I2', 'BOTOL'), unitLine('I3', 'PCS')];
+  assert.deepEqual(orderUnitTotals(lines, { 'A:I1': '3', 'A:I2': '2', 'A:I3': '1' }), [{ unit: 'PCS', qty: 4 }, { unit: 'BOTOL', qty: 2 }]);
+  assert.deepEqual(orderUnitTotals(lines, { 'A:I1': 'x', 'A:I2': '2' }), [{ unit: 'BOTOL', qty: 2 }], 'invalid or empty quantities are left out');
+  assert.deepEqual(orderUnitTotals([unitLine('I4', '')], { 'A:I4': '5' }), [{ unit: 'unit', qty: 5 }]);
 });
