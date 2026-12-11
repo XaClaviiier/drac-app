@@ -13,6 +13,8 @@ export type BalanceRow = {
   quantity: number;
   unit: string;
   averageCost?: number;
+  /** Gudang pernah mencatat barang ini (baris warehouse_stocks ada). */
+  hasStockRecord?: boolean;
 };
 
 export type ReorderLine = {
@@ -32,6 +34,10 @@ export type ReorderLine = {
   onOrder: number;
   suggestedQty: number;
   avgPerWeek: number;
+  soldQty: number;
+  receivedQty: number;
+  /** Internal: minimal satu gudang sumber pernah mencatat barang ini. */
+  hasStockRecord: boolean;
 };
 
 type ReorderOptions = {
@@ -41,7 +47,22 @@ type ReorderOptions = {
   avgPerWeek: Record<string, number>;
   /** Jumlah yang sudah dipesan (permintaan berstatus diajukan/dipesan), kunci `${branchId}:${itemId}`. */
   onOrder: Record<string, number>;
+  categoryName?: string;
+  onlyEmpty?: boolean;
+  /** Terjual dalam periode, kunci `${branchId}:${itemId}`. */
+  soldQty?: Record<string, number>;
+  /** Masuk dalam periode, kunci `${branchId}:${itemId}`. */
+  receivedQty?: Record<string, number>;
+  activity?: 'all' | 'sold' | 'received' | 'any';
 };
+
+const UNCATEGORIZED = 'Tanpa Kategori';
+const categoryOf = (line: Pick<ReorderLine, 'categoryName'>) => line.categoryName || UNCATEGORIZED;
+
+/** Pilihan filter kategori dari baris yang tampil. */
+export function reorderCategoryOptions(lines: ReorderLine[]): string[] {
+  return [...new Set(lines.map(categoryOf))].sort((a, b) => a.localeCompare(b, 'id-ID'));
+}
 
 /**
  * Daftar barang yang perlu dipesan. Stok dijumlahkan per barang per cabang (atau satu gudang bila dipilih)
@@ -60,7 +81,7 @@ export function buildReorderLines(
     if (!item) continue;
     const key = `${row.branchId}:${row.itemId}`;
     const current = grouped.get(key);
-    if (current) { current.quantity += row.quantity; continue; }
+    if (current) { current.quantity += row.quantity; current.hasStockRecord ||= Boolean(row.hasStockRecord); continue; }
     const { minimum, target } = effectiveMinimum(item, row.branchId);
     grouped.set(key, {
       key, itemId: row.itemId, code: row.code, name: row.name, categoryName: row.categoryName,
@@ -69,11 +90,24 @@ export function buildReorderLines(
       quantity: row.quantity, unit: row.unit, averageCost: row.averageCost,
       minStock: minimum, targetStock: target, onOrder: options.onOrder[key] ?? 0, suggestedQty: 0,
       avgPerWeek: options.avgPerWeek[key] ?? 0,
+      soldQty: options.soldQty?.[key] ?? 0, receivedQty: options.receivedQty?.[key] ?? 0,
+      hasStockRecord: Boolean(row.hasStockRecord),
     });
   }
   return [...grouped.values()].filter(line => {
-    if (!isReorderNeeded(line.minStock, line.quantity)) return false;
-    line.suggestedQty = suggestedOrderQty(line.minStock, line.targetStock, line.quantity, line.onOrder);
+    if (line.minStock > 0) {
+      if (!isReorderNeeded(line.minStock, line.quantity)) return false;
+      line.suggestedQty = suggestedOrderQty(line.minStock, line.targetStock, line.quantity, line.onOrder);
+    } else if (line.quantity > 0 || !line.hasStockRecord) {
+      // Barang tanpa minimum hanya tampil bila kosong dan pernah tercatat di gudang; jumlah diisi sendiri.
+      return false;
+    }
+    if (options.categoryName && categoryOf(line) !== options.categoryName) return false;
+    if (options.onlyEmpty && line.quantity > 0) return false;
+    const activity = options.activity ?? 'all';
+    if (activity === 'sold' && line.soldQty <= 0) return false;
+    if (activity === 'received' && line.receivedQty <= 0) return false;
+    if (activity === 'any' && line.soldQty <= 0 && line.receivedQty <= 0) return false;
     return `${line.code} ${line.name} ${line.categoryName} ${line.branchName} ${line.warehouseName}`.toLocaleLowerCase('id-ID').includes(keyword);
   });
 }
