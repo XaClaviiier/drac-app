@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import { ConfigurableTableHeaderCell, useConfigurableTable } from '../components/ConfigurableTable';
 import DocumentTabBar from '../components/DocumentTabBar';
 import { InventoryListToolbar } from '../components/InventoryList';
+import SearchableMultiSelect from '../components/SearchableMultiSelect';
 import CustomerContactsTab from '../components/CustomerContactsTab';
 import type { Customer, Vehicle } from '../types';
 import { localDateKey } from '../lib/date';
@@ -40,7 +41,7 @@ export default function Customers() {
   const [showModal, setShowModal] = useState(false);
   const [editingCustomer, setEditingCustomer] = useState<Customer | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
-  const [categoryFilter, setCategoryFilter] = useState('');
+  const [categoryFilters, setCategoryFilters] = useState<string[]>([]);
   const [contactCustomer, setContactCustomer] = useState<Customer | null>(null);
   const [contactTemplate, setContactTemplate] = useState<ContactTemplate>('Hubungi Kembali');
   const [contactMessage, setContactMessage] = useState('');
@@ -118,7 +119,7 @@ export default function Customers() {
     const rows = customerRows.filter(({ customer, plates }) => {
       const matches = [customer.customerCode, customer.name, customer.companyName, customer.phone, customer.email, plates, ...(customer.categories || [])]
         .some(value => value?.toLowerCase().includes(term));
-      return (matches || matchingContactAccounts.has(customer.id)) && (!categoryFilter || customer.categories?.includes(categoryFilter));
+      return (matches || matchingContactAccounts.has(customer.id)) && (!categoryFilters.length || categoryFilters.some(category => customer.categories?.includes(category)));
     });
     if (!table.sort || table.sort.key === 'actions' || !visibleColumns.includes(table.sort.key)) return rows;
     const { key, direction } = table.sort;
@@ -129,7 +130,7 @@ export default function Customers() {
         ? left - right : customerCollator.compare(String(left ?? ''), String(right ?? ''));
       return comparison * multiplier;
     });
-  }, [customerRows, data.customerPeople, searchTerm, categoryFilter, table.sort, visibleColumns]);
+  }, [customerRows, data.customerPeople, searchTerm, categoryFilters, table.sort, visibleColumns]);
   const receivableLabel = (balance: number) => canViewReceivable ? `Rp ${balance.toLocaleString('id-ID')}` : '—';
 
   const setColumns = (columns: CustomerColumn[]) => {
@@ -293,12 +294,8 @@ export default function Customers() {
 
       <div className={"app-fill-stack " + (`${showModal ? 'lg:hidden' : ''} space-y-6 lg:space-y-0.5`)}>
       <InventoryListToolbar name="Pelanggan" search={searchTerm} onSearch={setSearchTerm} placeholder="Cari akun, perusahaan, PIC, telepon, atau kendaraan..."
-        count={filteredCustomers.length} filterCount={categoryFilter ? 1 : 0} clearFilters={() => setCategoryFilter('')}
-        primaryFilters={<div className="item-master-primary-filters">
-          <label>Kategori
-            <select aria-label="Filter kategori pelanggan" value={categoryFilter} onChange={event => setCategoryFilter(event.target.value)}><option value="">Semua kategori</option>{customerCategories.map(category => <option key={category} value={category}>{category}</option>)}</select>
-          </label>
-        </div>}
+        count={filteredCustomers.length} filterCount={categoryFilters.length ? 1 : 0} clearFilters={() => setCategoryFilters([])}
+        primaryFilters={<SearchableMultiSelect label="Kategori" allLabel="Semua Kategori" values={categoryFilters} options={customerCategories} onChange={setCategoryFilters}/>}
         filters={null}
         actions={<>
           {hasPermission('customer:create') && <button type="button" className="stock-movement-tool-button" onClick={() => handleOpenModal()} title="Pelanggan Baru" aria-label="Pelanggan Baru"><Plus size={20} /></button>}

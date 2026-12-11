@@ -59,7 +59,7 @@ test('category filter is a searchable multi-select with blue removable chips, sh
   assert.match(picker, /role="listbox"/);
   assert.match(picker, /aria-multiselectable/);
   assert.match(picker, /aria-label=\{`Cari \$\{label\.toLocaleLowerCase\('id-ID'\)\}`\}/);
-  assert.match(picker, /aria-label=\{`Hapus \$\{label\} \$\{entry\}`\}/);
+  assert.match(picker, /aria-label=\{`Hapus \$\{label\} \$\{optionLabel\(entry\)\}`\}/);
   assert.match(picker, /useDismissOnOutside/);
   assert.match(picker, /aria-label=\{`Buka pilihan \$\{label\.toLocaleLowerCase\('id-ID'\)\}`\}[^\n]*\n[^\n]*setOpen[^\n]*\n\s*<Search /, 'kaca pembesar di ujung kanan membuka daftar');
   assert.doesNotMatch(picker, /ChevronDown/);
@@ -70,7 +70,7 @@ test('category filter is a searchable multi-select with blue removable chips, sh
   assert.doesNotMatch(page, /reorder-category-row/, 'tanpa judul Kategori terpisah');
   assert.match(page, /categoryNames/);
   assert.doesNotMatch(page, /aria-label="Filter kategori"/, 'kategori tidak lagi tersembunyi di panel Filter');
-  assert.match(css, /\.searchable-multi-chip\s*\{[^}]*background:#2563eb/);
+  assert.match(readFileSync('src/components/SearchableMultiSelect.css', 'utf8'), /\.searchable-multi-chip\s*\{[^}]*background:#2563eb/);
 });
 
 test('order bar names the branch, splits units, and Cek Pesanan narrows the table to ordered rows', () => {
