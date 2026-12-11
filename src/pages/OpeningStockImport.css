@@ -42,7 +42,7 @@
 .adjustment-document-link { display:block; width:100%; }
 .adjustment-list-table { border-radius:5px 5px 0 0; }
 .adjustment-empty { text-align:center; padding:12px; border-bottom:1px solid #f3f3f3; }
-.adjustment-form { display:grid; grid-template-columns:minmax(0,1fr) 103px; column-gap:var(--app-form-action-gap); padding:5px 15px 14px 6px; }
+.adjustment-form { display:grid; grid-template-columns:minmax(0,1fr) 72px; column-gap:var(--app-form-action-gap); padding:5px 15px 14px 6px; }
 .adjustment-form-main { min-width:0; }
 .adjustment-form-header { --adjustment-label-width:140px; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start; gap:24px; padding:8px 0 16px 45px; }
 .adjustment-header-column { display:grid; gap:10px; min-width:0; }
@@ -75,10 +75,10 @@
 .adjustment-total { margin:10px 0 0 auto; width:214px; min-height:80px; border:1px solid #bbb; border-radius:3px; background:white; box-shadow:0 2px 5px #0002; padding:12px 14px; }
 .adjustment-total strong { display:block; text-align:right; margin-top:10px; }
 .adjustment-rail { position:relative; }
-.adjustment-rail aside { width:103px; gap:9px; }
-.adjustment-rail aside > button,.adjustment-rail aside > div > button { width:103px; height:56px; }
-.adjustment-rail aside > button:first-child { margin-bottom:15px; }
-.adjustment-rail aside > div { margin-top:16px; }
+/* Ukuran tombol mengikuti AccurateActionRailButton (72px) agar rail sama di semua modul. */
+.adjustment-rail aside { gap:9px; }
+.adjustment-rail aside > [data-rail-button]:first-child { margin-bottom:15px; }
+.adjustment-rail aside > [data-rail-remove] { margin-top:16px; }
 .adjustment-rail-menu { top:262px; }
 .adjustment-info { padding:7px 0; }
 .adjustment-info h2 { display:flex; gap:6px; align-items:center; border-bottom:1px solid #ccc; color:#26739f; font-size:21px; padding-bottom:8px; margin-bottom:10px; font-weight:400; }
@@ -103,7 +103,7 @@
 .adjustment-modal footer .adjustment-primary { margin-left:auto; }
 @media(max-width:1200px) { .adjustment-form-header { --adjustment-label-width:125px; gap:16px; } .adjustment-items-toolbar { gap:12px; } .adjustment-items-toolbar h2 { font-size:17px; } }
 @media(max-width:1050px) { .adjustment-form-header { grid-template-columns:minmax(0,1fr); gap:10px; } .adjustment-header-number { grid-template-columns:var(--adjustment-label-width) minmax(0,230px); } }
-@media(max-width:800px) { .adjustment-form { grid-template-columns:minmax(0,1fr) 56px; padding-right:6px; } .adjustment-rail aside,.adjustment-rail aside > button,.adjustment-rail aside > div > button { width:56px; } .adjustment-rail aside > button { grid-template-columns:1fr; } .adjustment-rail aside > button > span:last-child:not(:first-child) { display:none; } .adjustment-list-toolbar { flex-wrap:wrap; } .adjustment-list-tools { margin-left:0; flex:1; flex-wrap:wrap; } .adjustment-search { width:190px; } .adjustment-count { min-width:40px; } .adjustment-items-toolbar { flex-wrap:wrap; } .adjustment-item-search { width:100%; min-width:0; } .adjustment-items-toolbar h2 { font-size:16px; } .adjustment-list-table table { min-width:600px; } .adjustment-info label { display:block; padding:0 5px; } .adjustment-info label > input,.adjustment-info label > textarea { display:block; width:100%; } .adjustment-modal-content { min-height:340px; } .adjustment-modal-content label { grid-template-columns:120px 1fr; } .adjustment-modal-content label > span { display:none; } }
+@media(max-width:800px) { .adjustment-form { grid-template-columns:minmax(0,1fr) 56px; padding-right:6px; } .adjustment-rail aside,.adjustment-rail [data-rail-button] > div { width:56px; } .adjustment-rail [data-rail-button] > div { grid-template-columns:1fr 16px; } .adjustment-list-toolbar { flex-wrap:wrap; } .adjustment-list-tools { margin-left:0; flex:1; flex-wrap:wrap; } .adjustment-search { width:190px; } .adjustment-count { min-width:40px; } .adjustment-items-toolbar { flex-wrap:wrap; } .adjustment-item-search { width:100%; min-width:0; } .adjustment-items-toolbar h2 { font-size:16px; } .adjustment-list-table table { min-width:600px; } .adjustment-info label { display:block; padding:0 5px; } .adjustment-info label > input,.adjustment-info label > textarea { display:block; width:100%; } .adjustment-modal-content { min-height:340px; } .adjustment-modal-content label { grid-template-columns:120px 1fr; } .adjustment-modal-content label > span { display:none; } }
 @media(max-width:640px) {
   .adjustment-entry { display:flex; flex-direction:column; padding:8px 5px; gap:12px; }
   .adjustment-form-header { --adjustment-label-width:120px; padding:0 5px 14px; }
@@ -113,7 +113,7 @@
   .adjustment-entry .adjustment-item-search { flex-basis:100%; }
   .adjustment-entry .adjustment-items-toolbar h2 { font-size:16px; }
   .adjustment-entry .adjustment-rail aside { flex-direction:row; flex-wrap:wrap; width:auto; }
-  .adjustment-entry .adjustment-rail aside > button,.adjustment-entry .adjustment-rail aside > div { margin:0; }
+  .adjustment-entry .adjustment-rail aside > [data-rail-button],.adjustment-entry .adjustment-rail aside > [data-rail-remove] { margin:0; }
 }
 @media print { .adjustment-tab-tools,.adjustment-rail,.adjustment-side-tabs,.adjustment-list-toolbar,.adjustment-filter-row { display:none!important; } .adjustment-form { display:block; } .adjustment-table-scroll { max-height:none; overflow:visible; } }
 
