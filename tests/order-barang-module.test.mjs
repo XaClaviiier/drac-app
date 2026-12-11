@@ -81,6 +81,19 @@ test('list: a Stok Kurang button sits beside + for people who may open the repor
   assert.ok(list.indexOf('title="Order Barang Baru"') < list.indexOf('title="Dari Stok Kurang"'), 'tombol Stok Kurang tepat setelah +');
 });
 
+test('list toolbar: + and refresh side by side, then Daftar Barang, print and CSV like other modules', () => {
+  const list = read('src/pages/OrderBarangList.tsx');
+  const actions = list.slice(list.indexOf('actions={<>'), list.indexOf('tools={<>'));
+  assert.ok(actions.includes('title="Order Barang Baru"') && actions.includes('title="Perbarui daftar"'), '+ dan refresh di kiri');
+  assert.ok(!actions.includes('Dari Stok Kurang'), 'keranjang tidak di antara + dan refresh');
+  const tools = list.slice(list.indexOf('tools={<>'));
+  assert.match(tools, /title="Dari Stok Kurang"[\s\S]*?<ShoppingCart[^>]*\/><span>Daftar Barang<\/span>/);
+  assert.match(tools, /title="Cetak daftar Order Barang"[\s\S]*?<Printer/);
+  assert.match(tools, /title="Unduh CSV"[\s\S]*?<Download/);
+  assert.ok(list.includes('downloadReportCsv('));
+  assert.ok(list.includes('escapeHtml('), 'teks dicetak lewat HTML yang di-escape');
+});
+
 test('viewing an order shows requested, received and remaining per line, and its receipts', () => {
   const editor = read('src/pages/OrderBarangEditor.tsx') + read('src/pages/OrderBarangLines.tsx');
   assert.match(editor, /<OrderBarangLines[^>]*showProgress/);

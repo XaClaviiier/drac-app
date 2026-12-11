@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, RefreshCw, ShoppingCart } from 'lucide-react';
+import { Download, Plus, Printer, RefreshCw, ShoppingCart } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { api } from '../lib/apiClient';
 import { purchaseRequestStatusLabels } from '../lib/purchaseRequestText';
+import { downloadReportCsv } from '../lib/inventoryReports';
 import { InventoryListToolbar } from '../components/InventoryList';
 import type { PurchaseRequest, PurchaseRequestStatus } from '../types';
 import './InventoryReports.css';
@@ -14,6 +15,7 @@ const STATUS_FILTERS: Array<[PurchaseRequestStatus, string]> = [['draft', 'Draf'
 const statusGroup = (status: PurchaseRequestStatus): PurchaseRequestStatus => status === 'ordered' ? 'submitted' : status;
 
 const dateLabel = (timestamp: string) => timestamp.slice(0, 10).split('-').reverse().join('/');
+const escapeHtml = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char] ?? char);
 
 export default function OrderBarangList({ visible, tabs, refreshKey }: { visible: boolean; tabs: ReactNode; refreshKey: number }) {
   const { currentBranchId, hasPermission } = useApp();
@@ -49,6 +51,19 @@ export default function OrderBarangList({ visible, tabs, refreshKey }: { visible
     navigate('/requests/new');
   };
   const open = (id: string) => navigate('/requests/view/' + encodeURIComponent(id));
+  const showBranch = currentBranchId === 'ALL';
+  const exportRows = () => filtered.map(request => [request.requestNumber, dateLabel(request.requestedAt), ...(showBranch ? [request.branchName] : []),
+    request.requestedByName || '', request.items.length, purchaseRequestStatusLabels[request.status], request.notes]);
+  const exportHeaders = ['No.', 'Tanggal', ...(showBranch ? ['Cabang'] : []), 'Diminta Oleh', 'Item', 'Status', 'Catatan'];
+  const downloadCsv = () => downloadReportCsv(`order-barang-${new Date().toISOString().slice(0, 10)}.csv`, [exportHeaders, ...exportRows()]);
+  const printList = () => {
+    const popup = window.open('', '_blank', 'width=1100,height=800');
+    if (!popup) { window.alert('Izinkan pop-up untuk membuka pratinjau cetak Order Barang.'); return; }
+    const head = exportHeaders.map(label => `<th>${escapeHtml(label)}</th>`).join('');
+    const body = exportRows().map(row => `<tr>${row.map(cell => `<td>${escapeHtml(cell || '—')}</td>`).join('')}</tr>`).join('');
+    popup.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Daftar Order Barang</title><style>body{font-family:Arial,sans-serif;margin:24px;color:#172033}h1{margin:0 0 4px;font-size:20px}.meta{color:#667085;font-size:12px;margin-bottom:16px}table{width:100%;border-collapse:collapse;font-size:11px}th{background:#1e40af;color:white;text-align:left;padding:7px;border:1px solid #1e3a8a}td{padding:6px 7px;border:1px solid #d0d5dd}tr:nth-child(even){background:#f8fafc}@media print{body{margin:8mm}}</style></head><body><h1>DOKTER AC MOBIL — Daftar Order Barang</h1><div class="meta">Dicetak ${escapeHtml(new Date().toLocaleString('id-ID'))} · ${filtered.length} order</div><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table><script>window.onload=()=>window.print()</script></body></html>`);
+    popup.document.close();
+  };
 
   return <div className={visible ? 'app-module-page inventory-list-page' : 'hidden'}>
     {tabs}
@@ -63,9 +78,13 @@ export default function OrderBarangList({ visible, tabs, refreshKey }: { visible
         </label>}
         actions={<>
           {hasPermission('request:create') && <button type="button" className="stock-movement-tool-button" onClick={openNew} title="Order Barang Baru" aria-label="Order Barang Baru"><Plus size={20}/></button>}
-          {hasPermission('request:create') && (hasPermission('report:view') || hasPermission('report:inventory')) && <button type="button" className="stock-movement-tool-button"
-            onClick={() => navigate('/reports/stock-reorder')} title="Dari Stok Kurang" aria-label="Buat Order Barang dari Stok Kurang"><ShoppingCart size={18}/></button>}
           <button type="button" className="stock-movement-tool-button" onClick={() => setRefresh(value => value + 1)} disabled={loading} title="Perbarui daftar" aria-label="Perbarui daftar"><RefreshCw size={18}/></button>
+        </>}
+        tools={<>
+          {hasPermission('request:create') && (hasPermission('report:view') || hasPermission('report:inventory')) && <button type="button" className="stock-movement-tool-button order-barang-tool-label"
+            onClick={() => navigate('/reports/stock-reorder')} title="Dari Stok Kurang" aria-label="Daftar Barang kurang: buat Order Barang dari Stok Kurang"><ShoppingCart size={18}/><span>Daftar Barang</span></button>}
+          <button type="button" className="stock-movement-tool-button" onClick={printList} disabled={!filtered.length} title="Cetak daftar Order Barang" aria-label="Cetak daftar Order Barang"><Printer size={18}/></button>
+          <button type="button" className="stock-movement-tool-button" onClick={downloadCsv} disabled={!filtered.length} title="Unduh CSV" aria-label="Unduh CSV daftar Order Barang"><Download size={18}/></button>
         </>}/>
       {error && <div role="alert" className="inventory-report-error">{error}</div>}
       <div className="app-table-scroll app-table-scroll--fill inventory-report-table" aria-busy={loading}>

@@ -5,6 +5,7 @@
 .order-barang-table tbody tr:hover { background:#eaf3ff; }
 .order-barang-table tbody tr:focus-visible { outline:2px solid #2563eb; outline-offset:-2px; }
 .order-barang-number { color:#1d4ed8; white-space:nowrap; }
+.inventory-list-toolbar .stock-movement-tool-button.order-barang-tool-label { display:inline-flex; gap:6px; width:auto; padding:0 12px; font-size:13px; font-weight:600; white-space:nowrap; }
 .order-barang-notes { max-width:320px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 
 .order-barang-status { display:inline-block; border-radius:4px; padding:2px 8px; font-size:12px; font-weight:600; white-space:nowrap; }
