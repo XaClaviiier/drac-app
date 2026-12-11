@@ -198,4 +198,15 @@ $fetched = fetchPurchaseRequests($pdo, ['A'], [], 'O4')[0];
 check($fetched['closeNote'] === 'Freon kosong di supplier' && $fetched['items'][1]['remainingQuantity'] === 3, 'detail membawa keterangan tutup dan barang yang kurang');
 check(fetchPurchaseRequests($pdo, ['A'], [], 'O2')[0]['closeNote'] === null, 'order lain tanpa keterangan tutup');
 
+// --- tanggal order dipilih pengguna (seperti Terima Barang)
+check(purchaseRequestDate('', '2026-12-11') === '2026-12-11', 'tanggal kosong memakai hari ini');
+check(purchaseRequestDate(null, '2026-12-11') === '2026-12-11', 'tanggal tidak dikirim memakai hari ini');
+check(purchaseRequestDate(' 2026-12-01 ', '2026-12-11') === '2026-12-01', 'tanggal lampau diterima');
+check(purchaseRequestDate('2026-12-11', '2026-12-11') === '2026-12-11', 'hari ini diterima');
+foreach (['2026-12-12', '2026-02-30', '11/12/2026', '2026-12-1', 'abc', '20261211'] as $bad) {
+    check(throwsClass(fn() => purchaseRequestDate($bad, '2026-12-11')) === 'InvalidArgumentException', 'tanggal ' . $bad . ' ditolak');
+}
+insertPurchaseRequest($pdo, ['id' => 'D1', 'requestNumber' => 'OB-D-202611-0001', 'branchId' => 'A', 'supplierId' => null, 'notes' => '', 'requestedBy' => 'U1', 'requestedAt' => '2026-11-28 10:15:00'], [['itemId' => 'I1', 'quantity' => 1, 'note' => '']]);
+check(fetchPurchaseRequests($pdo, ['A'], [], 'D1')[0]['requestedAt'] === '2026-11-28 10:15:00', 'tanggal pilihan disimpan sebagai requested_at');
+
 echo json_encode(['success' => true, 'checks' => $checks]);

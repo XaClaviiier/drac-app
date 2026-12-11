@@ -171,3 +171,13 @@ test('a partially received order can be closed with a required note naming the s
   assert.ok(read('src/pages/OrderBarangList.tsx').includes("['closed', 'Ditutup']"));
   assert.ok(read('src/pages/OrderBarang.css').includes('.order-barang-status--closed {'));
 });
+
+test('Order Barang date is picked like Terima Barang: calendar on new forms and drafts, no future dates', () => {
+  const editor = read('src/pages/OrderBarangEditor.tsx');
+  assert.ok(editor.includes("import IndonesianDateInput from '../components/IndonesianDateInput';"));
+  assert.equal((editor.match(/<IndonesianDateInput required ariaLabel="Tanggal Order Barang"[^>]*max=\{localDateKey\(\)\}/g) || []).length, 2, 'new form and draft view');
+  assert.ok(editor.includes("{ branchId: currentBranchId, requestedById, requestedAt: date, notes, items: built.items, status }"));
+  assert.ok(editor.includes("{ notes, requestedAt: date, items: built.items }"));
+  assert.ok(editor.includes("date !== order.requestedAt.slice(0, 10)"), 'changed date counts as unsaved');
+  assert.ok(editor.includes('<input readOnly value={dateLabel(order.requestedAt.slice(0, 10))}/>'), 'submitted orders keep a read-only date');
+});

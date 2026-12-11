@@ -40,3 +40,12 @@ test('the endpoint records the chosen requester instead of always the actor', ()
   assert.ok(endpoint.includes("purchaseRequestRequesterId($pdo, $input['requestedById'] ?? '', (string)($actor['id'] ?? ''), $branchId)"));
   assert.ok(endpoint.includes("'requestedBy' => $requesterId"));
 });
+
+test('Order Barang date comes from the form: past dates allowed, numbering follows that month, drafts can change it', () => {
+  const endpoint = readFileSync('api/endpoints/purchase-requests.php', 'utf8');
+  assert.ok(endpoint.includes("$requestDate = purchaseRequestDate($input['requestedAt'] ?? '', date('Y-m-d'));"));
+  assert.ok(endpoint.includes("nextPurchaseRequestNumber($pdo, $branchId, (string)$branch->fetchColumn(), str_replace('-', '', substr($requestDate, 0, 7)))"));
+  assert.ok(endpoint.includes("'requestedAt' => $requestDate . ' ' . date('H:i:s')"));
+  assert.ok(endpoint.includes("purchaseRequestDate($input['requestedAt'], date('Y-m-d')) . substr((string)$request['requested_at'], 10)"), 'draft keeps its time of day');
+  assert.ok(endpoint.includes('UPDATE purchase_requests SET supplier_id=?, notes=?, requested_at=? WHERE id=?'));
+});

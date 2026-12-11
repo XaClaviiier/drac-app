@@ -12,6 +12,7 @@ import { availableTransitions, formatPurchaseRequestText, purchaseRequestStatusL
 import type { PurchaseRequest, PurchaseRequestStatus } from '../types';
 import { receiptLinesFromOrder } from '../lib/receiptFromOrder';
 import AccurateFormActionRail, { RAIL_SAVE_DRAFT_LABEL } from '../components/AccurateFormActionRail';
+import IndonesianDateInput from '../components/IndonesianDateInput';
 import OrderBarangLines from './OrderBarangLines';
 import { useOrderBarangSession } from './OrderBarangWorkspace';
 import './InventoryReports.css';
@@ -47,6 +48,7 @@ function OrderBarangView() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [notes, setNotes] = useState('');
+  const [date, setDate] = useState('');
   const [lines, setLines] = useState<OrderLine[]>([]);
 
   const load = useCallback(async () => {
@@ -56,6 +58,7 @@ function OrderBarangView() {
       const loaded = response.data;
       setOrder(loaded);
       setNotes(loaded.notes);
+      setDate(loaded.requestedAt.slice(0, 10));
       setLines(linesFromItems(loaded.items));
       rememberDocument(loaded.id, loaded.requestNumber);
     } else { setOrder(null); setError(response.message || 'Order Barang tidak ditemukan.'); }
@@ -79,13 +82,13 @@ function OrderBarangView() {
   const receiveHint = !RECEIVABLE.includes(order.status) ? 'Order ini tidak sedang menunggu barang.'
     : currentBranchId !== order.branchId ? `Pilih cabang ${order.branchName} di bagian atas untuk menerima barang.` : '';
   const savedLines = linesFromItems(order.items);
-  const dirty = editable && (notes !== order.notes || linesSignature(lines) !== linesSignature(savedLines));
+  const dirty = editable && (notes !== order.notes || date !== order.requestedAt.slice(0, 10) || linesSignature(lines) !== linesSignature(savedLines));
 
   const saveDraft = async (): Promise<boolean> => {
     const built = orderRequestItems(lines);
     if (!built.ok) { setError(built.message); return false; }
     setBusy(true); setError(''); setNotice('');
-    const response = await api.update('purchase-requests', order.id, { notes, items: built.items });
+    const response = await api.update('purchase-requests', order.id, { notes, requestedAt: date, items: built.items });
     setBusy(false);
     if (!response.success) { setError(response.message || 'Perubahan gagal disimpan.'); return false; }
     return true;
@@ -145,7 +148,9 @@ function OrderBarangView() {
         {error && <p role="alert" className="order-barang-error">{error}</p>}
         <div className="order-barang-header">
           <label><span>Cabang</span><input readOnly value={order.branchName}/></label>
-          <label className="order-barang-header-date"><span>Tanggal</span><input readOnly value={dateLabel(order.requestedAt.slice(0, 10))}/></label>
+          <label className="order-barang-header-date"><span>Tanggal</span>{editable
+            ? <IndonesianDateInput required ariaLabel="Tanggal Order Barang" value={date} onChange={setDate} disabled={busy} max={localDateKey()}/>
+            : <input readOnly value={dateLabel(order.requestedAt.slice(0, 10))}/>}</label>
           <label><span>Diminta Oleh</span><input readOnly value={order.requestedByName || '—'}/></label>
           <label className="order-barang-header-notes"><span>Keterangan</span><textarea className="receipt-notes-field" readOnly={!editable} value={notes} maxLength={255} rows={3} placeholder="Keterangan (opsional)" onChange={event => setNotes(event.target.value)}/></label>
         </div>
@@ -200,6 +205,7 @@ function NewOrderBarang() {
   const [fromShortage, setFromShortage] = useState(false);
   const [requestedById, setRequestedById] = useState(currentUser?.id ?? '');
   const [notes, setNotes] = useState('');
+  const [date, setDate] = useState(localDateKey);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
   const handledShortage = useRef('');
@@ -224,7 +230,7 @@ function NewOrderBarang() {
     const built = orderRequestItems(lines);
     if (!built.ok) { setSaveError(built.message); return; }
     setSaving(true); setSaveError('');
-    const response = await api.create('purchase-requests', { branchId: currentBranchId, requestedById, notes, items: built.items, status });
+    const response = await api.create('purchase-requests', { branchId: currentBranchId, requestedById, requestedAt: date, notes, items: built.items, status });
     setSaving(false);
     if (!response.success || !response.data?.id) { setSaveError(response.message || 'Order Barang gagal disimpan.'); return; }
     const id = String(response.data.id);
@@ -242,7 +248,7 @@ function NewOrderBarang() {
         {fromShortage && <p role="status" className="goods-receipt-order-banner">Dari Stok Kurang · jumlah terisi saran pesan atau isian Anda. Ubah atau tambah barang sebelum menyimpan.</p>}
         <div className="order-barang-header">
           <label><span>Cabang</span><input readOnly value={branchName}/></label>
-          <label className="order-barang-header-date"><span>Tanggal</span><input readOnly value={dateLabel(localDateKey())}/></label>
+          <label className="order-barang-header-date"><span>Tanggal</span><IndonesianDateInput required ariaLabel="Tanggal Order Barang" value={date} onChange={setDate} disabled={disabled} max={localDateKey()}/></label>
           <label><span>Diminta Oleh</span><select disabled={disabled} value={requestedById} onChange={event => setRequestedById(event.target.value)}>
             {!requesters.some(user => user.id === requestedById) && <option value={requestedById}>{currentUser?.name || 'Akun ini'}</option>}
             {requesters.map(user => <option key={user.id} value={user.id}>{user.name}</option>)}
