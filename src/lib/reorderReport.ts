@@ -41,7 +41,7 @@ export type ReorderLine = {
 };
 
 type ReorderOptions = {
-  warehouseId: string;
+  warehouseId?: string;
   keyword: string;
   /** Kunci `${branchId}:${itemId}`. */
   avgPerWeek: Record<string, number>;

@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { Check, Search, X } from 'lucide-react';
 import { useDismissOnOutside } from '../hooks/useDismissOnOutside';
+import './SearchableMultiSelect.css';
 
 type SearchableMultiSelectProps = {
   /** Nama field, mis. "Kategori"; dipakai untuk label aksesibel. */
@@ -10,19 +11,21 @@ type SearchableMultiSelectProps = {
   values: string[];
   options: string[];
   onChange: (values: string[]) => void;
+  /** Teks tampilan bila nilai berupa id, mis. id kategori ke nama kategori. */
+  optionLabel?: (value: string) => string;
 };
 
 /**
  * Pilih banyak nilai dari daftar yang bisa dicari. Nilai terpilih tampil sebagai
  * chip biru dengan tombol ×, seperti filter di Accurate. Kosong berarti semua.
  */
-export default function SearchableMultiSelect({ label, allLabel, values, options, onChange }: SearchableMultiSelectProps) {
+export default function SearchableMultiSelect({ label, allLabel, values, options, onChange, optionLabel = value => value }: SearchableMultiSelectProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const keyword = query.trim().toLocaleLowerCase('id-ID');
-  const shown = options.filter(option => !keyword || option.toLocaleLowerCase('id-ID').includes(keyword));
+  const shown = options.filter(option => !keyword || optionLabel(option).toLocaleLowerCase('id-ID').includes(keyword));
 
   useDismissOnOutside(open, rootRef, () => { setOpen(false); setQuery(''); });
 
@@ -39,8 +42,8 @@ export default function SearchableMultiSelect({ label, allLabel, values, options
         className={`searchable-multi-field${open ? ' is-open' : ''}`} onClick={openList}>
         {values.map(entry => (
           <span key={entry} className="searchable-multi-chip">
-            <span>{entry}</span>
-            <button type="button" aria-label={`Hapus ${label} ${entry}`}
+            <span>{optionLabel(entry)}</span>
+            <button type="button" aria-label={`Hapus ${label} ${optionLabel(entry)}`}
               onClick={event => { event.stopPropagation(); onChange(values.filter(value => value !== entry)); }}>
               <X size={12} aria-hidden="true"/>
             </button>
@@ -70,11 +73,11 @@ export default function SearchableMultiSelect({ label, allLabel, values, options
               return (
                 <button key={option} type="button" role="option" aria-selected={checked} onClick={() => toggle(option)}>
                   <span className={`searchable-multi-box${checked ? ' is-checked' : ''}`}>{checked && <Check size={12} aria-hidden="true"/>}</span>
-                  {option}
+                  {optionLabel(option)}
                 </button>
               );
             })}
-            {!shown.length && <p className="searchable-multi-empty">Tidak ada {label.toLocaleLowerCase('id-ID')} “{query.trim()}”</p>}
+            {!shown.length && <p className="searchable-multi-empty">{keyword ? `Tidak ada ${label.toLocaleLowerCase('id-ID')} “${query.trim()}”` : `Belum ada ${label.toLocaleLowerCase('id-ID')}`}</p>}
           </div>
         </div>
       )}

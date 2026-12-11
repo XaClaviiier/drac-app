@@ -15,6 +15,7 @@ import { matchesStockSearch, parseItemStockSearch } from '../lib/itemSearchRules
 import IndonesianDateInput from '../components/IndonesianDateInput';
 import { useAccurateDocumentCanvas } from '../lib/useAccurateDocumentCanvas';
 import { InventoryColumnHeader, InventoryListToolbar, useInventoryPage } from '../components/InventoryList';
+import SearchableMultiSelect from '../components/SearchableMultiSelect';
 import VehicleCompatibilityPicker, { type VehicleCatalogBrandOption } from '../components/VehicleCompatibilityPicker';
 import { ITEM_COMPATIBILITY_TEMPLATES } from '../lib/itemCompatibilityTemplates';
 import { stockMovementSource } from '../lib/stockMovementSource';
@@ -22,7 +23,6 @@ import { itemMinimumStock, itemStockForBranch } from '../lib/itemStock';
 import { effectiveMinimum, isBelowBranchMinimum } from '../lib/reorderRules';
 import { branchMinimumInputs, branchMinimumsPayload, usageForBranch, usageRangeQuery, validateBranchMinimumInputs, type BranchMinimumInput, type UsageRow } from '../lib/itemUsage';
 import { defaultItemColumns, defaultItemColumnWidths, itemColumnLabels, restoreItemColumns, type ItemColumn } from '../lib/itemListColumns';
-import { useDismissOnOutside } from '../hooks/useDismissOnOutside';
 import useAccurateDialogs from '../hooks/useAccurateDialogs';
 
 const allItemTypes: ItemType[] = ['Persediaan', 'Jasa', 'Non Persediaan', 'Group'];
@@ -89,51 +89,6 @@ const typeColors: Record<string, string> = {
   'Non Persediaan': 'bg-yellow-100 text-yellow-800',
   Group: 'bg-purple-100 text-purple-800',
 };
-
-function ItemCategoryFilter({ categories, selected, onChange }: {
-  categories: ItemCategory[];
-  selected: string[];
-  onChange: (ids: string[]) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const container = useRef<HTMLDivElement>(null);
-  const trigger = useRef<HTMLButtonElement>(null);
-  useDismissOnOutside(open, container, () => setOpen(false), { escape: false });
-
-  const selectedCategories = selected.flatMap(id => {
-    const category = categories.find(option => option.id === id);
-    return category ? [category] : [];
-  });
-  const names = selectedCategories.map(category => category.name).join(', ');
-  return <div ref={container} className="item-category-filter" onKeyDown={event => {
-    if (open && event.key === 'Escape') { setOpen(false); trigger.current?.focus(); }
-  }}>
-    <span>Kategori</span>
-    <div className="item-category-control">
-      <button ref={trigger} type="button" className="item-category-trigger" aria-label={`Kategori: ${names || 'Semua kategori'}`} aria-expanded={open} onClick={() => setOpen(!open)}>
-        <ChevronDown size={15}/>
-      </button>
-      <div className="item-category-values">
-        {selectedCategories.length === 0 && <span>Semua kategori</span>}
-        {selectedCategories.map(category => <span key={category.id} className="item-category-chip">
-          <span>{category.name}</span>
-          <button type="button" aria-label={`Hapus filter kategori ${category.name}`} onClick={() => {
-            onChange(selected.filter(id => id !== category.id));
-            trigger.current?.focus();
-          }}><X size={13}/></button>
-        </span>)}
-      </div>
-    </div>
-    {open && <div className="item-category-options" role="group" aria-label="Pilihan kategori">
-      <button type="button" onClick={() => onChange([])}>Semua kategori</button>
-      {categories.map(category => <label key={category.id}>
-        <input type="checkbox" checked={selected.includes(category.id)} onChange={event =>
-          onChange(event.target.checked ? [...selected, category.id] : selected.filter(id => id !== category.id))}/>
-        {category.name}
-      </label>)}
-    </div>}
-  </div>;
-}
 
 export default function ItemsAndServices() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -1383,7 +1338,8 @@ export default function ItemsAndServices() {
               {allItemTypes.map(type => <option key={type} value={type}>{type}</option>)}
             </select>
           </label>
-          <ItemCategoryFilter categories={data.itemCategories} selected={categoryIds} onChange={setCategoryIds}/>
+          <SearchableMultiSelect label="Kategori" allLabel="Semua Kategori" values={categoryIds} options={data.itemCategories.map(category => category.id)}
+            optionLabel={id => data.itemCategories.find(category => category.id === id)?.name || id} onChange={setCategoryIds}/>
         </div>}
         filters={<>
             <label>Status<select aria-label="Status" value={filterActive} onChange={(e) => setFilterActive(e.target.value)}><option value="all">Semua status</option><option value="active">Aktif</option><option value="inactive">Nonaktif</option></select></label>

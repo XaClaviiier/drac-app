@@ -63,7 +63,7 @@ test('komponen dengan panel tutup-di-luar memakai hook bersama, bukan listener s
     'src/components/BranchCashMappingSettings.tsx',
     'src/components/ComplaintMultiSelect.tsx',
     'src/components/InventoryList.tsx',
-    'src/pages/ItemsAndServices.tsx',
+    'src/components/SearchableMultiSelect.tsx',
     'src/components/AccurateActionRailButton.tsx',
   ];
   for (const path of users) {

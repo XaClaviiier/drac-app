@@ -59,18 +59,18 @@ test('category filter is a searchable multi-select with blue removable chips, sh
   assert.match(picker, /role="listbox"/);
   assert.match(picker, /aria-multiselectable/);
   assert.match(picker, /aria-label=\{`Cari \$\{label\.toLocaleLowerCase\('id-ID'\)\}`\}/);
-  assert.match(picker, /aria-label=\{`Hapus \$\{label\} \$\{entry\}`\}/);
+  assert.match(picker, /aria-label=\{`Hapus \$\{label\} \$\{optionLabel\(entry\)\}`\}/);
   assert.match(picker, /useDismissOnOutside/);
   assert.match(picker, /aria-label=\{`Buka pilihan \$\{label\.toLocaleLowerCase\('id-ID'\)\}`\}[^\n]*\n[^\n]*setOpen[^\n]*\n\s*<Search /, 'kaca pembesar di ujung kanan membuka daftar');
   assert.doesNotMatch(picker, /ChevronDown/);
   assert.match(picker, /searchable-multi-chip/);
   assert.match(page, /<SearchableMultiSelect[^>]*label="Kategori"[^>]*allLabel="Semua Kategori"/);
   assert.match(page, /onChange=\{setCategories\}/);
-  assert.match(page, /primaryFilters=\{<SearchableMultiSelect/, 'kotak kategori sebaris dengan tombol Filter');
+  assert.match(page, /primaryFilters=\{<>\s*<SearchableMultiSelect/, 'kotak kategori sebaris dengan tombol Filter');
   assert.doesNotMatch(page, /reorder-category-row/, 'tanpa judul Kategori terpisah');
   assert.match(page, /categoryNames/);
   assert.doesNotMatch(page, /aria-label="Filter kategori"/, 'kategori tidak lagi tersembunyi di panel Filter');
-  assert.match(css, /\.searchable-multi-chip\s*\{[^}]*background:#2563eb/);
+  assert.match(readFileSync('src/components/SearchableMultiSelect.css', 'utf8'), /\.searchable-multi-chip\s*\{[^}]*background:#2563eb/);
 });
 
 test('order bar names the branch, splits units, and Cek Pesanan narrows the table to ordered rows', () => {
@@ -90,4 +90,32 @@ test('order bar names the branch, splits units, and Cek Pesanan narrows the tabl
   assert.match(page, /const csvRows = displayRows\.map/);
   assert.match(page, /setReviewKeys\(null\)/);
   assert.match(css, /\.reorder-order-count\s*\{/);
+});
+
+test('report names the active branch and drops the warehouse column and filter (one branch, one warehouse)', () => {
+  assert.match(page, /className="reorder-branch-label"/);
+  assert.match(page, /currentBranchId === 'ALL' \? 'Semua Cabang' : data\.branches\.find\(branch => branch\.id === currentBranchId\)\?\.name/);
+  assert.match(page, /const showBranch = currentBranchId === 'ALL';/);
+  assert.doesNotMatch(page, /<th>Gudang<\/th>/);
+  assert.doesNotMatch(page, /row\.warehouseName/);
+  assert.doesNotMatch(page, /Filter gudang/);
+  assert.doesNotMatch(page, /warehouseId/);
+});
+
+test('no screen header: branch sits at the toolbar right, counts and notices live in an always-visible footer', () => {
+  // Judul hanya untuk cetak; di layar nama halaman sudah ada di tab.
+  assert.match(page, /<header className="inventory-report-header reorder-print-header">/);
+  assert.doesNotMatch(page, /to="\/reports">Daftar Laporan/);
+  assert.match(page, /primaryFilters=\{<>[\s\S]*?<SearchableMultiSelect[\s\S]*?reorder-branch-label[\s\S]*?<\/>\}/);
+  assert.doesNotMatch(page, /reorder-summary-strip/);
+  // Footer selalu tampil: hitungan kiri, notice di dalamnya, aksi PO hanya untuk yang berhak.
+  assert.match(page, /<div data-reorder-order-bar className="reorder-order-bar print:hidden">/);
+  // Hitungan Kritis/Stok kosong di samping tombol muat ulang, bukan di footer.
+  assert.match(page, /actions=\{<>[\s\S]*?Muat ulang laporan[\s\S]*?<span className="reorder-toolbar-counts">[\s\S]*?Kritis <b>\{itemCount\}<\/b>[\s\S]*?Stok kosong <b>\{zeroStockCount\}<\/b>[\s\S]*?<\/>\}/);
+  assert.doesNotMatch(page, /reorder-footer-counts/);
+  // Footer tidak menyembunyikan apa pun, juga di HP.
+  assert.doesNotMatch(css, /:has\(\.reorder-order-summary\)/);
+  assert.match(page, /reorder-footer-notice/);
+  assert.match(page, /\{canCreateRequest && branchChosen && <>/);
+  assert.match(page, /selectedLines\.length > 0 \?/);
 });
