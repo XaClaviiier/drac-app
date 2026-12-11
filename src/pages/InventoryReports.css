@@ -83,13 +83,12 @@
 .reorder-branch-label { display:inline-flex; align-items:center; gap:6px; padding:2px 10px; border-radius:4px; background:#eff6ff; color:#1e3a8a; }
 .reorder-branch-label b { color:#1d4ed8; }
 .stock-movement-parameter-row > .reorder-branch-label { order:1; margin-left:auto; padding:6px 12px; font-size:13px; }
-.reorder-footer-counts { display:flex; align-items:center; gap:10px; align-self:center; padding-right:14px; border-right:1px solid #e5e7eb; font-size:13px; color:#475569; white-space:nowrap; }
-.reorder-footer-counts b { color:#0f172a; font-weight:600; }
-.reorder-footer-counts button { border:1px solid #cbd5e1; border-radius:999px; padding:2px 10px; background:#fff; color:inherit; }
-.reorder-footer-counts button[aria-pressed=true] { border-color:#dc2626; background:#fef2f2; color:#991b1b; }
+.reorder-toolbar-counts { display:inline-flex; align-items:center; gap:10px; margin-left:12px; font-size:13px; color:#475569; white-space:nowrap; }
+.reorder-toolbar-counts b { color:#0f172a; font-weight:600; }
+.reorder-toolbar-counts button { border:1px solid #cbd5e1; border-radius:999px; padding:2px 10px; background:#fff; color:inherit; }
+.reorder-toolbar-counts button[aria-pressed=true] { border-color:#dc2626; background:#fef2f2; color:#991b1b; }
 .reorder-footer-notice { align-self:center; margin:0 auto 0 0; font-size:13px; }
 .reorder-order-empty { color:#64748b; }
-@media(max-width:640px){.reorder-order-bar{grid-auto-flow:row dense}.reorder-footer-counts{grid-column:1 / -1;border-right:0;padding-right:0}.reorder-footer-notice{grid-column:1 / -1;margin:0}.reorder-order-empty{grid-column:1}.reorder-order-summary,.reorder-order-action{grid-row:auto}.stock-movement-parameter-row > .reorder-branch-label{margin-left:0;align-self:flex-start}}
+@media(max-width:640px){.reorder-order-bar{grid-auto-flow:row dense}.reorder-footer-notice{grid-column:1 / -1;margin:0}.reorder-order-empty{grid-column:1}.reorder-order-summary,.reorder-order-action{grid-row:auto}.stock-movement-parameter-row > .reorder-branch-label{margin-left:0;align-self:flex-start}}
 .inventory-report-header.reorder-print-header { display:none; }
 @media print { .inventory-report-header.reorder-print-header { display:flex; } }
-@media(max-width:640px){.reorder-order-bar:not(:has(.reorder-order-summary)) .reorder-requester{display:none}}

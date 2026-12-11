@@ -210,7 +210,13 @@ export default function StockReorderReport() {
           <label>Aktivitas<select aria-label="Filter aktivitas" value={activity} onChange={event => setParam('activity', event.target.value === 'all' ? '' : event.target.value)}>{ACTIVITIES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
           <label className="reorder-check"><input type="checkbox" checked={onlyEmpty} onChange={event => setParam('empty', event.target.checked ? '1' : '')}/>Hanya stok kosong (≤ 0)</label>
         </>}
-        actions={<button type="button" onClick={() => setRefresh(value => value + 1)} disabled={loading} className="stock-movement-tool-button" title="Muat ulang laporan" aria-label="Muat ulang laporan"><RefreshCw size={18} className={loading ? 'animate-spin' : undefined}/></button>}
+        actions={<>
+          <button type="button" onClick={() => setRefresh(value => value + 1)} disabled={loading} className="stock-movement-tool-button" title="Muat ulang laporan" aria-label="Muat ulang laporan"><RefreshCw size={18} className={loading ? 'animate-spin' : undefined}/></button>
+          <span className="reorder-toolbar-counts">
+            <span>Kritis <b>{itemCount}</b></span>
+            <button type="button" aria-pressed={onlyEmpty} onClick={() => setParam('empty', onlyEmpty ? '' : '1')}>Stok kosong <b>{zeroStockCount}</b></button>
+          </span>
+        </>}
         tools={<>
           <button type="button" onClick={openReceipt} className="stock-movement-tool-button" title="Terima Barang" aria-label="Terima Barang"><ShoppingCart size={18}/></button>
           <button type="button" onClick={() => window.print()} disabled={!rows.length} className="stock-movement-tool-button" title="Cetak laporan" aria-label="Cetak laporan"><Printer size={18}/></button>
@@ -248,12 +254,8 @@ export default function StockReorderReport() {
       </table>
       {!rows.length && <p className="inventory-report-empty">{loading ? 'Memuat laporan…' : error ? 'Laporan belum tersedia.' : 'Tidak ada barang yang stoknya mencapai minimum atau kosong.'}</p>}
     </div>
-    {/* Footer selalu tampil: hitungan dan notice di kiri, aksi Purchase Order di kanan. */}
+    {/* Footer selalu tampil: notice di kiri, aksi Purchase Order di kanan. */}
     <div data-reorder-order-bar className="reorder-order-bar print:hidden">
-      <div className="reorder-footer-counts">
-        <span>Kritis <b>{itemCount}</b></span>
-        <button type="button" aria-pressed={onlyEmpty} onClick={() => setParam('empty', onlyEmpty ? '' : '1')}>Stok kosong <b>{zeroStockCount}</b></button>
-      </div>
       {created && <p role="status" className="reorder-footer-notice reorder-created">
         Purchase Order {created.number} {createdText[created.status]}. <Link to={`/requests/${encodeURIComponent(created.id)}`}>Buka</Link>
       </p>}

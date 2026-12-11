@@ -110,7 +110,11 @@ test('no screen header: branch sits at the toolbar right, counts and notices liv
   assert.doesNotMatch(page, /reorder-summary-strip/);
   // Footer selalu tampil: hitungan kiri, notice di dalamnya, aksi PO hanya untuk yang berhak.
   assert.match(page, /<div data-reorder-order-bar className="reorder-order-bar print:hidden">/);
-  assert.match(page, /<div className="reorder-footer-counts">[\s\S]*?Kritis <b>\{itemCount\}<\/b>[\s\S]*?Stok kosong <b>\{zeroStockCount\}<\/b>/);
+  // Hitungan Kritis/Stok kosong di samping tombol muat ulang, bukan di footer.
+  assert.match(page, /actions=\{<>[\s\S]*?Muat ulang laporan[\s\S]*?<span className="reorder-toolbar-counts">[\s\S]*?Kritis <b>\{itemCount\}<\/b>[\s\S]*?Stok kosong <b>\{zeroStockCount\}<\/b>[\s\S]*?<\/>\}/);
+  assert.doesNotMatch(page, /reorder-footer-counts/);
+  // Footer tidak menyembunyikan apa pun, juga di HP.
+  assert.doesNotMatch(css, /:has\(\.reorder-order-summary\)/);
   assert.match(page, /reorder-footer-notice/);
   assert.match(page, /\{canCreateRequest && branchChosen && <>/);
   assert.match(page, /selectedLines\.length > 0 \?/);
