@@ -27,6 +27,10 @@ $simpleAudit=static function(PDO $pdo,string $id,string $number,string $actorId,
         ->execute([$id,$number,$actorId,$action,json_encode($snapshot,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE)]);
 };
 
+// Selisih opname dicatat ke GL lewat penyesuaian terkait: Persediaan lawan
+// Beban Selisih Stok. Nilai memakai HPP yang sama dengan mutasi stoknya.
+require_once __DIR__.'/stock-opname-journal.php';
+
 $pdo->beginTransaction();
 try{
     lockInventoryMutation($pdo);
@@ -156,6 +160,8 @@ try{
             $adjustment=$pdo->prepare('SELECT * FROM stock_adjustments WHERE id=? FOR UPDATE');$adjustment->execute([$adjustmentId]);$oldAdjustment=$adjustment->fetch();
             if(!$oldAdjustment||$oldAdjustment['status']!=='Posted'||$oldAdjustment['adjustment_type']!=='stock_opname')throw new DomainException('Penyesuaian terhubung tidak konsisten.',409);
             $before['adjustment']=$oldAdjustment;
+            // Jurnal lama dibuang; simpan ulang memposting jurnal baru sesuai selisih terbaru.
+            deleteOperationalJournal($pdo,'stock_adjustment',(string)$adjustmentId,'ADJUSTMENT');
             $pdo->prepare('DELETE FROM stock_adjustment_items WHERE adjustment_id=?')->execute([$adjustmentId]);
         }
         $before['movements']=$oldMovements;
@@ -168,13 +174,23 @@ try{
         if($delta!==0){
             $itemType=$pdo->prepare('SELECT type FROM items WHERE id=? FOR UPDATE');$itemType->execute([$itemId]);
             if($itemType->fetchColumn()!=='Persediaan')throw new DomainException('Jenis barang berubah; koreksi stok tidak dapat diterapkan.',409);
+            // Opname yang lebih baru sudah menyetel stok barang ini ke hasil hitungnya;
+            // opname lebih awal tidak boleh mengubah stok di bawahnya. Dokumen baru
+            // selalu tercipta paling akhir, jadi hanya tanggal yang lebih baru yang menghalangi.
+            $laterSql="SELECT o.order_number,o.end_date FROM stock_count_orders o JOIN stock_count_results r ON r.order_id=o.id JOIN stock_count_result_items i ON i.result_id=r.id
+                WHERE o.warehouse_id=? AND o.id<>? AND r.status='Posted' AND i.item_id=? AND i.final_quantity IS NOT NULL AND ";
             if($existing){
-                $later=$pdo->prepare("SELECT o.order_number FROM stock_count_orders o JOIN stock_count_results r ON r.order_id=o.id JOIN stock_count_result_items i ON i.result_id=r.id
-                    WHERE o.warehouse_id=? AND o.id<>? AND r.status='Posted' AND i.item_id=? AND i.final_quantity IS NOT NULL
-                    AND (o.end_date>? OR (o.end_date=? AND (o.created_at>? OR (o.created_at=? AND o.order_number>?)))) LIMIT 1");
+                $later=$pdo->prepare($laterSql."(o.end_date>? OR (o.end_date=? AND (o.created_at>? OR (o.created_at=? AND o.order_number>?)))) LIMIT 1");
                 $later->execute([$warehouseId,$id,$itemId,$date,$date,$existing['created_at'],$existing['created_at'],$existing['order_number']]);
-                $laterNumber=$later->fetchColumn();
-                if($laterNumber!==false)throw new DomainException('Barang sudah dihitung pada opname lebih baru '.$laterNumber.'. Koreksi opname terbaru terlebih dahulu.',409);
+            }else{
+                $later=$pdo->prepare($laterSql."o.end_date>? ORDER BY o.end_date DESC LIMIT 1");
+                $later->execute([$warehouseId,$id,$itemId,$date]);
+            }
+            $laterOrder=$later->fetch();
+            if($laterOrder){
+                $itemCode=$newRows[$itemId]['item_code']??$oldRows[$itemId]['item_code']??$itemId;
+                if($existing)throw new DomainException('Barang sudah dihitung pada opname lebih baru '.$laterOrder['order_number'].'. Koreksi opname terbaru terlebih dahulu.',409);
+                throw new DomainException('Barang '.$itemCode.' sudah dihitung pada opname '.$laterOrder['order_number'].' tanggal '.date('d/m/Y',strtotime((string)$laterOrder['end_date'])).'. Opname bertanggal lebih awal tidak dapat mengubah stoknya; kosongkan hitungannya atau pakai tanggal setelah opname itu.',409);
             }
             $stock=$pdo->prepare('SELECT quantity FROM warehouse_stocks WHERE warehouse_id=? AND item_id=? FOR UPDATE');$stock->execute([$warehouseId,$itemId]);
             parseBoundedDecimalInteger((int)$stock->fetchColumn()+$delta,'-2147483648','2147483647','Stok setelah koreksi');
@@ -210,12 +226,16 @@ try{
             $pdo->prepare("INSERT INTO stock_adjustments(id,adjustment_number,adjustment_type,adjustment_date,status,notes,created_by,posted_by,posted_at) VALUES(?,?,'stock_opname',?,'Posted',?,?,?,NOW())")
                 ->execute([$adjustmentId,$adjustmentNumber,$date,'Otomatis dari '.$number,$actor['id'],$actor['id']]);
         }else $pdo->prepare('UPDATE stock_adjustments SET posted_by=?,posted_at=NOW() WHERE id=?')->execute([$actor['id'],$adjustmentId]);
+        $journalValues=[];
         foreach($different as $line){
             $variance=$line['variance'];
-            $pdo->prepare('INSERT INTO stock_adjustment_items(adjustment_id,item_id,warehouse_id,item_code,item_name,unit,quantity,target_quantity,stock_before) VALUES(?,?,?,?,?,?,?,?,?)')
-                ->execute([$adjustmentId,$line['item_id'],$warehouseId,$line['item_code'],$line['item_name'],$line['unit'],$variance,$line['final_quantity'],$line['system_quantity']]);
-            recordStockMovement($pdo,$line['item_id'],$variance<0?$warehouseId:null,$variance>0?$warehouseId:null,abs($variance),'adjustment','stock_opname',$resultId,$resultNumber,'Penyesuaian '.$adjustmentNumber.' dari '.$number,(string)$actor['id'],$date.' 23:59:59');
+            $unitCost=max(0.0,estimateInventoryUnitCost($pdo,(string)$line['item_id'],$warehouseId,$date));
+            $pdo->prepare('INSERT INTO stock_adjustment_items(adjustment_id,item_id,warehouse_id,item_code,item_name,unit,quantity,unit_cost,target_quantity,stock_before) VALUES(?,?,?,?,?,?,?,?,?,?)')
+                ->execute([$adjustmentId,$line['item_id'],$warehouseId,$line['item_code'],$line['item_name'],$line['unit'],$variance,$unitCost,$line['final_quantity'],$line['system_quantity']]);
+            recordStockMovement($pdo,$line['item_id'],$variance<0?$warehouseId:null,$variance>0?$warehouseId:null,abs($variance),'adjustment','stock_opname',$resultId,$resultNumber,'Penyesuaian '.$adjustmentNumber.' dari '.$number,(string)$actor['id'],$date.' 23:59:59',null,null,null,$unitCost);
+            $journalValues[]=$variance*$unitCost;
         }
+        postStockOpnameVarianceJournal($pdo,$branchId,(string)$adjustmentId,(string)$adjustmentNumber,(string)$number,$date,$journalValues,(string)$actor['id']);
     }else{
         $pdo->prepare('UPDATE stock_count_results SET adjustment_id=NULL,adjustment_number=NULL WHERE id=?')->execute([$resultId]);
         if($adjustmentId)$pdo->prepare('DELETE FROM stock_adjustments WHERE id=?')->execute([$adjustmentId]);

@@ -9,6 +9,7 @@ require_once 'customer-import.php';
 require_once 'item-usage.php';
 require_once 'inventory-revaluation.php';
 require_once 'billing-treatment.php';
+require_once 'stock-opname-journal.php';
 // Seluruh audit operasional memakai WITA. Berkas router ini ikut deployment,
 // sedangkan config.php sengaja tidak ditimpa agar kredensial hosting tetap aman.
 try {
@@ -74,6 +75,12 @@ try {
         $pdo->beginTransaction();
         try { repairSupplierPaymentJournals($pdo); $pdo->commit(); }
         catch(Throwable $e) { if($pdo->inTransaction())$pdo->rollBack();throw $e; }
+    });
+    // Opname satu langkah yang diterapkan sebelum 2026-12-11 belum punya jurnal GL.
+    // Tiap dokumen punya transaksi sendiri; yang gagal dicatat 'skipped' di audit.
+    runVersionedApiBootstrap($pdo, 'repair_20261211_simple_opname_journal_v1', static function(PDO $pdo): void {
+        $pdo->exec("CREATE TABLE IF NOT EXISTS stock_opname_journal_repair_audit (id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,adjustment_id VARCHAR(64) NOT NULL,adjustment_number VARCHAR(40) NULL,order_number VARCHAR(40) NULL,status VARCHAR(20) NOT NULL,journal_id VARCHAR(64) NULL,inventory_value DECIMAL(18,2) NULL,message VARCHAR(500) NULL,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,INDEX idx_opname_journal_repair_adjustment(adjustment_id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+        repairSimpleStockOpnameJournals($pdo);
     });
 } catch (Throwable $e) {
     $errorReference = substr(hash('sha256', uniqid('', true)), 0, 10);

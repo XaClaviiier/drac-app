@@ -212,3 +212,100 @@ for(const kind of ['missing','unknown','duplicate','retained'])test(`invalid ${k
  const rejected=run({method:'PUT',id:doc.id,payload:change});
  assert.equal(rejected.success,false);assert.deepEqual(rejected.tables,first.tables);
 });
+const journalOf=tables=>tables.journal_lines.map(({account_id,debit,credit})=>[account_id,debit,credit]);
+test('applied opname posts a balanced journal valued at the movement unit cost',t=>{
+ const run=setup(t),r=ok(run({payload:payload()}));
+ assert.equal(r.tables.journal_postings.length,1);
+ const [posting]=r.tables.journal_postings;
+ assert.equal(posting.source_type,'stock_adjustment');assert.equal(posting.source_id,r.data.adjustmentId);
+ assert.equal(posting.posting_key,'ADJUSTMENT');assert.equal(posting.entry_date,date);assert.equal(posting.branch_id,'BR1');
+ assert.deepEqual(journalOf(r.tables),[['COA-VAR',3000,0],['COA-INV',0,3000]]);
+ assert.equal(r.tables.stock_movements[0].unit_cost,1000);assert.equal(r.tables.stock_adjustment_items[0].unit_cost,1000);
+});
+test('editing replaces the journal, matching all removes it, and delete leaves no journal',t=>{
+ const run=setup(t),first=ok(run({payload:payload()})),id=first.data.id;
+ let doc=ok(run({method:'GET',id})).data;
+ const edited=ok(run({method:'PUT',id,payload:edit(doc,[6,8,null])}));
+ assert.equal(edited.tables.journal_postings.length,1);
+ assert.deepEqual(journalOf(edited.tables),[['COA-INV',1000,0],['COA-VAR',2000,0],['COA-INV',0,2000],['COA-VAR',0,1000]]);
+ doc=ok(run({method:'GET',id})).data;
+ const matched=ok(run({method:'PUT',id,payload:edit(doc,[5,10,null])}));
+ assert.equal(matched.tables.journal_postings.length,0);assert.equal(matched.tables.journal_lines.length,0);
+ doc=ok(run({method:'GET',id})).data;
+ ok(run({method:'PUT',id,payload:edit(doc,[5,4,null])}));
+ doc=ok(run({method:'GET',id})).data;
+ const removed=ok(run({method:'DELETE',id,payload:{target:'simple',revision:doc.revision}}));
+ assert.equal(removed.tables.journal_postings.length,0);assert.equal(removed.tables.journal_lines.length,0);
+});
+test('draft posts no journal; zero cost adjusts stock without an empty journal',t=>{
+ const run=setup(t),draft=ok(run({payload:{...payload(),mode:'draft'}}));
+ assert.equal(draft.tables.journal_postings.length,0);
+ const zero=ok(run({payload:{...payload(),requestKey:'222222222222222222222222'},unitCosts:{I2:0}}));
+ assert.equal(zero.tables.journal_postings.length,0);assert.equal(zero.tables.warehouse_stocks[1].quantity,7);
+});
+test('journal failure or missing accounts roll back stock and documents',t=>{
+ const run=setup(t),failed=run({payload:payload(),failJournal:true});
+ assert.equal(failed.success,false);assert.deepEqual(failed.tables.warehouse_stocks.map(x=>x.quantity),[5,10,5]);
+ assert.equal(failed.tables.stock_count_orders.length,0);assert.equal(failed.tables.stock_adjustments.length,0);assert.equal(failed.tables.stock_movements.length,0);
+ const fallback=run({payload:{...payload(),requestKey:'333333333333333333333333'},accounts:{}});
+ assert.deepEqual(journalOf(fallback.tables),[['6002',3000,0],['110401',0,3000]]);
+ const missing=setup(t)({payload:payload(),accounts:{},coaCodes:[]});
+ assert.equal(missing.status,422);assert.match(missing.message,/Akun Default/);assert.equal(missing.tables.warehouse_stocks[1].quantity,10);
+});
+const legacyOpname=run=>ok(run({payload:payload(),legacyNoJournal:true}));
+test('repair journals a legacy opname from its recorded movement cost, once',t=>{
+ const run=setup(t),saved=legacyOpname(run);assert.equal(saved.tables.journal_postings.length,0);
+ const repaired=ok(run({repair:true,sql:["UPDATE stock_movements SET unit_cost=2500"]}));
+ assert.deepEqual(repaired.data,{posted:1,zero:0,skipped:0});
+ const [posting]=repaired.tables.journal_postings;
+ assert.equal(posting.source_id,saved.data.adjustmentId);assert.equal(posting.posting_key,'ADJUSTMENT');assert.equal(posting.entry_date,date);
+ assert.deepEqual(journalOf(repaired.tables),[['COA-VAR',7500,0],['COA-INV',0,7500]]);
+ const [audit]=repaired.tables.stock_opname_journal_repair_audit;assert.equal(audit.status,'posted');assert.equal(audit.inventory_value,-7500);assert.equal(audit.journal_id,posting.journal_id);
+ const again=ok(run({repair:true}));assert.deepEqual(again.data,{posted:0,zero:0,skipped:0});assert.equal(again.tables.journal_postings.length,1);
+});
+test('repair falls back to estimated cost when the movement has none',t=>{
+ const run=setup(t);legacyOpname(run);
+ const repaired=ok(run({repair:true,sql:["UPDATE stock_movements SET unit_cost=NULL"],unitCosts:{I2:1200}}));
+ assert.deepEqual(journalOf(repaired.tables),[['COA-VAR',3600,0],['COA-INV',0,3600]]);
+});
+test('repair skips missing accounts and mismatched ledgers without stopping, and records why',t=>{
+ const run=setup(t);legacyOpname(run);
+ const missing=ok(run({repair:true,accounts:{},coaCodes:[]}));
+ assert.deepEqual(missing.data,{posted:0,zero:0,skipped:1});assert.equal(missing.tables.journal_postings.length,0);
+ assert.equal(missing.tables.stock_opname_journal_repair_audit[0].status,'skipped');assert.match(missing.tables.stock_opname_journal_repair_audit[0].message,/Akun Default/);
+ const run2=setup(t);legacyOpname(run2);
+ const mismatch=ok(run2({repair:true,sql:["UPDATE stock_movements SET quantity=2"]}));
+ assert.deepEqual(mismatch.data,{posted:0,zero:0,skipped:1});assert.equal(mismatch.tables.journal_postings.length,0);
+ assert.match(mismatch.tables.stock_opname_journal_repair_audit[0].message,/tidak sesuai/);
+});
+test('repair ignores drafts and opnames that already have a journal; zero value is audited',t=>{
+ const run=setup(t);ok(run({payload:{...payload(),mode:'draft'},legacyNoJournal:true}));
+ assert.deepEqual(ok(run({repair:true})).data,{posted:0,zero:0,skipped:0});
+ const run2=setup(t);ok(run2({payload:payload()}));
+ const current=ok(run2({repair:true}));assert.deepEqual(current.data,{posted:0,zero:0,skipped:0});assert.equal(current.tables.journal_postings.length,1);
+ const run3=setup(t);legacyOpname(run3);
+ const zero=ok(run3({repair:true,sql:["UPDATE stock_movements SET unit_cost=0"],unitCosts:{I2:0}}));
+ assert.deepEqual(zero.data,{posted:0,zero:1,skipped:0});assert.equal(zero.tables.stock_opname_journal_repair_audit[0].status,'zero');
+});
+const yesterday=(()=>{const d=new Date(date+'T00:00:00Z');d.setUTCDate(d.getUTCDate()-1);return d.toISOString().slice(0,10);})();
+test('a new backdated opname cannot change stock of an item counted by a later opname',t=>{
+ const run=setup(t),first=ok(run({payload:payload()}));
+ // I2 sudah dihitung hari ini (selisih -3). Opname kemarin untuk I2 harus ditolak utuh.
+ const backdated={...payload([null,9,4]),date:yesterday,requestKey:'555555555555555555555555'};
+ backdated.rows[1].editVersion='2';
+ const denied=run({payload:backdated});
+ assert.equal(denied.status,409);assert.match(denied.message,/BRG-002 sudah dihitung pada opname SO-/);
+ assert.deepEqual(denied.tables.warehouse_stocks.map(x=>x.quantity),[5,7,5]);
+ assert.equal(denied.tables.stock_count_orders.length,1);assert.equal(denied.tables.journal_postings.length,1);
+ // I3 belum pernah dihitung di opname lebih baru, jadi opname kemarin untuknya boleh.
+ const allowed=ok(run({payload:{...backdated,rows:[backdated.rows[2]]}}));
+ assert.deepEqual(allowed.tables.warehouse_stocks.map(x=>x.quantity),[5,7,4]);
+ // Barang yang cocok (selisih 0) tidak mengubah stok, jadi tidak dihalangi.
+ const matched={...backdated,requestKey:'666666666666666666666666',rows:[{...backdated.rows[1],finalQuantity:10}]};
+ ok(run({payload:matched}));
+});
+test('a new opname dated the same day as an existing one is treated as later and allowed',t=>{
+ const run=setup(t);ok(run({payload:payload()}));
+ const p={...payload([null,6,null]),requestKey:'777777777777777777777777'};p.rows[1].editVersion='2';p.rows[1].systemQuantity=7;
+ const r=ok(run({payload:p}));assert.equal(r.tables.warehouse_stocks[1].quantity,6);
+});
