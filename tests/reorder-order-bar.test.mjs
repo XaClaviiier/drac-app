@@ -122,3 +122,10 @@ test('no screen header: branch sits at the toolbar right, counts and notices liv
   assert.match(page, /\{canCreateRequest && branchChosen && <>/);
   assert.match(page, /selectedLines\.length > 0 \?/);
 });
+
+test('Stok Kurang loads its data through the shared reorder hook', () => {
+  const hook = readFileSync('src/hooks/useReorderData.ts', 'utf8');
+  assert.match(page, /useReorderData\(currentBranchId, days, refresh\)/);
+  assert.doesNotMatch(page, /inventory-reports\/balances/);
+  for (const url of ['inventory-reports/balances', 'inventory-reports/usage', 'purchase-requests/open-quantities']) assert.ok(hook.includes(url), url);
+});
