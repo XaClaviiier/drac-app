@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, RefreshCw } from 'lucide-react';
+import { Plus, RefreshCw, ShoppingCart } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { api } from '../lib/apiClient';
 import { purchaseRequestStatusLabels } from '../lib/purchaseRequestText';
@@ -63,6 +63,8 @@ export default function OrderBarangList({ visible, tabs, refreshKey }: { visible
         </label>}
         actions={<>
           {hasPermission('request:create') && <button type="button" className="stock-movement-tool-button" onClick={openNew} title="Order Barang Baru" aria-label="Order Barang Baru"><Plus size={20}/></button>}
+          {hasPermission('request:create') && (hasPermission('report:view') || hasPermission('report:inventory')) && <button type="button" className="stock-movement-tool-button"
+            onClick={() => navigate('/reports/stock-reorder')} title="Dari Stok Kurang" aria-label="Buat Order Barang dari Stok Kurang"><ShoppingCart size={18}/></button>}
           <button type="button" className="stock-movement-tool-button" onClick={() => setRefresh(value => value + 1)} disabled={loading} title="Perbarui daftar" aria-label="Perbarui daftar"><RefreshCw size={18}/></button>
         </>}/>
       {error && <div role="alert" className="inventory-report-error">{error}</div>}
@@ -85,7 +87,7 @@ export default function OrderBarangList({ visible, tabs, refreshKey }: { visible
           </tbody>
         </table>
         {!filtered.length && <p className="inventory-report-empty">{loading ? 'Memuat Order Barang…' : error ? 'Daftar belum tersedia.'
-          : requests.length ? 'Tidak ada Order Barang yang cocok dengan filter.' : 'Belum ada Order Barang. Tekan + untuk membuat order dari daftar barang kurang.'}</p>}
+          : requests.length ? 'Tidak ada Order Barang yang cocok dengan filter.' : 'Belum ada Order Barang. Tekan + untuk membuat order, atau tombol keranjang untuk memesan dari Stok Kurang.'}</p>}
       </div>
     </section>
   </div>;

@@ -42,25 +42,48 @@ test('the new-order page has its own window title', () => {
   assert.match(layout, /if \(location\.pathname === "\/requests\/new"\) return "Order Barang Baru";\s*if \(location\.pathname\.startsWith\("\/requests\/"\)\) return "Detail Order Barang";/);
 });
 
-test('new order editor lists short items, can show all, and saves from the standard rail', () => {
+test('new Order Barang is a blank form like Terima Barang, saved from the standard rail', () => {
   const editor = read('src/pages/OrderBarangEditor.tsx');
-  for (const text of ['<AccurateFormActionRail', "save('submitted')", 'RAIL_SAVE_DRAFT_LABEL', 'useReorderData(', 'includeAll', 'Tampilkan semua barang', 'orderedKeys(', "navigate('/requests/view/'", 'Pilih satu cabang di bagian atas untuk membuat Order Barang.', 'SearchableMultiSelect', 'Diminta Oleh', "api.create('purchase-requests'"]) {
+  for (const text of ['<AccurateFormActionRail', "save('submitted')", 'RAIL_SAVE_DRAFT_LABEL', '<OrderBarangLines', 'orderRequestItems(', "navigate('/requests/view/'", 'Pilih satu cabang di bagian atas untuk membuat Order Barang.', 'Diminta Oleh', "api.create('purchase-requests'"]) {
     assert.ok(editor.includes(text), text);
   }
-  assert.match(editor, /aria-pressed=\{includeAll\}/);
+  // Analisa stok kurang tinggal di halaman Stok Kurang.
+  for (const gone of ['useReorderData(', 'Tampilkan semua barang', 'buildReorderLines', '>Min Stok<', '>Terpakai/minggu<']) assert.ok(!editor.includes(gone), gone);
   assert.doesNotMatch(editor, /supplier|price/i);
-  for (const label of ['Kode', 'Barang', 'Stok', 'Min Stok', 'Target', 'Terpakai/minggu', 'Sudah Dipesan', 'Jumlah Pesan', 'Satuan']) assert.ok(editor.includes(`>${label}<`), label);
 });
 
-test('typed quantities survive search, category and show-all changes', () => {
+test('the item area searches stock items, lists Kode/Nama/Kuantitas/Satuan/Catatan, and edits a line in a dialog', () => {
+  const lines = read('src/pages/OrderBarangLines.tsx');
+  assert.ok(lines.includes('placeholder="Cari kode, nama, atau barcode..."'));
+  assert.match(lines, /item\.type === 'Persediaan' && item\.isActive && item\.verificationStatus !== 'Merged'/);
+  assert.ok(lines.includes('addOrderItem('));
+  for (const label of ['Kode #', 'Nama Barang', 'Kuantitas', 'Satuan', 'Catatan']) assert.ok(lines.includes(`>${label}<`), label);
+  assert.ok(lines.includes('role="dialog"') && lines.includes('Rincian Barang'));
+  assert.ok(lines.includes('Stok saat ini'));
+  assert.ok(lines.includes("'Hapus'") || lines.includes('>Hapus<'));
+  assert.doesNotMatch(lines, /Barang belum ada/, 'Order Barang tidak membuat barang baru');
+  assert.doesNotMatch(lines, /bg-\[#|text-\[#|border-\[#/, 'warna lewat kelas CSS, bukan hex di className');
+});
+
+test('a short-item hand-off from Stok Kurang fills the new form once, then clears the router state', () => {
   const editor = read('src/pages/OrderBarangEditor.tsx');
-  // Pilihan diambil dari semua barang (includeAll), bukan dari baris yang sedang difilter.
-  assert.match(editor, /const pool = useMemo\(\(\) => buildReorderLines\(balanceRows, itemsById, \{ [^}]*includeAll: true/);
-  assert.match(editor, /const selectedLines = pool\.filter\(line => ordered\.has\(line\.key\)\)/);
+  assert.ok(editor.includes('fromShortage'));
+  assert.match(editor, /handledShortage\.current === location\.key/);
+  assert.match(editor, /navigate\(location\.pathname, \{ replace: true, state: null \}\)/);
+  assert.ok(editor.includes('Dari Stok Kurang'));
+});
+
+test('list: a Stok Kurang button sits beside + for people who may open the report', () => {
+  const list = read('src/pages/OrderBarangList.tsx');
+  assert.match(list, /title="Dari Stok Kurang"/);
+  assert.match(list, /navigate\('\/reports\/stock-reorder'\)/);
+  assert.match(list, /hasPermission\('report:view'\) \|\| hasPermission\('report:inventory'\)/);
+  assert.ok(list.indexOf('title="Order Barang Baru"') < list.indexOf('title="Dari Stok Kurang"'), 'tombol Stok Kurang tepat setelah +');
 });
 
 test('viewing an order shows requested, received and remaining per line, and its receipts', () => {
-  const editor = read('src/pages/OrderBarangEditor.tsx');
+  const editor = read('src/pages/OrderBarangEditor.tsx') + read('src/pages/OrderBarangLines.tsx');
+  assert.match(editor, /<OrderBarangLines[^>]*showProgress/);
   for (const text of ['>Diminta<', '>Diterima<', '>Sisa<', 'remainingQuantity', 'Belum ada penerimaan.', '/receipts/view/', "api.get<PurchaseRequest>('purchase-requests/' + encodeURIComponent(id))", 'rememberDocument(']) {
     assert.ok(editor.includes(text), text);
   }

@@ -1,26 +1,23 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
-import { Building2, ListChecks, Search } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Building2 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { api } from '../lib/apiClient';
 import { localDateKey } from '../lib/date';
 import { reportNumber } from '../lib/inventoryReports';
-import { buildReorderLines, reorderCategoryOptions } from '../lib/reorderReport';
-import { buildRequestItems, orderSummary, orderUnitTotals, orderedKeys } from '../lib/reorderRequestDraft';
-import { useReorderData } from '../hooks/useReorderData';
+import { orderRequestItems, type OrderLine } from '../lib/orderBarangLines';
 import { useBeforeUnloadWarning } from '../hooks/useBeforeUnloadWarning';
 import useAccurateDialogs from '../hooks/useAccurateDialogs';
 import { availableTransitions, formatPurchaseRequestText, purchaseRequestStatusLabels } from '../lib/purchaseRequestText';
 import type { PurchaseRequest, PurchaseRequestStatus } from '../types';
 import { receiptLinesFromOrder } from '../lib/receiptFromOrder';
 import AccurateFormActionRail, { RAIL_SAVE_DRAFT_LABEL } from '../components/AccurateFormActionRail';
-import SearchableMultiSelect from '../components/SearchableMultiSelect';
+import OrderBarangLines from './OrderBarangLines';
 import { useOrderBarangSession } from './OrderBarangWorkspace';
 import './InventoryReports.css';
 import './OrderBarang.css';
 
 type SaveStatus = 'draft' | 'submitted';
-const DAYS = 90;
 const dateLabel = (key: string) => key.split('-').reverse().join('/');
 
 export default function OrderBarangEditor({ mode }: { mode: 'new' | 'view' }) {
@@ -29,7 +26,12 @@ export default function OrderBarangEditor({ mode }: { mode: 'new' | 'view' }) {
   return <NewOrderBarang/>;
 }
 
-type DraftLine = { id: string; itemId: string; quantity: string; note: string };
+/** Baris order tersimpan sebagai baris form (jumlah berupa teks isian). */
+const linesFromItems = (items: PurchaseRequest['items']): OrderLine[] => items.map(item => ({
+  id: item.id, itemId: item.itemId, code: item.code, name: item.name, unit: item.unit, quantity: String(item.quantity), note: item.note,
+  receivedQuantity: item.receivedQuantity, remainingQuantity: item.remainingQuantity,
+}));
+const linesSignature = (lines: OrderLine[]) => JSON.stringify(lines.map(line => [line.itemId, line.quantity.trim(), line.note.trim()]));
 const RECEIVABLE: PurchaseRequestStatus[] = ['submitted', 'ordered', 'partial'];
 const statusGroup = (status: PurchaseRequestStatus) => status === 'ordered' ? 'submitted' : status;
 
@@ -45,7 +47,7 @@ function OrderBarangView() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [notes, setNotes] = useState('');
-  const [lines, setLines] = useState<DraftLine[]>([]);
+  const [lines, setLines] = useState<OrderLine[]>([]);
 
   const load = useCallback(async () => {
     setLoading(true); setError('');
@@ -54,7 +56,7 @@ function OrderBarangView() {
       const loaded = response.data;
       setOrder(loaded);
       setNotes(loaded.notes);
-      setLines(loaded.items.map(item => ({ id: item.id, itemId: item.itemId, quantity: String(item.quantity), note: item.note })));
+      setLines(linesFromItems(loaded.items));
       rememberDocument(loaded.id, loaded.requestNumber);
     } else { setOrder(null); setError(response.message || 'Order Barang tidak ditemukan.'); }
     setLoading(false);
@@ -75,18 +77,14 @@ function OrderBarangView() {
   const receivable = RECEIVABLE.includes(order.status) && hasPermission('receipt:create') && currentBranchId === order.branchId;
   const receiveHint = !RECEIVABLE.includes(order.status) ? 'Order ini tidak sedang menunggu barang.'
     : currentBranchId !== order.branchId ? `Pilih cabang ${order.branchName} di bagian atas untuk menerima barang.` : '';
-  const itemsById = new Map(order.items.map(item => [item.id, item]));
-  const dirty = editable && (notes !== order.notes || lines.length !== order.items.length
-    || lines.some(line => line.quantity !== String(itemsById.get(line.id)?.quantity) || line.note !== itemsById.get(line.id)?.note));
-  const shownItems = editable ? lines.flatMap(line => itemsById.get(line.id) ?? []) : order.items;
-  const editLine = (lineId: string, change: Partial<DraftLine>) => setLines(rows => rows.map(row => row.id === lineId ? { ...row, ...change } : row));
+  const savedLines = linesFromItems(order.items);
+  const dirty = editable && (notes !== order.notes || linesSignature(lines) !== linesSignature(savedLines));
 
   const saveDraft = async (): Promise<boolean> => {
-    const items = lines.map(line => ({ itemId: line.itemId, quantity: Number(line.quantity), note: line.note }));
-    if (!items.length) { setError('Order Barang wajib memuat minimal satu barang.'); return false; }
-    if (items.some(item => !Number.isInteger(item.quantity) || item.quantity < 1)) { setError('Jumlah setiap barang harus bilangan bulat minimal 1.'); return false; }
+    const built = orderRequestItems(lines);
+    if (!built.ok) { setError(built.message); return false; }
     setBusy(true); setError(''); setNotice('');
-    const response = await api.update('purchase-requests', order.id, { notes, items });
+    const response = await api.update('purchase-requests', order.id, { notes, items: built.items });
     setBusy(false);
     if (!response.success) { setError(response.message || 'Perubahan gagal disimpan.'); return false; }
     return true;
@@ -150,33 +148,7 @@ function OrderBarangView() {
           <label><span>Diminta Oleh</span><input readOnly value={order.requestedByName || '—'}/></label>
           <label><span>Catatan</span><input readOnly={!editable} value={notes} maxLength={255} onChange={event => setNotes(event.target.value)}/></label>
         </div>
-        <div className="inventory-report-table app-table-scroll order-barang-lines order-barang-lines--view">
-          <table><thead><tr>
-            <th>Kode</th><th>Barang</th><th className="numeric">Diminta</th><th className="numeric">Diterima</th><th className="numeric">Sisa</th><th>Satuan</th><th>Catatan</th>{editable && <th className="print:hidden"><span className="sr-only">Hapus baris</span></th>}
-          </tr></thead>
-            <tbody>
-              {shownItems.map(item => {
-                const line = lines.find(row => row.id === item.id);
-                const remaining = item.remainingQuantity ?? Math.max(0, item.quantity - item.receivedQuantity);
-                return <tr key={item.id}>
-                  <td>{item.code}</td>
-                  <td>{item.name}</td>
-                  <td className="numeric">{editable && line
-                    ? <input className="reorder-qty" type="text" inputMode="numeric" aria-label={`Jumlah ${item.name}`} value={line.quantity} onChange={event => editLine(item.id, { quantity: event.target.value })}/>
-                    : reportNumber(item.quantity)}</td>
-                  <td className="numeric">{reportNumber(item.receivedQuantity)}</td>
-                  <td className={`numeric ${remaining > 0 && order.status !== 'cancelled' ? 'font-semibold text-amber-700' : 'text-slate-500'}`}>{reportNumber(remaining)}</td>
-                  <td>{item.unit}</td>
-                  <td>{editable && line
-                    ? <input className="order-barang-note-input" aria-label={`Catatan ${item.name}`} maxLength={255} value={line.note} onChange={event => editLine(item.id, { note: event.target.value })}/>
-                    : item.note || '—'}</td>
-                  {editable && <td className="print:hidden"><button type="button" className="order-barang-link" disabled={lines.length <= 1}
-                    onClick={() => setLines(rows => rows.filter(row => row.id !== item.id))}>Hapus</button></td>}
-                </tr>;
-              })}
-            </tbody>
-          </table>
-        </div>
+        <OrderBarangLines lines={editable ? lines : savedLines} onChange={editable ? setLines : undefined} showProgress={order.status !== 'draft'} disabled={busy}/>
         {order.status === 'closed' && <section className="order-barang-closed" aria-labelledby="order-barang-closed-title">
           <h2 id="order-barang-closed-title">Ditutup{order.closedAt ? ` ${dateLabel(order.closedAt.slice(0, 10))}` : ''}</h2>
           <p>{order.closeNote || 'Tanpa keterangan.'}</p>
@@ -214,59 +186,42 @@ function OrderBarangView() {
   </div>;
 }
 
+type ShortageState = { fromShortage?: { lines?: OrderLine[] } } | null;
+
+/** Order Barang baru: form seperti Terima Barang. Kosong dari +, atau terisi dari Stok Kurang. */
 function NewOrderBarang() {
   const { currentBranchId, currentUser, data } = useApp();
   const { renderTabs, rememberDocument, refreshList } = useOrderBarangSession();
   const navigate = useNavigate();
+  const location = useLocation();
   const branchChosen = currentBranchId !== 'ALL';
-  const [refresh, setRefresh] = useState(0);
-  const { rows: balanceRows, avgPerWeek, soldQty, receivedQty, onOrder, loading, error } = useReorderData(currentBranchId, DAYS, refresh);
-  const [search, setSearch] = useState('');
-  const [categoryNames, setCategoryNames] = useState<string[]>([]);
-  const [includeAll, setIncludeAll] = useState(false);
-  const [reviewing, setReviewing] = useState(false);
-  const [quantities, setQuantities] = useState<Record<string, string>>({});
+  const [lines, setLines] = useState<OrderLine[]>([]);
+  const [fromShortage, setFromShortage] = useState(false);
   const [requestedById, setRequestedById] = useState(currentUser?.id ?? '');
   const [notes, setNotes] = useState('');
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
-  const tableRef = useRef<HTMLDivElement>(null);
+  const handledShortage = useRef('');
 
-  const itemsById = useMemo(() => new Map(data.items.map(item => [item.id, item])), [data.items]);
-  const base = { keyword: '', avgPerWeek, onOrder, soldQty, receivedQty };
-  // Semua barang yang bisa dipesan; jumlah yang sudah diketik tetap ikut walau baris tersembunyi oleh filter.
-  const pool = useMemo(() => buildReorderLines(balanceRows, itemsById, { ...base, includeAll: true }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [balanceRows, itemsById, avgPerWeek, onOrder, soldQty, receivedQty]);
-  const shortage = useMemo(() => buildReorderLines(balanceRows, itemsById, base),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [balanceRows, itemsById, avgPerWeek, onOrder, soldQty, receivedQty]);
-  const ordered = orderedKeys(quantities);
-  const selectedLines = pool.filter(line => ordered.has(line.key));
-  const summary = orderSummary(selectedLines, quantities);
-  const unitTotals = orderUnitTotals(selectedLines, quantities);
-  const listed = includeAll ? pool : shortage;
-  const categories = useMemo(() => [...new Set([...reorderCategoryOptions(listed), ...categoryNames])], [listed, categoryNames]);
-  const keyword = search.trim().toLocaleLowerCase('id-ID');
-  const displayRows = (reviewing ? selectedLines : listed).filter(line =>
-    (!categoryNames.length || categoryNames.includes(line.categoryName || 'Tanpa Kategori'))
-    && `${line.code} ${line.name} ${line.categoryName}`.toLocaleLowerCase('id-ID').includes(keyword));
+  // Barang dari Stok Kurang dipakai sekali per navigasi, lalu state router dibersihkan.
+  useEffect(() => {
+    const incoming = (location.state as ShortageState)?.fromShortage?.lines;
+    if (!incoming?.length || handledShortage.current === location.key) return;
+    handledShortage.current = location.key;
+    setLines(incoming);
+    setFromShortage(true);
+    navigate(location.pathname, { replace: true, state: null });
+  }, [location.key, location.state, location.pathname, navigate]);
+
   const branchName = branchChosen ? data.branches.find(branch => branch.id === currentBranchId)?.name || currentBranchId : 'Semua Cabang';
   // Seperti Diterima Oleh di Terima Barang: akun aktif yang bertugas di cabang order.
   const requesters = data.users.filter(user => user.isActive && (user.branchId === currentBranchId || user.branchIds?.includes(currentBranchId) || user.isOwner));
-  const dirty = selectedLines.length > 0 || notes.trim() !== '';
-  useBeforeUnloadWarning(dirty && !saving);
+  useBeforeUnloadWarning((lines.length > 0 || notes.trim() !== '') && !saving);
 
   const save = async (status: SaveStatus) => {
     if (saving || !branchChosen) return;
-    if (!selectedLines.length) { setSaveError('Isi jumlah pesan pada barang yang akan dipesan.'); return; }
-    const built = buildRequestItems(selectedLines, quantities);
-    if (!built.ok) {
-      const line = selectedLines.find(row => row.key === built.key);
-      setSaveError(`Jumlah ${line?.name ?? 'barang'} harus bilangan bulat minimal 1.`);
-      tableRef.current?.querySelector<HTMLInputElement>(`[data-quantity-key="${CSS.escape(built.key)}"]`)?.focus();
-      return;
-    }
+    const built = orderRequestItems(lines);
+    if (!built.ok) { setSaveError(built.message); return; }
     setSaving(true); setSaveError('');
     const response = await api.create('purchase-requests', { branchId: currentBranchId, requestedById, notes, items: built.items, status });
     setSaving(false);
@@ -283,6 +238,7 @@ function NewOrderBarang() {
     <div className="app-module-panel !block !p-0">
       <div className="order-barang-form">
         {!branchChosen && <p role="status" className="order-barang-notice">Pilih satu cabang di bagian atas untuk membuat Order Barang.</p>}
+        {fromShortage && <p role="status" className="goods-receipt-order-banner">Dari Stok Kurang · jumlah terisi saran pesan atau isian Anda. Ubah atau tambah barang sebelum menyimpan.</p>}
         <div className="order-barang-header">
           <label><span>Cabang</span><input readOnly value={branchName}/></label>
           <label><span>Tanggal</span><input readOnly value={dateLabel(localDateKey())}/></label>
@@ -292,46 +248,8 @@ function NewOrderBarang() {
           </select></label>
           <label><span>Catatan</span><input disabled={disabled} value={notes} maxLength={255} placeholder="Opsional" onChange={event => setNotes(event.target.value)}/></label>
         </div>
-        <div className="order-barang-toolbar">
-          <SearchableMultiSelect label="Kategori" allLabel="Semua Kategori" values={categoryNames} options={categories} onChange={setCategoryNames}/>
-          <label className="stock-movement-quick-search"><Search size={17}/><input aria-label="Cari barang" placeholder="Cari kode, barang…" value={search} onChange={event => setSearch(event.target.value)}/></label>
-          <button type="button" className="order-barang-toggle" aria-pressed={includeAll} onClick={() => setIncludeAll(value => !value)}>Tampilkan semua barang</button>
-          <button type="button" className="order-barang-toggle" aria-pressed={reviewing} disabled={!selectedLines.length && !reviewing} onClick={() => setReviewing(value => !value)}><ListChecks size={15} aria-hidden="true"/>Cek Pesanan ({summary.count})</button>
-          <button type="button" className="order-barang-link" disabled={loading} onClick={() => setRefresh(value => value + 1)}>Muat ulang</button>
-        </div>
-        {error && <div role="alert" className="inventory-report-error">{error}</div>}
-        <div ref={tableRef} className="inventory-report-table app-table-scroll order-barang-lines" aria-busy={loading}>
-          <table><thead><tr>
-            <th>Kode</th><th>Barang</th><th className="numeric">Stok</th><th className="numeric">Min Stok</th><th className="numeric">Target</th>
-            <th className="numeric">Terpakai/minggu</th><th className="numeric">Terjual {DAYS} hr</th><th className="numeric">Sudah Dipesan</th>
-            <th className="numeric">Jumlah Pesan</th><th>Satuan</th>
-          </tr></thead>
-            <tbody>
-              {displayRows.map(row => <tr key={row.key}>
-                <td>{row.code}</td>
-                <td>{row.name}</td>
-                <td className={`numeric ${row.quantity <= 0 ? 'text-red-700 font-semibold' : row.minStock > 0 && row.quantity <= row.minStock ? 'text-amber-700 font-medium' : ''}`}>{reportNumber(row.quantity)}</td>
-                <td className="numeric text-slate-600">{row.minStock > 0 ? reportNumber(row.minStock) : '—'}</td>
-                <td className="numeric text-slate-600">{row.targetStock === null ? '—' : reportNumber(row.targetStock)}</td>
-                <td className="numeric text-slate-600">{row.avgPerWeek > 0 ? reportNumber(row.avgPerWeek) : '—'}</td>
-                <td className="numeric text-slate-600">{row.soldQty > 0 ? reportNumber(row.soldQty) : '—'}</td>
-                <td className="numeric text-slate-600">{row.onOrder > 0 ? reportNumber(row.onOrder) : '—'}</td>
-                <td className="numeric">
-                  <input className="reorder-qty" type="text" inputMode="numeric" data-quantity-key={row.key} aria-label={`Jumlah pesan ${row.name}`} disabled={disabled}
-                    placeholder={row.suggestedQty > 0 ? String(row.suggestedQty) : ''} value={quantities[row.key] ?? ''}
-                    onChange={event => { const value = event.target.value; setQuantities(current => ({ ...current, [row.key]: value })); }}/>
-                </td>
-                <td>{row.unit}</td>
-              </tr>)}
-            </tbody>
-          </table>
-          {!displayRows.length && <p className="inventory-report-empty">{loading ? 'Memuat barang…' : error ? 'Daftar barang belum tersedia.'
-            : includeAll || reviewing ? 'Tidak ada barang yang cocok.' : 'Tidak ada barang yang stoknya kurang. Tekan "Tampilkan semua barang" untuk memesan barang lain.'}</p>}
-        </div>
-        <footer className="order-barang-summary">
-          <span title={unitTotals.map(total => `${reportNumber(total.qty)} ${total.unit}`).join(' · ') || undefined}><strong>{summary.count}</strong> Item ({reportNumber(summary.totalQty)})</span>
-          {saveError && <span role="alert" className="order-barang-error">{saveError}</span>}
-        </footer>
+        <OrderBarangLines lines={lines} onChange={branchChosen ? setLines : undefined} disabled={saving}/>
+        {saveError && <p role="alert" className="order-barang-error">{saveError}</p>}
         <AccurateFormActionRail className="order-barang-rail" ariaLabel="Aksi Order Barang"
           save={{ title: 'Simpan', disabled, onClick: () => void save('submitted'), options: [{ label: RAIL_SAVE_DRAFT_LABEL, onSelect: () => void save('draft'), disabled }] }}
           print={{ disabled: true, title: 'Cetak tersedia setelah disimpan' }}/>

@@ -2,25 +2,23 @@ import { useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Building2, Download, Printer, RefreshCw, Send, ShoppingCart } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { api } from '../lib/apiClient';
 import { useReorderData } from '../hooks/useReorderData';
 import { reportNumber } from '../lib/inventoryReports';
 import { buildReorderLines, reorderCategoryOptions } from '../lib/reorderReport';
-import { buildRequestItems, orderSummary, orderUnitTotals, orderedKeys, selectionBranch, selectionHintText } from '../lib/reorderRequestDraft';
+import { orderSummary, orderUnitTotals, orderedKeys, selectionBranch, selectionHintText } from '../lib/reorderRequestDraft';
+import { orderLinesFromShortage } from '../lib/orderBarangLines';
 import { InventoryListToolbar } from '../components/InventoryList';
 import AccurateActionRailButton from '../components/AccurateActionRailButton';
 import SearchableMultiSelect from '../components/SearchableMultiSelect';
 import './InventoryReports.css';
 
 type Activity = 'all' | 'sold' | 'received' | 'any';
-type CreatedStatus = 'draft' | 'submitted';
 
 const PERIODS = [30, 90, 180, 365] as const;
 const ACTIVITIES: Array<[Activity, string]> = [['all', 'Semua'], ['sold', 'Pernah terjual'], ['received', 'Pernah masuk'], ['any', 'Terjual atau masuk']];
-const createdText: Record<CreatedStatus, string> = { draft: 'disimpan sebagai Draf', submitted: 'diajukan' };
 
 export default function StockReorderReport() {
-  const { currentBranchId, currentUser, data, hasPermission } = useApp();
+  const { currentBranchId, data, hasPermission } = useApp();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const categoryNames = params.getAll('category').filter(Boolean);
@@ -32,11 +30,7 @@ export default function StockReorderReport() {
   const [search, setSearch] = useState('');
   const [refresh, setRefresh] = useState(0);
   const [quantities, setQuantities] = useState<Record<string, string>>({});
-  const [requestedById, setRequestedById] = useState(currentUser?.id ?? '');
-  const [requestNotes, setRequestNotes] = useState('');
-  const [saving, setSaving] = useState(false);
   const [barError, setBarError] = useState('');
-  const [created, setCreated] = useState<{ id: string; number: string; status: CreatedStatus } | null>(null);
   // Cek Pesanan: kunci baris dibekukan saat mode dibuka, jadi baris yang dikosongkan tidak hilang saat diketik ulang.
   const [reviewKeys, setReviewKeys] = useState<Set<string> | null>(null);
   const tableRef = useRef<HTMLDivElement>(null);
@@ -68,9 +62,6 @@ export default function StockReorderReport() {
   const selectedLines = rows.filter(row => ordered.has(row.key));
   const selection = selectionBranch(selectedLines);
   const summary = orderSummary(selectedLines, quantities);
-  // Seperti Diterima Oleh di Terima Barang: akun aktif yang bertugas di cabang PO.
-  const orderBranchId = selection.ok ? selection.branchId : selectedLines[0]?.branchId ?? currentBranchId;
-  const requesters = data.users.filter(user => user.isActive && (user.branchId === orderBranchId || user.branchIds?.includes(orderBranchId) || user.isOwner));
   // Satu cabang satu gudang: kolom Cabang hanya perlu saat Semua Cabang.
   const showBranch = currentBranchId === 'ALL';
   const branchLabel = currentBranchId === 'ALL' ? 'Semua Cabang' : data.branches.find(branch => branch.id === currentBranchId)?.name || currentBranchId;
@@ -97,24 +88,18 @@ export default function StockReorderReport() {
     setQuantities(current => ({ ...current, [key]: raw }));
   };
 
-  const process = async (status: CreatedStatus) => {
-    if (saving) return;
+  // Buat Order membuka form Order Barang yang sudah terisi; disimpan dari sana.
+  const openOrderForm = () => {
     if (!branchChosen || !selection.ok) return;
-    const built = buildRequestItems(selectedLines, quantities);
+    const built = orderLinesFromShortage(selectedLines, quantities);
     if (!built.ok) {
       const line = selectedLines.find(row => row.key === built.key);
       setBarError(`Jumlah ${line?.name ?? 'barang'} harus bilangan bulat minimal 1.`);
       tableRef.current?.querySelector<HTMLInputElement>(`[data-quantity-key="${CSS.escape(built.key)}"]`)?.focus();
       return;
     }
-    setSaving(true); setBarError(''); setCreated(null);
-    const response = await api.create('purchase-requests', { branchId: selection.branchId, requestedById, notes: requestNotes, items: built.items, status });
-    setSaving(false);
-    if (response.success && response.data?.id) {
-      setCreated({ id: String(response.data.id), number: String(response.data.requestNumber ?? ''), status });
-      setQuantities({}); setRequestNotes(''); setReviewKeys(null);
-      setRefresh(value => value + 1);
-    } else setBarError(response.message || 'Order Barang gagal dibuat.');
+    setBarError('');
+    navigate('/requests/new', { state: { fromShortage: { lines: built.lines } } });
   };
 
   const itemCount = new Set(rows.map(row => row.itemId)).size;
@@ -144,8 +129,6 @@ export default function StockReorderReport() {
     link.click();
     document.body.removeChild(link);
   };
-
-  const orderOptions = [{ label: 'Simpan Draf', onSelect: () => void process('draft'), disabled: saving || !selection.ok }];
 
   return <div className="inventory-report app-fill-stack">
     {/* Di layar nama halaman sudah ada di tab; judul hanya untuk hasil cetak. */}
@@ -211,9 +194,6 @@ export default function StockReorderReport() {
     </div>
     {/* Footer selalu tampil: notice di kiri, aksi Order Barang di kanan. */}
     <div data-reorder-order-bar className="reorder-order-bar print:hidden">
-      {created && <p role="status" className="reorder-footer-notice reorder-created">
-        Order Barang {created.number} {createdText[created.status]}. <Link to={`/requests/view/${encodeURIComponent(created.id)}`}>Buka</Link>
-      </p>}
       {canCreateRequest && !branchChosen && <p className="reorder-footer-notice reorder-branch-notice">Pilih satu cabang di bagian atas untuk mengisi jumlah pesan. Semua Cabang hanya untuk melihat data.</p>}
       {canCreateRequest && branchChosen && <>
       {selectedLines.length > 0 ? <div className="reorder-order-summary">
@@ -225,10 +205,8 @@ export default function StockReorderReport() {
         {barError && <span role="alert" className="reorder-order-error">{barError}</span>}
       </div> : <p className="reorder-footer-notice reorder-order-empty">{selectionHintText(selection)}</p>}
       {barError && selectedLines.length === 0 && <p role="alert" className="reorder-footer-notice reorder-order-error">{barError}</p>}
-      <label className="reorder-requester">Diminta Oleh<select value={requestedById} onChange={event => setRequestedById(event.target.value)}>{!requesters.some(user => user.id === requestedById) && <option value={requestedById}>{currentUser?.name || 'Akun ini'}</option>}{requesters.map(user => <option key={user.id} value={user.id}>{user.name}</option>)}</select></label>
-      <label className="reorder-notes">Catatan<input value={requestNotes} maxLength={255} onChange={event => setRequestNotes(event.target.value)}/></label>
       <div className="reorder-order-action" title={selectionHintText(selection) || undefined}>
-        <AccurateActionRailButton title="Buat Order Barang" tone="primary" icon={<Send size={22}/>} disabled={saving || !selection.ok} onClick={() => void process('submitted')} options={orderOptions}/>
+        <AccurateActionRailButton title="Buat Order Barang" tone="primary" icon={<Send size={22}/>} disabled={!selection.ok} showChevron={false} onClick={openOrderForm}/>
         <span>Buat Order</span>
       </div>
       </>}
