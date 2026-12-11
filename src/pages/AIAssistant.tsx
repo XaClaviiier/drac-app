@@ -463,7 +463,7 @@ export default function AIAssistant() {
           modelId: model.id, modelName: model.name,
         } satisfies VehicleCatalogResolution,
       } : current);
-      setMessages(history => [...history, { role: 'assistant', content: `Tipe **${model.name}** berhasil ditambahkan ke **${brand.name}**. Draft WO siap dilanjutkan.`, time: now() }]);
+      setMessages(history => [...history, { role: 'assistant', content: `Tipe **${model.name}** berhasil ditambahkan ke **${brand.name}**. Draf WO siap dilanjutkan.`, time: now() }]);
     } catch (error: any) {
       setMessages(history => [...history, { role: 'assistant', content: `Gagal menambahkan tipe: ${error.message}`, error: true, time: now() }]);
     } finally { setBusy(false); }

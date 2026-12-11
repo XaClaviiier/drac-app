@@ -105,7 +105,7 @@ if ($method === 'POST') {
             $lineInsert->execute([$documentId,$itemId,$warehouseId,$item['code'],$item['name'],$item['unit']??'',$quantity,$unitCost,$targetQuantity,$stockBefore,$lineNotes]);
         }
         if (!$seen) throw new InvalidArgumentException('Tidak ada rincian penyesuaian yang dapat disimpan');
-        $pdo->commit(); respondSuccess(['id'=>$documentId,'adjustmentNumber'=>$number,'status'=>'Draft'],'Penyesuaian stok disimpan sebagai Draft');
+        $pdo->commit(); respondSuccess(['id'=>$documentId,'adjustmentNumber'=>$number,'status'=>'Draft'],'Penyesuaian stok disimpan sebagai Draf');
     } catch (Throwable $e) { if($pdo->inTransaction())$pdo->rollBack(); $code = str_contains(strtolower($e->getMessage()), 'duplicate') ? 409 : transactionExceptionStatus($e,422); respondError($e->getMessage(),$code); }
 }
 
@@ -126,15 +126,15 @@ if ($method === 'PUT' && $id) {
         $linkedResult=lockStockOpnameResultForAdjustment($pdo,$id);
         if($linkedResult)throw new InvalidArgumentException('Penyesuaian dari Hasil Stok Opname tidak dapat diubah, diposting ulang, atau dibatalkan');
         if($requestedAction==='save') {
-            if($doc['status']!=='Draft') throw new InvalidArgumentException('Hanya Draft yang dapat diubah');
-            $rows=is_array($d['rows']??null)?$d['rows']:[]; $date=(string)($d['date']??$doc['adjustment_date']); if(!$rows||!preg_match('/^\d{4}-\d{2}-\d{2}$/',$date)) throw new InvalidArgumentException('Data Draft tidak valid');
+            if($doc['status']!=='Draft') throw new InvalidArgumentException('Hanya Draf yang dapat diubah');
+            $rows=is_array($d['rows']??null)?$d['rows']:[]; $date=(string)($d['date']??$doc['adjustment_date']); if(!$rows||!preg_match('/^\d{4}-\d{2}-\d{2}$/',$date)) throw new InvalidArgumentException('Data Draf tidak valid');
             $lockedWarehouseMap=lockActiveInventoryWarehouses($pdo,array_column($rows,'warehouseId'));
             $warehouseStmt=$pdo->prepare("SELECT id,branch_id,is_active FROM warehouses WHERE id=?"); $itemStmt=$pdo->prepare("SELECT id,code,name,unit,type,is_active FROM items WHERE id=?");
             $pdo->prepare("DELETE FROM stock_adjustment_items WHERE adjustment_id=?")->execute([$id]); $lineInsert=$pdo->prepare("INSERT INTO stock_adjustment_items(adjustment_id,item_id,warehouse_id,item_code,item_name,unit,quantity,unit_cost,target_quantity,stock_before,line_notes) VALUES(?,?,?,?,?,?,?,?,?,?,?)"); $seen=[];
             foreach($rows as $index=>$input){$itemId=(string)($input['itemId']??'');$warehouseId=(string)($input['warehouseId']??'');[$quantity,$unitCost,$targetQuantity,$stockBefore,$lineNotes]=adjustmentLineValues($pdo,$input,$warehouseId,$itemId);if($quantity===0)continue;$key=$itemId.'|'.$warehouseId;if(isset($seen[$key]))throw new InvalidArgumentException('Barang dan gudang terduplikasi pada baris '.($index+1));$seen[$key]=true;$warehouse=$lockedWarehouseMap[$warehouseId]??null;if(!$warehouse)throw new InvalidArgumentException('Gudang tidak valid');assertLockedInventoryBranchAccess($authorization,(string)$warehouse['branch_id']);$itemStmt->execute([$itemId]);$item=$itemStmt->fetch();if(!$item||$item['type']!=='Persediaan'||!(bool)$item['is_active'])throw new InvalidArgumentException('Barang tidak valid');$lineInsert->execute([$id,$itemId,$warehouseId,$item['code'],$item['name'],$item['unit']??'',$quantity,$unitCost,$targetQuantity,$stockBefore,$lineNotes]);}
-            if(!$seen)throw new InvalidArgumentException('Rincian Draft tidak boleh kosong');$pdo->prepare("UPDATE stock_adjustments SET adjustment_date=?,notes=? WHERE id=?")->execute([$date,(string)($d['notes']??$doc['notes']),$id]);$pdo->commit();respondSuccess(['status'=>'Draft'],'Draft penyesuaian stok diperbarui');
+            if(!$seen)throw new InvalidArgumentException('Rincian Draf tidak boleh kosong');$pdo->prepare("UPDATE stock_adjustments SET adjustment_date=?,notes=? WHERE id=?")->execute([$date,(string)($d['notes']??$doc['notes']),$id]);$pdo->commit();respondSuccess(['status'=>'Draft'],'Draf penyesuaian stok diperbarui');
         }
-        if($requestedAction==='post' && $doc['status']!=='Draft') throw new InvalidArgumentException('Hanya Draft yang dapat diposting');
+        if($requestedAction==='post' && $doc['status']!=='Draft') throw new InvalidArgumentException('Hanya Draf yang dapat diposting');
         if($requestedAction==='cancel' && $doc['status']!=='Posted') throw new InvalidArgumentException('Hanya dokumen Diposting yang dapat dibatalkan');
         $reason=trim((string)($d['reason']??'')); if($requestedAction==='cancel' && $reason==='') throw new InvalidArgumentException('Alasan pembatalan wajib diisi');
         if(!$lines) throw new InvalidArgumentException('Rincian penyesuaian kosong');
@@ -142,7 +142,7 @@ if ($method === 'PUT' && $id) {
         if ($requestedAction === 'post') foreach ($lines as $line) {
             if (isset($line['target_quantity'])) {
                 [$checked] = adjustmentLineValues($pdo, ['targetQuantity'=>$line['target_quantity'],'stockBefore'=>$line['stock_before']], (string)$line['warehouse_id'], (string)$line['item_id']);
-                if ($checked !== (int)$line['quantity']) throw new DomainException('Selisih stok berubah. Periksa kembali Draft.',409);
+                if ($checked !== (int)$line['quantity']) throw new DomainException('Selisih stok berubah. Periksa kembali Draf.',409);
             }
         }
         $journalGroups=[];

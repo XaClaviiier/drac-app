@@ -483,13 +483,13 @@ export default function OpeningStockImport() {
         });
         if (!posted.success)
           throw new Error(
-            posted.message || "Draft tersimpan, tetapi gagal diposting.",
+            posted.message || "Draf tersimpan, tetapi gagal diposting.",
           );
         await refreshData();
       }
       await loadDocuments();
       setMessage(
-        `${displayNumber || "Dokumen"} berhasil ${postImmediately ? "diposting" : "disimpan sebagai Draft"}.`,
+        `${displayNumber || "Dokumen"} berhasil ${postImmediately ? "diposting" : "disimpan sebagai Draf"}.`,
       );
       pendingValuationCreate.current = null;
       setValuationRevision(0);
@@ -520,7 +520,7 @@ export default function OpeningStockImport() {
     try {
       const response = await api.get<any>(`stock-adjustments/${document.id}`);
       if (!response.success)
-        throw new Error(response.message || "Draft tidak dapat dibuka.");
+        throw new Error(response.message || "Draf tidak dapat dibuka.");
       setAdjustmentType(response.data.adjustmentType || "opening_balance");
       setValuationAccountId(response.data.valuationAccountId || defaultValuationAccount.current);
       setValuationRevision(response.data.valuationRevision || 0);
@@ -529,7 +529,7 @@ export default function OpeningStockImport() {
       setNotes(response.data.notes || "");
       setSelectedDocument(null);
       setFormTab("items");
-      setFileName(`Draft ${document.adjustmentNumber}`);
+      setFileName(`Draf ${document.adjustmentNumber}`);
       setRows(
         (response.data.rows || []).map((row: any, index: number) => ({
           row: index + 1,
@@ -547,7 +547,7 @@ export default function OpeningStockImport() {
       setEntryTabOpen(true); setViewMode("entry");
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (error: any) {
-      setMessage(error?.message || "Draft tidak dapat dibuka.");
+      setMessage(error?.message || "Draf tidak dapat dibuka.");
     } finally {
       setLoading(false);
     }
@@ -733,7 +733,7 @@ export default function OpeningStockImport() {
           filterCount={[statusFilter, listAdjustmentType === 'cost_adjustment', documentSearch.trim()].filter(Boolean).length}
           clearFilters={() => { setStatusFilter(''); setListAdjustmentType('opening_balance'); setDocumentSearch(''); }}
           filters={<><label>Jenis penyesuaian<select aria-label="Filter jenis penyesuaian" value={listAdjustmentType} onChange={event => setListAdjustmentType(event.target.value as "opening_balance" | "cost_adjustment")}><option value="opening_balance">Penyesuaian Stok</option>{canHpp && <option value="cost_adjustment">Penyesuaian HPP</option>}</select></label>
-            <label>Status<select value={statusFilter} onChange={event => setStatusFilter(event.target.value)}><option value="">Semua status</option><option value="Draft">Draft</option><option value="Posted">Diposting</option><option value="Cancelled">Dibatalkan</option></select></label></>}
+            <label>Status<select value={statusFilter} onChange={event => setStatusFilter(event.target.value)}><option value="">Semua status</option><option value="Draft">Draf</option><option value="Posted">Diposting</option><option value="Cancelled">Dibatalkan</option></select></label></>}
           actions={<><button className="stock-movement-tool-button" title={listAdjustmentType === 'cost_adjustment' ? 'Tambah Penyesuaian HPP' : 'Tambah Penyesuaian Stok'} onClick={() => newDocument(listAdjustmentType)}><Plus size={20}/></button>
             <button className="stock-movement-tool-button" title="Perbarui" disabled={loading} onClick={() => void Promise.all([loadDocuments(), refreshData()])}><RefreshCw size={18}/></button></>}
           tools={<><button className="stock-movement-tool-button" title="Cetak daftar" onClick={() => window.print()}><Printer size={18}/></button>

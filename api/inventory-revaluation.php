@@ -128,7 +128,7 @@ function postValuation(PDO $pdo,array $doc,array $lines,array $authorization): v
         assertLockedInventoryBranchAccess($authorization,$branch);
         $snapshot=valuationSnapshot($pdo,$line['item_id'],$line['warehouse_id'],$doc['adjustment_date'],true);
         if ($snapshot['stockBefore']!==(int)$line['stock_before'] || abs($snapshot['unitCostBefore']-(float)$line['unit_cost_before'])>0.00001) {
-            throw new DomainException('Stok atau HPP berubah sejak Draft dibuat. Ubah Draft dan muat ulang rincian barang.',409);
+            throw new DomainException('Stok atau HPP berubah sejak Draf dibuat. Ubah Draf dan muat ulang rincian barang.',409);
         }
         $inventory=resolveDefaultCoaId($pdo,getDefaultAccountSettings($pdo,$branch),'inventoryCoaId','110401');
         valuationAccount($pdo,$inventory,['Asset'],'Akun persediaan');
@@ -206,7 +206,7 @@ function handleValuationMutation(PDO $pdo,array $actor,string $method,?string $i
                 if ($doc['created_by']!==$actor['id'] || !hash_equals((string)$doc['valuation_request_hash'],$hash)) throw new DomainException('Identitas permintaan sudah dipakai untuk data berbeda',409);
                 $lineStmt=$pdo->prepare('SELECT warehouse_id FROM stock_adjustment_items WHERE adjustment_id=?');$lineStmt->execute([$doc['id']]);
                 lockInventoryWarehousesForAuthorization($pdo,$authorization,array_column($lineStmt->fetchAll(),'warehouse_id'),'Penyesuaian tidak ditemukan',404);
-                $pdo->commit();respondSuccess(['id'=>$doc['id'],'adjustmentNumber'=>$doc['adjustment_number'],'status'=>$doc['status'],'valuationRevision'=>(int)$doc['valuation_revision']],'Draft sudah tersimpan');
+                $pdo->commit();respondSuccess(['id'=>$doc['id'],'adjustmentNumber'=>$doc['adjustment_number'],'status'=>$doc['status'],'valuationRevision'=>(int)$doc['valuation_revision']],'Draf sudah tersimpan');
             }
             $prefix='ADJ-'.date('ym',strtotime($data['date'])).'-';
             $seq=$pdo->prepare('SELECT adjustment_number FROM stock_adjustments WHERE adjustment_number LIKE ? ORDER BY adjustment_number DESC LIMIT 1 FOR UPDATE');$seq->execute([$prefix.'%']);
@@ -227,18 +227,18 @@ function handleValuationMutation(PDO $pdo,array $actor,string $method,?string $i
                 $revision=parseBoundedDecimalInteger($input['valuationRevision']??null,'0','2147483646','Versi dokumen');
                 if ($revision!==(int)$doc['valuation_revision']) throw new DomainException('Dokumen berubah. Muat ulang sebelum melanjutkan.',409);
                 if ($action==='save') {
-                    if ($doc['status']!=='Draft') throw new DomainException('Hanya Draft yang dapat diubah',409);
+                    if ($doc['status']!=='Draft') throw new DomainException('Hanya Draf yang dapat diubah',409);
                     $data=normalizeValuation($input);saveValuationLines($pdo,$id,$data,$authorization);
                     $pdo->prepare('UPDATE stock_adjustments SET adjustment_date=?,notes=?,valuation_account_id=?,valuation_revision=valuation_revision+1 WHERE id=?')->execute([$data['date'],$data['notes'],$data['accountId'],$id]);
                     valuationAudit($pdo,$actor,$doc,'edit',$data['notes'],['before'=>$doc,'after'=>$data]);
                 } elseif ($action==='delete') {
                     if ($doc['status']!=='Draft') throw new DomainException('Penyesuaian HPP terposting tidak dapat dihapus. Gunakan pembatalan dengan alasan.',409);
-                    valuationAudit($pdo,$actor,$doc,'delete','Hapus Draft HPP',['document'=>$doc,'rows'=>$lines]);
+                    valuationAudit($pdo,$actor,$doc,'delete','Hapus Draf HPP',['document'=>$doc,'rows'=>$lines]);
                     $pdo->prepare('DELETE FROM stock_adjustment_items WHERE adjustment_id=?')->execute([$id]);
                     $pdo->prepare('DELETE FROM stock_adjustments WHERE id=?')->execute([$id]);
-                    $pdo->commit();respondSuccess(null,'Draft penyesuaian HPP dihapus');
+                    $pdo->commit();respondSuccess(null,'Draf penyesuaian HPP dihapus');
                 } elseif ($action==='post') {
-                    if ($doc['status']!=='Draft' || !$lines) throw new DomainException('Hanya Draft berisi barang yang dapat diposting',409);
+                    if ($doc['status']!=='Draft' || !$lines) throw new DomainException('Hanya Draf berisi barang yang dapat diposting',409);
                     postValuation($pdo,$doc,$lines,$authorization);
                 } else {
                     if ($doc['status']!=='Posted') throw new DomainException('Hanya penyesuaian terposting yang dapat dibatalkan',409);
@@ -248,6 +248,6 @@ function handleValuationMutation(PDO $pdo,array $actor,string $method,?string $i
         }
         $stmt=$pdo->prepare('SELECT * FROM stock_adjustments WHERE id=?');$stmt->execute([$id]);$result=$stmt->fetch();
         $pdo->commit();
-        respondSuccess(['id'=>$id,'adjustmentNumber'=>$result['adjustment_number'],'status'=>$result['status'],'valuationRevision'=>(int)$result['valuation_revision']],$action==='post'?'HPP diperbarui; jumlah stok tetap':($action==='cancel'?'Penyesuaian HPP dibatalkan; jumlah stok tetap':'Draft penyesuaian HPP disimpan'));
+        respondSuccess(['id'=>$id,'adjustmentNumber'=>$result['adjustment_number'],'status'=>$result['status'],'valuationRevision'=>(int)$result['valuation_revision']],$action==='post'?'HPP diperbarui; jumlah stok tetap':($action==='cancel'?'Penyesuaian HPP dibatalkan; jumlah stok tetap':'Draf penyesuaian HPP disimpan'));
     } catch (Throwable $error) { if ($pdo->inTransaction()) $pdo->rollBack();respondError($error->getMessage(),transactionExceptionStatus($error,422)); }
 }

@@ -179,7 +179,7 @@ export default function StockReorderReport() {
         </div>
         <div className="mt-4 flex justify-end gap-2">
           <button type="button" onClick={() => setDialogOpen(false)} disabled={saving} className="inventory-report-button">Batal</button>
-          <button type="button" onClick={() => void submitRequest()} disabled={saving} className="inventory-report-button bg-blue-700 text-white">{saving ? 'Menyimpan…' : 'Simpan Draft'}</button>
+          <button type="button" onClick={() => void submitRequest()} disabled={saving} className="inventory-report-button bg-blue-700 text-white">{saving ? 'Menyimpan…' : 'Simpan Draf'}</button>
         </div>
       </div>
     </div>}

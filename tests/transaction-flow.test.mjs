@@ -224,7 +224,7 @@ test('seluruh dokumen stok menulis jurnal bernomor dan transfer mendukung pembat
   assert.match(transfers, /transfer_send/);
   assert.match(transfers, /transfer_receive/);
   assert.match(transfers, /mutasi pembalik/i);
-  assert.match(transfers, /Hanya transfer Draft yang dapat dikirim/);
+  assert.match(transfers, /Hanya transfer Draf yang dapat dikirim/);
 });
 
 test('ledger stok berurutan, dapat direkonsiliasi, dan edit header tidak membuat mutasi', () => {
