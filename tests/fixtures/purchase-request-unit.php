@@ -48,7 +48,6 @@ foreach ($allowed as [$from, $to]) check(purchaseRequestTransitionAllowed($from,
 foreach ([['draft', 'ordered'], ['draft', 'received'], ['submitted', 'draft'], ['submitted', 'ordered'], ['submitted', 'received'], ['ordered', 'received'], ['ordered', 'submitted'], ['partial', 'cancelled'], ['partial', 'received'], ['received', 'cancelled'], ['cancelled', 'draft'], ['received', 'received'], ['draft', 'bogus']] as [$from, $to]) {
     check(!purchaseRequestTransitionAllowed($from, $to), "$from -> $to is rejected");
 }
-check(purchaseRequestStatusNeedsOrderPermission('ordered') && purchaseRequestStatusNeedsOrderPermission('received') && !purchaseRequestStatusNeedsOrderPermission('submitted') && !purchaseRequestStatusNeedsOrderPermission('cancelled'), 'only ordered and received need the order permission');
 
 // --- numbering
 check(nextPurchaseRequestNumber($pdo, 'A', 'D', '202612') === 'OB-D-202612-0001', 'first number of a branch and month');
@@ -144,6 +143,9 @@ $receipt('GR2', 'Diterima', [['I1', 4, $l1], ['I2', 5, $l2]]);
 syncPurchaseRequestReceipts($pdo, 'O1');
 check($state('O1')['status'] === 'received' && $state('O1')['closed_at'] !== null, 'semua baris terpenuhi -> received');
 check(!isset(openPurchaseRequestQuantities($pdo, ['A'])['A:I2']), 'order diterima tidak lagi terbuka');
+check(throwsClass(fn() => assertReceiptMatchesRequest($pdo, 'O1', 'A', [$l1])) === 'DomainException', 'order diterima tidak bisa ditautkan penerimaan baru');
+check(assertReceiptMatchesRequest($pdo, 'O1', 'A', [$l1], false) === null, 'penerimaan lama tetap bisa diedit walau order sudah diterima');
+check(throwsClass(fn() => assertReceiptMatchesRequest($pdo, 'O1', 'B', [$l1], false)) === 'DomainException', 'tanpa syarat terbuka, cabang tetap harus sama');
 
 $pdo->exec("UPDATE goods_receipts SET status='Batal' WHERE id='GR2'");
 syncPurchaseRequestReceipts($pdo, 'O1');

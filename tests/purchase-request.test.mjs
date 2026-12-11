@@ -10,11 +10,23 @@ test('purchase requests: item validation, status rules, numbering, scoping and o
   assert.ok(result.checks >= 75, output);
 });
 
-test('creating a request with status ordered requires request:order before the transaction', () => {
+test('Order Barang status changes by hand are limited to submit and cancel', () => {
   const endpoint = readFileSync('api/endpoints/purchase-requests.php', 'utf8');
   assert.ok(endpoint.includes("purchaseRequestInitialStatus($input['status'] ?? '')"));
-  assert.ok(endpoint.includes("$initialStatus === 'ordered' && !authenticatedUserHasPermission($pdo, $actor, 'request:order')"));
-  assert.ok(endpoint.indexOf("$initialStatus === 'ordered'") < endpoint.indexOf('insertPurchaseRequest('), 'cek izin sebelum insert');
+  assert.ok(endpoint.includes("!in_array($newStatus, ['submitted', 'cancelled'], true)"));
+  assert.ok(endpoint.includes("'Status tidak dapat diubah manual'"));
+  assert.ok(endpoint.includes('assertPurchaseRequestCancellable('));
+  assert.ok(!endpoint.includes("'request:order'"), 'no path orders or marks received by hand');
+  assert.ok(!/Purchase Order/.test(endpoint), 'messages say Order Barang');
+});
+
+test('Order Barang detail lists its receipts and remaining quantity per line', () => {
+  const endpoint = readFileSync('api/endpoints/purchase-requests.php', 'utf8');
+  const library = readFileSync('api/purchase-request.php', 'utf8');
+  assert.ok(endpoint.includes('ensurePurchaseRequestReceiptLinks($pdo);'));
+  assert.ok(endpoint.includes("'receipts'"));
+  assert.match(endpoint, /SELECT id,receipt_number,date,status FROM goods_receipts WHERE request_id=\? ORDER BY date DESC/);
+  assert.ok(library.includes("'remainingQuantity' => max(0, (int)$item['requested_qty'] - (int)$item['received_qty'])"));
 });
 
 test('stock balances mark whether the warehouse ever recorded the item', () => {

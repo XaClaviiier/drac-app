@@ -85,11 +85,6 @@ function purchaseRequestTransitionAllowed(string $from, string $to): bool {
     return in_array($to, PURCHASE_REQUEST_TRANSITIONS[$from] ?? [], true);
 }
 
-/** Memesan ke supplier dan menandai diterima membutuhkan izin request:order. */
-function purchaseRequestStatusNeedsOrderPermission(string $status): bool {
-    return $status === 'ordered' || $status === 'received';
-}
-
 /**
  * Validasi baris barang dari klien: barang persediaan yang ada, tanpa duplikat, jumlah bulat 1..1.000.000.
  * @return list<array{itemId:string,quantity:int,note:string}>
@@ -211,7 +206,8 @@ function fetchPurchaseRequests(PDO $pdo, array $branchIds, array $filters = [], 
         foreach ($itemStmt->fetchAll() as $item) {
             $requests[(string)$item['request_id']]['items'][] = [
                 'id' => (string)$item['id'], 'itemId' => (string)$item['item_id'], 'code' => $item['code'], 'name' => $item['name'],
-                'unit' => $item['unit'], 'quantity' => (int)$item['requested_qty'], 'receivedQuantity' => (int)$item['received_qty'], 'note' => $item['note'],
+                'unit' => $item['unit'], 'quantity' => (int)$item['requested_qty'], 'receivedQuantity' => (int)$item['received_qty'],
+                'remainingQuantity' => max(0, (int)$item['requested_qty'] - (int)$item['received_qty']), 'note' => $item['note'],
             ];
         }
     }
@@ -249,15 +245,16 @@ function ensurePurchaseRequestReceiptLinks(PDO $pdo): void {
 
 /**
  * Penerimaan hanya boleh merujuk Order Barang terbuka di cabang yang sama, dan baris order miliknya sendiri.
+ * $requireOpen=false untuk mengedit penerimaan yang sudah tertaut (order boleh sudah Diterima).
  * @param list<string> $requestItemIds
  */
-function assertReceiptMatchesRequest(PDO $pdo, string $requestId, string $branchId, array $requestItemIds): void {
+function assertReceiptMatchesRequest(PDO $pdo, string $requestId, string $branchId, array $requestItemIds, bool $requireOpen = true): void {
     $stmt = $pdo->prepare('SELECT branch_id,status FROM purchase_requests WHERE id=? LIMIT 1');
     $stmt->execute([$requestId]);
     $request = $stmt->fetch();
     if (!$request) throw new DomainException('Order Barang tidak ditemukan', 422);
     if ((string)$request['branch_id'] !== $branchId) throw new DomainException('Order Barang milik cabang lain', 422);
-    if (!in_array((string)$request['status'], PURCHASE_REQUEST_OPEN_STATUSES, true)) throw new DomainException('Order Barang tidak sedang terbuka untuk diterima', 422);
+    if ($requireOpen && !in_array((string)$request['status'], PURCHASE_REQUEST_OPEN_STATUSES, true)) throw new DomainException('Order Barang tidak sedang terbuka untuk diterima', 422);
     $requestItemIds = array_values(array_unique(array_filter(array_map('strval', $requestItemIds), fn($id) => $id !== '')));
     if (!$requestItemIds) return;
     $lines = $pdo->prepare('SELECT id FROM purchase_request_items WHERE request_id=?');
@@ -269,7 +266,7 @@ function assertReceiptMatchesRequest(PDO $pdo, string $requestId, string $branch
 }
 
 /**
- * Hitung ulang jumlah diterima per baris dari penerimaan yang berlaku (bukan Draft/Batal),
+ * Hitung ulang jumlah diterima per baris dari penerimaan yang berlaku (bukan draf atau batal),
  * lalu turunkan status: semua terpenuhi -> received, sebagian -> partial, belum -> submitted.
  * Order draf dan batal tidak disentuh.
  */

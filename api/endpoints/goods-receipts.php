@@ -1,4 +1,7 @@
 <?php
+require_once __DIR__ . '/../purchase-request.php';
+ensurePurchaseRequestSchema($pdo);
+ensurePurchaseRequestReceiptLinks($pdo);
 ensureTableColumn($pdo,'goods_receipts','warehouse_id','VARCHAR(20) NULL AFTER branch_id');
 ensureTableColumn($pdo,'goods_receipts','received_by_id','VARCHAR(64) NULL AFTER received_by');
 ensureTableColumn($pdo,'goods_receipts','delivery_method',"VARCHAR(40) NOT NULL DEFAULT 'Diantar Supplier' AFTER do_number");
@@ -82,6 +85,7 @@ switch ($method) {
             $r['sourceWarehouseId'] = $r['source_warehouse_id'] ?? null;
             $r['sourceBranchId'] = $r['source_branch_id'] ?? null;
             $r['transferNumber'] = $r['transfer_number'] ?? null;
+            $r['requestId'] = $r['request_id'] ?? null;
             $r['branchId'] = $r['branch_id'];
             $r['warehouseId'] = $r['warehouse_id'];
             $r['receivedBy'] = $r['received_by'];
@@ -110,6 +114,7 @@ switch ($method) {
                     'isDeferred' => (bool)($i['is_deferred'] ?? false),
                     'deferReason' => $i['defer_reason'] ?? '',
                     'deferUntil' => $i['defer_until'] ?? '',
+                    'requestItemId' => $i['request_item_id'] ?? null,
                 ];
             }, $items);
         }
@@ -161,22 +166,25 @@ switch ($method) {
             $lockedItems=lockActiveInventoryItems($pdo,array_column($d['items'],'itemId'));
             [$deliveryMethod,$deliveryOther]=normalizeGoodsReceiptDelivery($d);
             $shippingCost=normalizeGoodsReceiptShippingCost($d);
+            // Penerimaan dari Order Barang: order terbuka di cabang yang sama, baris milik order itu.
+            $requestId=trim((string)($d['requestId']??''));
+            if($requestId!=='')assertReceiptMatchesRequest($pdo,$requestId,$branchId,array_map(fn($line)=>(string)($line['requestItemId']??''),$d['items']));
             $rId = $d['id'] ?? generateId();
             // Nomor dari browser hanya pratinjau. Nomor final wajib diambil dari
             // antrian server supaya dua HP atau data yang belum tersinkron tidak
             // pernah membuat receipt_number yang sama.
             $receiptNumber = nextGoodsReceiptNumber($pdo, $branchId, (string)($d['date'] ?? ''));
             $transferNumber=$sourceType==='Transfer Gudang'?nextManualTransferNumber($pdo,$sourceBranchId,$branchId,(string)$d['date']):null;
-            $stmt = $pdo->prepare("INSERT INTO goods_receipts (id,receipt_number,date,supplier_id,supplier_name,do_number,delivery_method,delivery_other,shipping_notes,shipping_cost,source_type,source_warehouse_id,source_branch_id,transfer_number,status,notes,branch_id,warehouse_id,received_by,received_by_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)");
+            $stmt = $pdo->prepare("INSERT INTO goods_receipts (id,receipt_number,date,supplier_id,supplier_name,do_number,delivery_method,delivery_other,shipping_notes,shipping_cost,source_type,source_warehouse_id,source_branch_id,transfer_number,status,notes,branch_id,warehouse_id,received_by,received_by_id,request_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)");
             $stmt->execute([
                 $rId, $receiptNumber, $d['date'],
                 $sourceType==='Supplier'?($supplier['id'] ?? null):null, $sourceType==='Supplier'?($supplier['name'] ?? ''):'', $d['doNumber'] ?? '', $deliveryMethod, $deliveryOther, $d['shippingNotes'] ?? '', $shippingCost, $sourceType,$sourceWarehouseId,$sourceBranchId,$transferNumber,
                 $newStatus, $d['notes'] ?? '',
-                $branchId,$warehouseId,$receiver['name'],$receiver['id']
+                $branchId,$warehouseId,$receiver['name'],$receiver['id'],$requestId!==''?$requestId:null
             ]);
 
             if (!empty($d['items'])) {
-                $iStmt = $pdo->prepare("INSERT INTO goods_receipt_items (receipt_id,item_id,item_code,item_name,qty,unit,qty_invoiced,unit_price,discount_percent,discount_amount,subtotal,technician_id,technician_name,line_notes,is_deferred,defer_reason,defer_until) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)");
+                $iStmt = $pdo->prepare("INSERT INTO goods_receipt_items (receipt_id,item_id,item_code,item_name,qty,unit,qty_invoiced,unit_price,discount_percent,discount_amount,subtotal,technician_id,technician_name,line_notes,is_deferred,defer_reason,defer_until,request_item_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)");
                 $seenItems = [];
                 foreach ($d['items'] as $lineIndex=>$i) {
                     $item = $lockedItems[(string)($i['itemId'] ?? '')]??null;
@@ -188,7 +196,7 @@ switch ($method) {
                     $unitPrice=max(0,(float)($i['unitPrice']??0));$discountPercent=min(100,max(0,(float)($i['discountPercent']??0)));$gross=$qty*$unitPrice;$discountAmount=min($gross,max(0,(float)($i['discountAmount']??($gross*$discountPercent/100))));$subtotal=max(0,$gross-$discountAmount);
                     $technicianId=trim((string)($i['technicianId']??''));$technicianName='';if($technicianId!==''){$technician=lockedInventoryDelegatedUser($authorization,$technicianId,'Petugas/teknisi rincian');$technicianName=(string)$technician['name'];}
                     $isDeferred=!empty($i['isDeferred']);$deferReason=trim((string)($i['deferReason']??''));$deferUntil=trim((string)($i['deferUntil']??''))?:null;if($isDeferred&&$deferReason==='')throw new InvalidArgumentException('Alasan penangguhan wajib diisi');
-                    $iStmt->execute([$rId,$i['itemId'],$item['code'],$item['name'],$qty,$item['unit'],0,$unitPrice,$discountPercent,$discountAmount,$subtotal,$technicianId?:null,$technicianName?:null,trim((string)($i['lineNotes']??'')),$isDeferred?1:0,$isDeferred?$deferReason:null,$isDeferred?$deferUntil:null]);
+                    $iStmt->execute([$rId,$i['itemId'],$item['code'],$item['name'],$qty,$item['unit'],0,$unitPrice,$discountPercent,$discountAmount,$subtotal,$technicianId?:null,$technicianName?:null,trim((string)($i['lineNotes']??'')),$isDeferred?1:0,$isDeferred?$deferReason:null,$isDeferred?$deferUntil:null,$requestId!==''&&trim((string)($i['requestItemId']??''))!==''?trim((string)$i['requestItemId']):null]);
                 }
             }
 
@@ -201,6 +209,7 @@ switch ($method) {
                 }
             }
 
+            if($requestId!=='')syncPurchaseRequestReceipts($pdo,$requestId);
             $pdo->commit();
             respondSuccess(['id' => $rId, 'receiptNumber' => $receiptNumber, 'deliveryMethod' => $deliveryMethod, 'deliveryOther' => $deliveryOther, 'shippingCost' => $shippingCost, 'receivedBy' => $receiver['name'], 'receivedById' => $receiver['id']], 'Penerimaan disimpan');
         } catch (InvalidArgumentException | DomainException $e) {
@@ -275,19 +284,23 @@ switch ($method) {
             // Supplier changes go through the dedicated /supplier action.
             $supplier=isset($oldRow['supplier_id'])?['id'=>$oldRow['supplier_id'],'name'=>$oldRow['supplier_name']??'']:null;
             $receiver=lockedInventoryDelegatedUserForBranch($authorization,$receiverId,$newBranchId,'Petugas penerima');
+            // Tautan Order Barang: tetap yang lama bila klien tidak mengirim requestId.
+            $oldRequestId=(string)($oldRow['request_id']??'');
+            $requestId=array_key_exists('requestId',$d)?trim((string)$d['requestId']):$oldRequestId;
+            if($requestId!=='')assertReceiptMatchesRequest($pdo,$requestId,$newBranchId,array_map(fn($line)=>(string)($line['requestItemId']??''),$d['items']),$requestId!==$oldRequestId);
 
-            $stmt=$pdo->prepare("UPDATE goods_receipts SET receipt_number=?,date=?,supplier_id=?,supplier_name=?,do_number=?,delivery_method=?,delivery_other=?,shipping_notes=?,shipping_cost=?,status=?,notes=?,branch_id=?,warehouse_id=?,received_by=?,received_by_id=? WHERE id=?");
+            $stmt=$pdo->prepare("UPDATE goods_receipts SET receipt_number=?,date=?,supplier_id=?,supplier_name=?,do_number=?,delivery_method=?,delivery_other=?,shipping_notes=?,shipping_cost=?,status=?,notes=?,branch_id=?,warehouse_id=?,received_by=?,received_by_id=?,request_id=? WHERE id=?");
             $stmt->execute([
                 $d['receiptNumber'], $d['date'],
                 $supplier['id']??null,$supplier['name']??'', $d['doNumber'] ?? '', $deliveryMethod, $deliveryOther, $d['shippingNotes'] ?? ($oldRow['shipping_notes']??''), $shippingCost,
                 $newStatus, $d['notes'] ?? '',
-                $newBranchId,$newWarehouseId,$receiver['name'],$receiver['id'],
+                $newBranchId,$newWarehouseId,$receiver['name'],$receiver['id'],$requestId!==''?$requestId:null,
                 $id
             ]);
 
             $pdo->prepare("DELETE FROM goods_receipt_items WHERE receipt_id = ?")->execute([$id]);
             if (!empty($d['items'])) {
-                $iStmt = $pdo->prepare("INSERT INTO goods_receipt_items (receipt_id,item_id,item_code,item_name,qty,unit,qty_invoiced,unit_price,discount_percent,discount_amount,subtotal,technician_id,technician_name,line_notes,is_deferred,defer_reason,defer_until) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)");
+                $iStmt = $pdo->prepare("INSERT INTO goods_receipt_items (receipt_id,item_id,item_code,item_name,qty,unit,qty_invoiced,unit_price,discount_percent,discount_amount,subtotal,technician_id,technician_name,line_notes,is_deferred,defer_reason,defer_until,request_item_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)");
                 $itemCheck = $pdo->prepare("SELECT code,name,unit,type FROM items WHERE id=? AND is_active=1");
                 $technicianCheck = $pdo->prepare("SELECT id,name,is_active FROM users WHERE id=? LIMIT 1");
                 $seenItems = [];
@@ -302,7 +315,7 @@ switch ($method) {
                     $unitPrice=max(0,(float)($i['unitPrice']??0));$discountPercent=min(100,max(0,(float)($i['discountPercent']??0)));$gross=$qty*$unitPrice;$discountAmount=min($gross,max(0,(float)($i['discountAmount']??($gross*$discountPercent/100))));$subtotal=max(0,$gross-$discountAmount);
                     $technicianId=trim((string)($i['technicianId']??''));$technicianName='';if($technicianId!==''){$technicianCheck->execute([$technicianId]);$technician=$technicianCheck->fetch();if(!$technician||!(bool)$technician['is_active'])throw new InvalidArgumentException('Petugas/teknisi rincian tidak valid');$technicianName=(string)$technician['name'];}
                     $isDeferred=!empty($i['isDeferred']);$deferReason=trim((string)($i['deferReason']??''));$deferUntil=trim((string)($i['deferUntil']??''))?:null;if($isDeferred&&$deferReason==='')throw new InvalidArgumentException('Alasan penangguhan wajib diisi');
-                    $iStmt->execute([$id,$i['itemId'],$item['code'],$item['name'],$qty,$item['unit'],0,$unitPrice,$discountPercent,$discountAmount,$subtotal,$technicianId?:null,$technicianName?:null,trim((string)($i['lineNotes']??'')),$isDeferred?1:0,$isDeferred?$deferReason:null,$isDeferred?$deferUntil:null]);
+                    $iStmt->execute([$id,$i['itemId'],$item['code'],$item['name'],$qty,$item['unit'],0,$unitPrice,$discountPercent,$discountAmount,$subtotal,$technicianId?:null,$technicianName?:null,trim((string)($i['lineNotes']??'')),$isDeferred?1:0,$isDeferred?$deferReason:null,$isDeferred?$deferUntil:null,$requestId!==''&&trim((string)($i['requestItemId']??''))!==''?trim((string)$i['requestItemId']):null]);
                 }
             }
 
@@ -350,6 +363,7 @@ switch ($method) {
             $pdo->prepare("INSERT INTO transaction_activity_logs(entity_type,entity_id,entity_number,action_type,reason,snapshot_json,user_id,user_name) VALUES('goods_receipt',?,?,'update',?,?,?,?)")
                 ->execute([$id,$d['receiptNumber'],$stockImpactChanged?'Perubahan berdampak stok':($movementMetadataChanged?'Perubahan tanggal/referensi tanpa perubahan saldo':'Perubahan non-stok'),json_encode(['before'=>['document'=>$oldRow,'items'=>$oldItemsList],'after'=>$d],JSON_UNESCAPED_UNICODE),$actor['id']??null,$actor['name']??$actor['username']??null]);
 
+            foreach(array_unique(array_filter([$oldRequestId,$requestId]))as$linkedRequestId)syncPurchaseRequestReceipts($pdo,$linkedRequestId);
             $pdo->commit();
             respondSuccess(null, $stockImpactChanged?'Penerimaan dan stok berhasil diperbarui':'Penerimaan berhasil diperbarui tanpa mengubah saldo stok');
         } catch (InvalidArgumentException | DomainException $e) {
@@ -410,6 +424,7 @@ switch ($method) {
             $pdo->prepare("UPDATE stock_movements SET is_voided=1,voided_at=NOW(),voided_by=?,void_reason=? WHERE reference_type='goods_receipt' AND reference_id=? AND is_voided=0")
                 ->execute([$deleteActor['id']??null,substr($deleteReason,0,255),$id]);
             $pdo->prepare("DELETE FROM goods_receipts WHERE id=?")->execute([$id]);
+            if(!empty($row['request_id']))syncPurchaseRequestReceipts($pdo,(string)$row['request_id']);
             $pdo->commit();
             respondSuccess(['status'=>'Deleted'], 'Penerimaan dihapus, stok dikembalikan, dan jejak tersimpan di Log Aktivitas');
         } catch (InvalidArgumentException | DomainException $e) {
