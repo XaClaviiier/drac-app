@@ -193,23 +193,17 @@ export default function StockReorderReport() {
   const orderOptions = [{ label: 'Simpan Draf', onSelect: () => void process('draft'), disabled: saving || !selection.ok }];
 
   return <div className="inventory-report app-fill-stack">
-    <header className="inventory-report-header">
-      <div><h1>Stok Kurang / Perlu Dipesan</h1><p>Barang yang stoknya mencapai minimum cabang atau kosong. Isi jumlah pesan lalu buat Purchase Order.</p></div>
-      <Link className="inventory-report-button print:hidden" to="/reports">Daftar Laporan</Link>
+    {/* Di layar nama halaman sudah ada di tab; judul hanya untuk hasil cetak. */}
+    <header className="inventory-report-header reorder-print-header">
+      <div><h1>Stok Kurang / Perlu Dipesan</h1><p>{branchLabel} · Kritis {itemCount} · Stok kosong {zeroStockCount}</p></div>
     </header>
     {error && <div role="alert" className="inventory-report-error">{error}</div>}
-    <p className="reorder-summary-strip">
-      <span className="reorder-branch-label"><Building2 size={14} aria-hidden="true"/><b>{branchLabel}</b></span>
-      <span>Kritis <b>{itemCount}</b></span>
-      <button type="button" className="print:hidden" aria-pressed={onlyEmpty} onClick={() => setParam('empty', onlyEmpty ? '' : '1')}>Stok kosong <b>{zeroStockCount}</b></button>
-      <span className="hidden print:inline">Stok kosong <b>{zeroStockCount}</b></span>
-    </p>
-    {created && <div role="status" className="reorder-created print:hidden">
-      Purchase Order {created.number} {createdText[created.status]}. <Link to={`/requests/${encodeURIComponent(created.id)}`}>Buka</Link>
-    </div>}
     <div className="print:hidden">
       <InventoryListToolbar name="Stok Kurang" search={search} onSearch={setSearch} placeholder="Cari kode, barang, kategori…"
-        primaryFilters={<SearchableMultiSelect label="Kategori" allLabel="Semua Kategori" values={categoryNames} options={categoryChoices} onChange={setCategories}/>}
+        primaryFilters={<>
+          <SearchableMultiSelect label="Kategori" allLabel="Semua Kategori" values={categoryNames} options={categoryChoices} onChange={setCategories}/>
+          <span className="reorder-branch-label" title="Cabang aktif"><Building2 size={14} aria-hidden="true"/><b>{branchLabel}</b></span>
+        </>}
         count={rows.length} filterCount={filterCount} clearFilters={clearFilters} applyLabel="Terapkan Filter"
         filters={<>
           <label>Periode<select aria-label="Periode penjualan" value={days} onChange={event => setParam('days', event.target.value === '90' ? '' : event.target.value)}>{PERIODS.map(value => <option key={value} value={value}>{value} hari</option>)}</select></label>
@@ -223,7 +217,6 @@ export default function StockReorderReport() {
           <button type="button" onClick={downloadCsv} disabled={!rows.length} className="stock-movement-tool-button" title="Unduh CSV" aria-label="Unduh CSV"><Download size={18}/></button>
         </>}/>
     </div>
-    {canCreateRequest && !branchChosen && <p className="reorder-branch-notice print:hidden">Pilih satu cabang di bagian atas untuk mengisi jumlah pesan. Semua Cabang hanya untuk melihat data.</p>}
     <div ref={tableRef} className="inventory-report-table app-table-scroll" aria-busy={loading}>
       <table><thead><tr>
         <th>Kode</th><th>Barang</th>{showBranch && <th>Cabang</th>}<th className="numeric">Stok</th><th className="numeric">Min Stok</th><th className="numeric">Target</th>
@@ -255,22 +248,33 @@ export default function StockReorderReport() {
       </table>
       {!rows.length && <p className="inventory-report-empty">{loading ? 'Memuat laporan…' : error ? 'Laporan belum tersedia.' : 'Tidak ada barang yang stoknya mencapai minimum atau kosong.'}</p>}
     </div>
-    {canCreateRequest && selectedLines.length > 0 && <div data-reorder-order-bar className="reorder-order-bar print:hidden">
-      <div className="reorder-order-summary">
+    {/* Footer selalu tampil: hitungan dan notice di kiri, aksi Purchase Order di kanan. */}
+    <div data-reorder-order-bar className="reorder-order-bar print:hidden">
+      <div className="reorder-footer-counts">
+        <span>Kritis <b>{itemCount}</b></span>
+        <button type="button" aria-pressed={onlyEmpty} onClick={() => setParam('empty', onlyEmpty ? '' : '1')}>Stok kosong <b>{zeroStockCount}</b></button>
+      </div>
+      {created && <p role="status" className="reorder-footer-notice reorder-created">
+        Purchase Order {created.number} {createdText[created.status]}. <Link to={`/requests/${encodeURIComponent(created.id)}`}>Buka</Link>
+      </p>}
+      {canCreateRequest && !branchChosen && <p className="reorder-footer-notice reorder-branch-notice">Pilih satu cabang di bagian atas untuk mengisi jumlah pesan. Semua Cabang hanya untuk melihat data.</p>}
+      {canCreateRequest && branchChosen && <>
+      {selectedLines.length > 0 ? <div className="reorder-order-summary">
         <span className="reorder-order-heading">Isi Purchase Order{orderBranchName && ` · ${orderBranchName}`}</span>
         <span className="reorder-order-line">
           <span className="reorder-order-count" title={unitTotals.map(total => `${reportNumber(total.qty)} ${total.unit}`).join(' · ')}><strong>{summary.count}</strong> Item ({reportNumber(summary.totalQty)})</span>
           <button type="button" className="reorder-review-button" aria-pressed={reviewing} onClick={toggleReview}>{reviewing ? 'Tampilkan Semua' : `Cek Pesanan (${summary.count})`}</button>
         </span>
         {barError && <span role="alert" className="reorder-order-error">{barError}</span>}
-        {!selection.ok && <span className="reorder-order-error">{selectionHintText(selection)}</span>}
-      </div>
+      </div> : <p className="reorder-footer-notice reorder-order-empty">{selectionHintText(selection)}</p>}
+      {barError && selectedLines.length === 0 && <p role="alert" className="reorder-footer-notice reorder-order-error">{barError}</p>}
       <label className="reorder-requester">Diminta Oleh<select value={requestedById} onChange={event => setRequestedById(event.target.value)}>{!requesters.some(user => user.id === requestedById) && <option value={requestedById}>{currentUser?.name || 'Akun ini'}</option>}{requesters.map(user => <option key={user.id} value={user.id}>{user.name}</option>)}</select></label>
       <label className="reorder-notes">Catatan<input value={requestNotes} maxLength={255} onChange={event => setRequestNotes(event.target.value)}/></label>
       <div className="reorder-order-action" title={selectionHintText(selection) || undefined}>
         <AccurateActionRailButton title="Buat Purchase Order" tone="primary" icon={<Send size={22}/>} disabled={saving || !selection.ok} onClick={() => void process('submitted')} options={orderOptions}/>
         <span>Buat PO</span>
       </div>
-    </div>}
+      </>}
+    </div>
   </div>;
 }

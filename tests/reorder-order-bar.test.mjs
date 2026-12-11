@@ -66,7 +66,7 @@ test('category filter is a searchable multi-select with blue removable chips, sh
   assert.match(picker, /searchable-multi-chip/);
   assert.match(page, /<SearchableMultiSelect[^>]*label="Kategori"[^>]*allLabel="Semua Kategori"/);
   assert.match(page, /onChange=\{setCategories\}/);
-  assert.match(page, /primaryFilters=\{<SearchableMultiSelect/, 'kotak kategori sebaris dengan tombol Filter');
+  assert.match(page, /primaryFilters=\{<>\s*<SearchableMultiSelect/, 'kotak kategori sebaris dengan tombol Filter');
   assert.doesNotMatch(page, /reorder-category-row/, 'tanpa judul Kategori terpisah');
   assert.match(page, /categoryNames/);
   assert.doesNotMatch(page, /aria-label="Filter kategori"/, 'kategori tidak lagi tersembunyi di panel Filter');
@@ -100,4 +100,18 @@ test('report names the active branch and drops the warehouse column and filter (
   assert.doesNotMatch(page, /row\.warehouseName/);
   assert.doesNotMatch(page, /Filter gudang/);
   assert.doesNotMatch(page, /warehouseId/);
+});
+
+test('no screen header: branch sits at the toolbar right, counts and notices live in an always-visible footer', () => {
+  // Judul hanya untuk cetak; di layar nama halaman sudah ada di tab.
+  assert.match(page, /<header className="inventory-report-header reorder-print-header">/);
+  assert.doesNotMatch(page, /to="\/reports">Daftar Laporan/);
+  assert.match(page, /primaryFilters=\{<>[\s\S]*?<SearchableMultiSelect[\s\S]*?reorder-branch-label[\s\S]*?<\/>\}/);
+  assert.doesNotMatch(page, /reorder-summary-strip/);
+  // Footer selalu tampil: hitungan kiri, notice di dalamnya, aksi PO hanya untuk yang berhak.
+  assert.match(page, /<div data-reorder-order-bar className="reorder-order-bar print:hidden">/);
+  assert.match(page, /<div className="reorder-footer-counts">[\s\S]*?Kritis <b>\{itemCount\}<\/b>[\s\S]*?Stok kosong <b>\{zeroStockCount\}<\/b>/);
+  assert.match(page, /reorder-footer-notice/);
+  assert.match(page, /\{canCreateRequest && branchChosen && <>/);
+  assert.match(page, /selectedLines\.length > 0 \?/);
 });
