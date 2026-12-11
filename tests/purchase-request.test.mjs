@@ -7,7 +7,7 @@ test('purchase requests: item validation, status rules, numbering, scoping and o
   const output = execFileSync('php', ['tests/fixtures/purchase-request-unit.php'], { encoding: 'utf8', timeout: 60000 });
   const result = JSON.parse(output);
   assert.equal(result.success, true, output);
-  assert.ok(result.checks >= 45, output);
+  assert.ok(result.checks >= 75, output);
 });
 
 test('creating a request with status ordered requires request:order before the transaction', () => {

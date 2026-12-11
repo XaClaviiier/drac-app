@@ -43,18 +43,18 @@ check(throwsClass(fn() => parsePurchaseRequestItems($pdo, [['itemId' => 'SVC', '
 check(throwsClass(fn() => parsePurchaseRequestItems($pdo, [['itemId' => 'I1', 'quantity' => 1, 'note' => str_repeat('x', 256)]])) === 'InvalidArgumentException', 'note over 255 chars is rejected');
 
 // --- transitions
-$allowed = [['draft', 'submitted'], ['draft', 'cancelled'], ['submitted', 'ordered'], ['submitted', 'cancelled'], ['ordered', 'received'], ['ordered', 'cancelled']];
+$allowed = [['draft', 'submitted'], ['draft', 'cancelled'], ['submitted', 'cancelled'], ['ordered', 'cancelled']];
 foreach ($allowed as [$from, $to]) check(purchaseRequestTransitionAllowed($from, $to), "$from -> $to is allowed");
-foreach ([['draft', 'ordered'], ['draft', 'received'], ['submitted', 'draft'], ['submitted', 'received'], ['ordered', 'submitted'], ['received', 'cancelled'], ['cancelled', 'draft'], ['received', 'received'], ['draft', 'bogus']] as [$from, $to]) {
+foreach ([['draft', 'ordered'], ['draft', 'received'], ['submitted', 'draft'], ['submitted', 'ordered'], ['submitted', 'received'], ['ordered', 'received'], ['ordered', 'submitted'], ['partial', 'cancelled'], ['partial', 'received'], ['received', 'cancelled'], ['cancelled', 'draft'], ['received', 'received'], ['draft', 'bogus']] as [$from, $to]) {
     check(!purchaseRequestTransitionAllowed($from, $to), "$from -> $to is rejected");
 }
 check(purchaseRequestStatusNeedsOrderPermission('ordered') && purchaseRequestStatusNeedsOrderPermission('received') && !purchaseRequestStatusNeedsOrderPermission('submitted') && !purchaseRequestStatusNeedsOrderPermission('cancelled'), 'only ordered and received need the order permission');
 
 // --- numbering
-check(nextPurchaseRequestNumber($pdo, 'A', 'D', '202612') === 'PO-D-202612-0001', 'first number of a branch and month');
-check(nextPurchaseRequestNumber($pdo, 'A', 'D', '202612') === 'PO-D-202612-0002', 'second number increments');
-check(nextPurchaseRequestNumber($pdo, 'B', 'C', '202612') === 'PO-C-202612-0001', 'another branch has its own counter');
-check(nextPurchaseRequestNumber($pdo, 'A', 'D', '202701') === 'PO-D-202701-0001', 'a new month restarts the counter');
+check(nextPurchaseRequestNumber($pdo, 'A', 'D', '202612') === 'OB-D-202612-0001', 'first number of a branch and month');
+check(nextPurchaseRequestNumber($pdo, 'A', 'D', '202612') === 'OB-D-202612-0002', 'second number increments');
+check(nextPurchaseRequestNumber($pdo, 'B', 'C', '202612') === 'OB-C-202612-0001', 'another branch has its own counter');
+check(nextPurchaseRequestNumber($pdo, 'A', 'D', '202701') === 'OB-D-202701-0001', 'a new month restarts the counter');
 
 // --- insert + fetch
 insertPurchaseRequest($pdo, ['id' => 'R1', 'requestNumber' => 'PR-D-202612-0001', 'branchId' => 'A', 'supplierId' => 'S1', 'notes' => 'Mingguan', 'requestedBy' => 'U1'], $items);
@@ -85,8 +85,8 @@ check(openPurchaseRequestQuantities($pdo, ['A', 'B']) === [], 'received and canc
 check(openPurchaseRequestQuantities($pdo, []) === [], 'no accessible branches yields nothing');
 
 check(purchaseRequestInitialStatus('') === 'draft' && purchaseRequestInitialStatus(null) === 'draft', 'status awal kosong = draft');
-foreach (['draft', 'submitted', 'ordered'] as $ok) check(purchaseRequestInitialStatus($ok) === $ok, "status awal $ok diterima");
-foreach (['received', 'cancelled', 'Diajukan', 'x'] as $bad) check(throwsClass(fn() => purchaseRequestInitialStatus($bad)) === 'InvalidArgumentException', "status awal $bad ditolak");
+foreach (['draft', 'submitted'] as $ok) check(purchaseRequestInitialStatus($ok) === $ok, "status awal $ok diterima");
+foreach (['ordered', 'partial', 'received', 'cancelled', 'Diajukan', 'x'] as $bad) check(throwsClass(fn() => purchaseRequestInitialStatus($bad)) === 'InvalidArgumentException', "status awal $bad ditolak");
 insertPurchaseRequest($pdo, ['id' => 'R9', 'requestNumber' => 'PO-D-202612-0009', 'branchId' => 'A', 'supplierId' => 'S1', 'notes' => '', 'requestedBy' => 'U1', 'status' => 'ordered'], $items);
 $nine = $pdo->query("SELECT status, ordered_by, ordered_at FROM purchase_requests WHERE id='R9'")->fetch();
 check($nine['status'] === 'ordered' && $nine['ordered_by'] === 'U1' && $nine['ordered_at'] !== null, 'insert dengan status ordered mengisi ordered_by/at');
@@ -105,5 +105,64 @@ check(purchaseRequestRequesterId($pdo, 'T1', 'O1', 'A') === 'T1', 'teknisi caban
 check(purchaseRequestRequesterId($pdo, 'O1', 'T1', 'A') === 'O1', 'pemilik boleh di semua cabang');
 check(purchaseRequestRequesterId($pdo, 'T4', 'T1', 'A') === 'T4', 'akses cabang tambahan dihitung');
 foreach (['T2', 'T3', 'XX'] as $bad) check(throwsClass(fn() => purchaseRequestRequesterId($pdo, $bad, 'T1', 'A')) === 'InvalidArgumentException', "peminta $bad ditolak untuk cabang A");
+
+// --- Order Barang: penerimaan menentukan jumlah diterima dan status
+$pdo->exec("UPDATE purchase_requests SET status='cancelled' WHERE id IN ('R9','R10')");
+$pdo->exec('CREATE TABLE goods_receipts(id TEXT PRIMARY KEY, branch_id TEXT, status TEXT, request_id TEXT NULL)');
+$pdo->exec('CREATE TABLE goods_receipt_items(id TEXT PRIMARY KEY, receipt_id TEXT, item_id TEXT, qty INTEGER, request_item_id TEXT NULL)');
+insertPurchaseRequest($pdo, ['id' => 'O1', 'requestNumber' => 'OB-D-202612-0001', 'branchId' => 'A', 'supplierId' => null, 'notes' => '', 'requestedBy' => 'U1', 'status' => 'submitted'],
+    [['itemId' => 'I1', 'quantity' => 10, 'note' => ''], ['itemId' => 'I2', 'quantity' => 5, 'note' => '']]);
+$lines = $pdo->query("SELECT id,item_id FROM purchase_request_items WHERE request_id='O1' ORDER BY item_id")->fetchAll();
+$l1 = $lines[0]['id']; $l2 = $lines[1]['id'];
+$receipt = function(string $id, string $status, array $rows, string $requestId = 'O1') use ($pdo): void {
+    $pdo->prepare('INSERT INTO goods_receipts VALUES(?,?,?,?)')->execute([$id, 'A', $status, $requestId]);
+    foreach ($rows as $i => [$itemId, $qty, $lineId]) $pdo->prepare('INSERT INTO goods_receipt_items VALUES(?,?,?,?,?)')->execute(["$id-$i", $id, $itemId, $qty, $lineId]);
+};
+$state = fn(string $id) => $pdo->query("SELECT status, closed_at FROM purchase_requests WHERE id='$id'")->fetch();
+$received = fn(string $lineId) => (int)$pdo->query("SELECT received_qty FROM purchase_request_items WHERE id='$lineId'")->fetchColumn();
+
+check(assertReceiptMatchesRequest($pdo, 'O1', 'A', [$l1, $l2]) === null, 'penerimaan cabang sama dengan baris order sendiri diterima');
+check(throwsClass(fn() => assertReceiptMatchesRequest($pdo, 'O1', 'B', [$l1])) === 'DomainException', 'penerimaan cabang lain ditolak');
+check(throwsClass(fn() => assertReceiptMatchesRequest($pdo, 'O1', 'A', ['bukan-baris-ini'])) === 'DomainException', 'baris dari order lain ditolak');
+check(throwsClass(fn() => assertReceiptMatchesRequest($pdo, 'NOPE', 'A', [])) === 'DomainException', 'order tidak ada ditolak');
+try { assertReceiptMatchesRequest($pdo, 'O1', 'B', [$l1]); } catch (DomainException $e) { check($e->getCode() === 422, 'kode 422 untuk penerimaan tidak cocok'); }
+check(assertPurchaseRequestCancellable($pdo, 'O1') === null, 'order tanpa penerimaan boleh dibatalkan');
+
+$receipt('GR-DRAFT', 'Draft', [['I1', 3, $l1]]);
+syncPurchaseRequestReceipts($pdo, 'O1');
+check($state('O1')['status'] === 'submitted' && $received($l1) === 0, 'penerimaan Draft tidak dihitung');
+
+$receipt('GR1', 'Diterima', [['I1', 6, $l1]]);
+syncPurchaseRequestReceipts($pdo, 'O1');
+check($state('O1')['status'] === 'partial' && $received($l1) === 6 && $state('O1')['closed_at'] === null, 'terima sebagian -> partial');
+check(openPurchaseRequestQuantities($pdo, ['A'])['A:I1'] === 4, 'sisa order 10-6 = 4 masih terbuka');
+check(throwsClass(fn() => assertPurchaseRequestCancellable($pdo, 'O1')) === 'DomainException', 'order yang sudah ada penerimaan tidak bisa dibatalkan');
+try { assertPurchaseRequestCancellable($pdo, 'O1'); } catch (DomainException $e) { check($e->getCode() === 409, 'kode 409 saat batal ditolak'); }
+check(assertReceiptMatchesRequest($pdo, 'O1', 'A', [$l1]) === null, 'order partial masih bisa diterima');
+
+$receipt('GR2', 'Diterima', [['I1', 4, $l1], ['I2', 5, $l2]]);
+syncPurchaseRequestReceipts($pdo, 'O1');
+check($state('O1')['status'] === 'received' && $state('O1')['closed_at'] !== null, 'semua baris terpenuhi -> received');
+check(!isset(openPurchaseRequestQuantities($pdo, ['A'])['A:I2']), 'order diterima tidak lagi terbuka');
+
+$pdo->exec("UPDATE goods_receipts SET status='Batal' WHERE id='GR2'");
+syncPurchaseRequestReceipts($pdo, 'O1');
+check($state('O1')['status'] === 'partial' && $received($l2) === 0 && $state('O1')['closed_at'] === null, 'penerimaan Batal dikeluarkan, status kembali partial');
+$pdo->exec("DELETE FROM goods_receipt_items WHERE receipt_id='GR1'");
+$pdo->exec("DELETE FROM goods_receipts WHERE id='GR1'");
+syncPurchaseRequestReceipts($pdo, 'O1');
+check($state('O1')['status'] === 'submitted' && $received($l1) === 0, 'penerimaan dihapus -> kembali diajukan');
+
+insertPurchaseRequest($pdo, ['id' => 'O2', 'requestNumber' => 'OB-D-202612-0002', 'branchId' => 'A', 'supplierId' => null, 'notes' => '', 'requestedBy' => 'U1', 'status' => 'submitted'], [['itemId' => 'I1', 'quantity' => 10, 'note' => '']]);
+$o2 = $pdo->query("SELECT id FROM purchase_request_items WHERE request_id='O2'")->fetchColumn();
+$receipt('GR3', 'Diterima', [['I1', 12, $o2]], 'O2');
+syncPurchaseRequestReceipts($pdo, 'O2');
+check($state('O2')['status'] === 'received' && $received($o2) === 12, 'terima lebih dari order -> received');
+check(!isset(openPurchaseRequestQuantities($pdo, ['A'])['A:I1']) || openPurchaseRequestQuantities($pdo, ['A'])['A:I1'] >= 0, 'sisa tidak pernah negatif');
+
+insertPurchaseRequest($pdo, ['id' => 'O3', 'requestNumber' => 'OB-D-202612-0003', 'branchId' => 'A', 'supplierId' => null, 'notes' => '', 'requestedBy' => 'U1', 'status' => 'draft'], [['itemId' => 'I1', 'quantity' => 1, 'note' => '']]);
+check(throwsClass(fn() => assertReceiptMatchesRequest($pdo, 'O3', 'A', [])) === 'DomainException', 'order draf belum bisa diterima');
+syncPurchaseRequestReceipts($pdo, 'O3');
+check($state('O3')['status'] === 'draft', 'sinkron tidak menyentuh order draf');
 
 echo json_encode(['success' => true, 'checks' => $checks]);

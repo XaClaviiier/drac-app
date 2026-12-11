@@ -1,16 +1,20 @@
 <?php
-// Permintaan Barang: daftar barang yang diminta cabang untuk dipesan ke supplier.
+// Order Barang: pesanan internal cabang. Tidak menjadi PO; dipenuhi lewat Penerimaan Barang.
 // Logika inti di sini (tanpa bergantung pada router) supaya bisa diuji dengan SQLite.
 
 const PURCHASE_REQUEST_MAX_QUANTITY = 1000000;
 const PURCHASE_REQUEST_MAX_ITEMS = 200;
+// Transisi manual. Diterima Sebagian dan Diterima hanya diturunkan dari penerimaan barang.
+// 'ordered' adalah status lama (dulu "Dipesan"): masih terbuka, hanya bisa dibatalkan.
 const PURCHASE_REQUEST_TRANSITIONS = [
     'draft' => ['submitted', 'cancelled'],
-    'submitted' => ['ordered', 'cancelled'],
-    'ordered' => ['received', 'cancelled'],
+    'submitted' => ['cancelled'],
+    'ordered' => ['cancelled'],
+    'partial' => [],
     'received' => [],
     'cancelled' => [],
 ];
+const PURCHASE_REQUEST_OPEN_STATUSES = ['submitted', 'ordered', 'partial'];
 
 function ensurePurchaseRequestSchema(PDO $pdo): void {
     runVersionedApiBootstrap($pdo, 'purchase_requests_v1', static function(PDO $pdo): void {
@@ -51,11 +55,11 @@ function purchaseRequestCollate(PDO $pdo): string {
     return $pdo->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql' ? ' COLLATE utf8mb4_unicode_ci' : '';
 }
 
-/** Status saat dibuat: Draf (bawaan), Diajukan, atau langsung Dipesan. */
+/** Status saat dibuat: Draf (bawaan) atau Diajukan. */
 function purchaseRequestInitialStatus(mixed $raw): string {
     $status = trim((string)($raw ?? ''));
     if ($status === '') return 'draft';
-    if (!in_array($status, ['draft', 'submitted', 'ordered'], true)) throw new InvalidArgumentException('Status awal Purchase Order tidak valid');
+    if (!in_array($status, ['draft', 'submitted'], true)) throw new InvalidArgumentException('Status awal Order Barang tidak valid');
     return $status;
 }
 
@@ -120,7 +124,7 @@ function parsePurchaseRequestItems(PDO $pdo, mixed $input): array {
     return $rows;
 }
 
-/** Nomor PR-<kode cabang>-YYYYMM-0001. Panggil di dalam transaksi pembuatan permintaan. */
+/** Nomor OB-<kode cabang>-YYYYMM-0001. Panggil di dalam transaksi pembuatan permintaan. */
 function nextPurchaseRequestNumber(PDO $pdo, string $branchId, string $branchCode, string $period): string {
     if (!preg_match('/^\d{6}$/', $period)) throw new InvalidArgumentException('Periode nomor permintaan tidak valid');
     $update = $pdo->prepare('UPDATE purchase_request_sequences SET last_number=last_number+1 WHERE branch_id=? AND period=?');
@@ -137,7 +141,7 @@ function nextPurchaseRequestNumber(PDO $pdo, string $branchId, string $branchCod
     $select = $pdo->prepare('SELECT last_number FROM purchase_request_sequences WHERE branch_id=? AND period=?');
     $select->execute([$branchId, $period]);
     $code = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', $branchCode)) ?: 'X';
-    return sprintf('PO-%s-%s-%04d', $code, $period, (int)$select->fetchColumn());
+    return sprintf('OB-%s-%s-%04d', $code, $period, (int)$select->fetchColumn());
 }
 
 /**
@@ -224,7 +228,7 @@ function openPurchaseRequestQuantities(PDO $pdo, array $branchIds): array {
     if (!$branchIds) return [];
     $stmt = $pdo->prepare("SELECT r.branch_id,pri.item_id,pri.requested_qty,pri.received_qty
         FROM purchase_requests r JOIN purchase_request_items pri ON pri.request_id=r.id
-        WHERE r.status IN ('submitted','ordered') AND r.branch_id IN (" . implode(',', array_fill(0, count($branchIds), '?')) . ')');
+        WHERE r.status IN ('submitted','ordered','partial') AND r.branch_id IN (" . implode(',', array_fill(0, count($branchIds), '?')) . ')');
     $stmt->execute($branchIds);
     $result = [];
     foreach ($stmt->fetchAll() as $row) {
@@ -233,4 +237,80 @@ function openPurchaseRequestQuantities(PDO $pdo, array $branchIds): array {
     }
     ksort($result);
     return array_filter($result, fn($quantity) => $quantity > 0);
+}
+
+/** Kolom penghubung penerimaan barang ke Order Barang (aditif, aman diulang). */
+function ensurePurchaseRequestReceiptLinks(PDO $pdo): void {
+    runVersionedApiBootstrap($pdo, 'purchase_request_receipts_v1', static function(PDO $pdo): void {
+        ensureTableColumn($pdo, 'goods_receipts', 'request_id', 'VARCHAR(64) NULL');
+        ensureTableColumn($pdo, 'goods_receipt_items', 'request_item_id', 'VARCHAR(70) NULL');
+    });
+}
+
+/**
+ * Penerimaan hanya boleh merujuk Order Barang terbuka di cabang yang sama, dan baris order miliknya sendiri.
+ * @param list<string> $requestItemIds
+ */
+function assertReceiptMatchesRequest(PDO $pdo, string $requestId, string $branchId, array $requestItemIds): void {
+    $stmt = $pdo->prepare('SELECT branch_id,status FROM purchase_requests WHERE id=? LIMIT 1');
+    $stmt->execute([$requestId]);
+    $request = $stmt->fetch();
+    if (!$request) throw new DomainException('Order Barang tidak ditemukan', 422);
+    if ((string)$request['branch_id'] !== $branchId) throw new DomainException('Order Barang milik cabang lain', 422);
+    if (!in_array((string)$request['status'], PURCHASE_REQUEST_OPEN_STATUSES, true)) throw new DomainException('Order Barang tidak sedang terbuka untuk diterima', 422);
+    $requestItemIds = array_values(array_unique(array_filter(array_map('strval', $requestItemIds), fn($id) => $id !== '')));
+    if (!$requestItemIds) return;
+    $lines = $pdo->prepare('SELECT id FROM purchase_request_items WHERE request_id=?');
+    $lines->execute([$requestId]);
+    $own = array_fill_keys(array_map('strval', $lines->fetchAll(PDO::FETCH_COLUMN)), true);
+    foreach ($requestItemIds as $lineId) {
+        if (!isset($own[$lineId])) throw new DomainException('Baris barang bukan milik Order Barang ini', 422);
+    }
+}
+
+/**
+ * Hitung ulang jumlah diterima per baris dari penerimaan yang berlaku (bukan Draft/Batal),
+ * lalu turunkan status: semua terpenuhi -> received, sebagian -> partial, belum -> submitted.
+ * Order draf dan batal tidak disentuh.
+ */
+function syncPurchaseRequestReceipts(PDO $pdo, string $requestId): void {
+    $stmt = $pdo->prepare('SELECT status FROM purchase_requests WHERE id=? LIMIT 1');
+    $stmt->execute([$requestId]);
+    $status = $stmt->fetchColumn();
+    if ($status === false || in_array((string)$status, ['draft', 'cancelled'], true)) return;
+    $c = purchaseRequestCollate($pdo);
+    $totals = $pdo->prepare("SELECT gri.request_item_id, SUM(gri.qty) AS qty
+        FROM goods_receipt_items gri JOIN goods_receipts gr ON gr.id=gri.receipt_id$c
+        WHERE gr.request_id=? AND gr.status NOT IN ('Draft','Batal') AND gri.request_item_id IS NOT NULL
+        GROUP BY gri.request_item_id");
+    $totals->execute([$requestId]);
+    $received = [];
+    foreach ($totals->fetchAll() as $row) $received[(string)$row['request_item_id']] = max(0, (int)$row['qty']);
+    $lines = $pdo->prepare('SELECT id,requested_qty FROM purchase_request_items WHERE request_id=?');
+    $lines->execute([$requestId]);
+    $update = $pdo->prepare('UPDATE purchase_request_items SET received_qty=? WHERE id=?');
+    $any = false;
+    $all = true;
+    $count = 0;
+    foreach ($lines->fetchAll() as $line) {
+        $count++;
+        $qty = $received[(string)$line['id']] ?? 0;
+        $update->execute([$qty, $line['id']]);
+        if ($qty > 0) $any = true;
+        if ($qty < (int)$line['requested_qty']) $all = false;
+    }
+    if ($count > 0 && $all) {
+        $pdo->prepare("UPDATE purchase_requests SET status='received', closed_at=COALESCE(closed_at,CURRENT_TIMESTAMP) WHERE id=?")->execute([$requestId]);
+        return;
+    }
+    $next = $any ? 'partial' : ((string)$status === 'ordered' ? 'ordered' : 'submitted');
+    $pdo->prepare('UPDATE purchase_requests SET status=?, closed_at=NULL WHERE id=?')->execute([$next, $requestId]);
+}
+
+/** Order Barang yang sudah punya penerimaan berlaku tidak bisa dibatalkan. */
+function assertPurchaseRequestCancellable(PDO $pdo, string $requestId): void {
+    $c = purchaseRequestCollate($pdo);
+    $stmt = $pdo->prepare("SELECT 1 FROM goods_receipts gr WHERE gr.request_id=?$c AND gr.status NOT IN ('Draft','Batal') LIMIT 1");
+    $stmt->execute([$requestId]);
+    if ($stmt->fetchColumn()) throw new DomainException('Order Barang sudah ada penerimaan barang; tidak bisa dibatalkan', 409);
 }
