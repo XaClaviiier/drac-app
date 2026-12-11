@@ -26,26 +26,23 @@ test('quantities are typed in the table and the dialog is gone', () => {
   assert.doesNotMatch(page, /navigate\(`\/requests\//);
 });
 
-test('the order bar creates a submitted Order Barang, offers draft, and opens its menu upward', () => {
+test('Buat Order opens the Order Barang form prefilled instead of saving straight away', () => {
   assert.match(page, /data-reorder-order-bar/);
   assert.match(page, /<AccurateActionRailButton[^>]*title="Buat Order Barang"[^>]*tone="primary"/);
   assert.doesNotMatch(page, /Buat PO\b/);
-  assert.match(page, /Order Barang \{created\.number\}/);
-  assert.match(page, /to=\{`\/requests\/view\/\$\{encodeURIComponent\(created\.id\)\}`\}/);
-  assert.match(page, /onClick=\{\(\) => (void )?process\('submitted'\)\}/);
-  assert.match(page, /label: 'Simpan Draf'[^}]*process\('draft'\)/);
-  assert.match(page, /api\.create\('purchase-requests', \{[^}]*status/);
-  assert.match(page, /if \(saving\) return/);
+  assert.match(page, /onClick=\{openOrderForm\}/);
+  assert.match(page, /orderLinesFromShortage\(selectedLines, quantities\)/);
+  assert.match(page, /navigate\('\/requests\/new', \{ state: \{ fromShortage: \{ lines: built\.lines \} \} \}\)/);
+  assert.doesNotMatch(page, /api\.create\('purchase-requests'/);
+  assert.doesNotMatch(page, /process\('draft'\)|created\.number/);
   assert.match(css, /\[data-reorder-order-bar\] \[role=menu\]\{[^}]*bottom:calc\(100% \+ 4px\)/);
 });
 
-test('the order bar works like Terima Barang: no prices, no supplier, records who asked', () => {
+test('the order bar has no prices or supplier; who asked is chosen on the form', () => {
   assert.doesNotMatch(page, /reportMoney|Estimasi|Est\. /);
   assert.doesNotMatch(page, /Supplier/);
   assert.doesNotMatch(page, /Pesan ke Supplier/);
-  assert.match(page, /Diminta Oleh/);
-  assert.match(page, /requestedById/);
-  assert.match(page, /api\.create\('purchase-requests', \{[^}]*requestedById/);
+  assert.doesNotMatch(page, /requestedById/);
 });
 
 test('no checkboxes: typed quantities make the order, and a branch must be chosen first', () => {
@@ -91,7 +88,6 @@ test('order bar names the branch, splits units, and Cek Pesanan narrows the tabl
   assert.match(page, /const displayRows = reviewing \? rows\.filter\(row => reviewKeys\.has\(row\.key\)\) : rows;/);
   assert.match(page, /\{displayRows\.map\(row => \{/);
   assert.match(page, /const csvRows = displayRows\.map/);
-  assert.match(page, /setReviewKeys\(null\)/);
   assert.match(css, /\.reorder-order-count\s*\{/);
 });
 
