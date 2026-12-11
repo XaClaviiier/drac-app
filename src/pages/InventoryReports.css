@@ -51,3 +51,23 @@
   .inventory-report-table td,.inventory-report-table th { padding:5px; }
   .inventory-report-table tr { break-inside:avoid; }
 }
+/* Stok Kurang: strip ringkas, isian jumlah, bar Buat Purchase Order (pola footer WO). */
+.reorder-summary-strip { display:flex; flex-wrap:wrap; gap:6px 16px; align-items:center; font-size:13px; color:#475569; }
+.reorder-summary-strip b { color:#0f172a; font-weight:600; }
+.reorder-summary-strip button { border:1px solid #cbd5e1; border-radius:999px; padding:2px 10px; background:#fff; color:inherit; }
+.reorder-summary-strip button[aria-pressed=true] { border-color:#dc2626; background:#fef2f2; color:#991b1b; }
+.reorder-created { padding:8px 12px; border:1px solid #86efac; border-radius:4px; background:#f0fdf4; color:#166534; font-size:13px; }
+.reorder-created a { margin-left:6px; font-weight:600; text-decoration:underline; }
+.reorder-check { display:flex !important; align-items:center; gap:8px; }
+.reorder-qty { width:76px; height:30px; padding:0 8px; border:1px solid #94a3b8; border-radius:4px; text-align:right; font-variant-numeric:tabular-nums; }
+.reorder-qty:focus { outline:2px solid #2563eb; outline-offset:1px; }
+.reorder-suggestion { display:block; margin-top:2px; font-size:11px; color:#64748b; }
+.reorder-order-bar { position:sticky; bottom:0; z-index:20; display:flex; flex-wrap:wrap; align-items:flex-end; gap:10px 14px; padding:10px 12px; border-top:1px solid #e5e7eb; background:#fff; box-shadow:0 -8px 20px rgba(15,23,42,.08); }
+.reorder-order-summary { display:grid; gap:2px; margin-right:auto; min-width:0; font-size:12px; color:#475569; }
+.reorder-order-summary strong { font-size:15px; color:#1d4ed8; font-variant-numeric:tabular-nums; }
+.reorder-order-error { color:#b91c1c; }
+.reorder-order-bar label { display:grid; gap:4px; font-size:12px; color:#475569; }
+.reorder-order-bar select,.reorder-order-bar input { height:36px; min-width:180px; padding:0 8px; border:1px solid #94a3b8; border-radius:4px; background:#fff; }
+.reorder-order-action { display:flex; align-items:center; gap:8px; font-size:12px; font-weight:600; color:#1d4ed8; }
+[data-reorder-order-bar] [role=menu]{right:0;left:auto;top:auto;bottom:calc(100% + 4px);margin:0}
+@media(max-width:640px){.reorder-order-bar{display:grid;grid-template-columns:1fr auto;gap:8px;padding:8px}.reorder-order-summary{grid-column:1;grid-row:1;margin:0}.reorder-order-action{grid-column:2;grid-row:1}.reorder-supplier{grid-column:1 / -1}.reorder-notes{display:none !important}.reorder-order-bar select{min-width:0;width:100%}}
