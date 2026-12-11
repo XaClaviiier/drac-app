@@ -2,14 +2,14 @@ import { alignRailTable } from '../lib/alignRailTable';
 import DocumentTabBar from '../components/DocumentTabBar';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Check, ChevronDown, FileText, Info, Lightbulb, List, Pencil, Plus, RefreshCw, Search, X } from 'lucide-react';
+import { ChevronDown, FileText, Info, Lightbulb, List, Pencil, Plus, RefreshCw, Search, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { api } from '../lib/apiClient';
 import { localDateKey } from '../lib/date';
 import { childTabClass, ui } from '../components/ui/interfaceStandards';
 import ItemSearchOption from '../components/ItemSearchOption';
 import IndonesianDateInput from '../components/IndonesianDateInput';
-import AccurateFormActionRail from '../components/AccurateFormActionRail';
+import AccurateFormActionRail, { RAIL_SAVE_DRAFT_LABEL, RAIL_SAVE_LABEL } from '../components/AccurateFormActionRail';
 import AccurateNotificationDialog from '../components/AccurateNotificationDialog';
 import './OpeningStockImport.css';
 import './ItemUsages.css';
@@ -79,6 +79,7 @@ export default function ItemUsages() {
   const formWarehouses = warehouses.filter(w => !editingBranch || w.branchId === editingBranch);
   const branchMismatch = currentBranchId !== 'ALL' && !!formWarehouse && formWarehouse.branchId !== currentBranchId;
   const canSave = hasPermission(form.id ? 'item_usage:edit' : 'item_usage:create');
+  const canPost = hasPermission('item_usage:post');
   const accountLabel = accounts.find(a => a.id === shown.expenseAccountId);
   const selectedAccountName = document?.expenseAccountName || (accountLabel ? `[${accountLabel.code}] ${accountLabel.name}` : '') || (shown.expenseAccountId ? 'Akun biaya tersimpan' : '');
   const filtered = documents.filter(doc => matchesInventoryPeriod(doc.date, period.from, period.to) && (!status || doc.status === status)
@@ -173,13 +174,14 @@ export default function ItemUsages() {
     setRowDialog(null);
   }
 
-  async function saveDraft(postImmediately = false) {
-    if (busyRef.current) return;
-    if (branchMismatch) { setMessage('Pilih cabang formulir ini sebelum menyimpan pemakaian.'); return; }
+  /** Simpan formulir; true bila berhasil. `postImmediately` hanya untuk dokumen baru. */
+  async function saveDraft(postImmediately = false): Promise<boolean> {
+    if (busyRef.current) return false;
+    if (branchMismatch) { setMessage('Pilih cabang formulir ini sebelum menyimpan pemakaian.'); return false; }
     if (!form.date || !form.warehouseId || !form.rows.length || !form.purpose.trim() || !form.responsibleName.trim()) {
       setMessage('Isi tanggal, gudang, barang, keperluan, dan penanggung jawab.');
       if (!form.purpose.trim() || !form.responsibleName.trim()) setFormTab('info');
-      return;
+      return false;
     }
     setMessage(''); busyRef.current = true; setBusy(true);
     try {
@@ -196,8 +198,16 @@ export default function ItemUsages() {
       await openDocument(result.id); await loadDocuments();
       if (result.status === 'Posted') await refreshData();
       setForm(emptyForm()); setMessage(response.message || 'Pemakaian berhasil disimpan.');
-    } catch (error: any) { setMessage(error.message); }
+      return true;
+    } catch (error: any) { setMessage(error.message); return false; }
     finally { busyRef.current = false; setBusy(false); }
+  }
+
+  // Ikon Simpan: dokumen baru langsung diposting (atomik di API). Draf lama disimpan dulu,
+  // lalu posting lewat konfirmasi agar memakai revisi terbaru dari dokumen yang dibuka ulang.
+  async function saveAndPost() {
+    if (!form.id) { await saveDraft(true); return; }
+    if (await saveDraft()) setConfirmation('post');
   }
   async function processDocument(action: 'post' | 'cancel' | 'delete') {
     if (!selectedDocument || busyRef.current) return;
@@ -258,9 +268,13 @@ export default function ItemUsages() {
               {document && <><label>Dibuat oleh<input readOnly value={document.createdByName}/></label>{document.postedAt && <label>Diposting pada<input readOnly value={document.postedAt}/></label>}{document.cancellationReason && <label>Alasan pembatalan<textarea readOnly rows={3} value={document.cancellationReason}/></label>}</>}
             </div>}
           </div></div>
-          <div className="usage-footer"><div className="usage-document-actions">{!readOnly ? <><button type="button" className="adjustment-outline" disabled={busy || !canSave || branchMismatch} onClick={() => void saveDraft()}>Simpan Draft</button>{!form.id && hasPermission('item_usage:post') && <button type="button" className="adjustment-primary" disabled={busy || !canSave || branchMismatch} onClick={() => void saveDraft(true)}><Check size={16}/> Simpan &amp; Posting</button>}</> : <>{document?.status === 'Draft' && <>{hasPermission('item_usage:edit') && <button type="button" className="adjustment-outline" disabled={busy} onClick={editDraft}><Pencil size={15}/> Ubah Draft</button>}{hasPermission('item_usage:post') && <button type="button" className="adjustment-primary" disabled={busy} onClick={() => setConfirmation('post')}><Check size={16}/> Posting</button>}</>}</>}</div><span className="usage-row-count">{shown.rows.length} jenis barang</span></div>
+          <div className="usage-footer"><div className="usage-document-actions">{readOnly && document?.status === 'Draft' && hasPermission('item_usage:edit') && <button type="button" className="adjustment-outline" disabled={busy} onClick={editDraft}><Pencil size={15}/> Ubah Draf</button>}</div><span className="usage-row-count">{shown.rows.length} jenis barang</span></div>
         </div>
-        <div className="adjustment-rail"><AccurateFormActionRail save={{ disabled: readOnly || busy || !canSave || branchMismatch, onClick: () => void saveDraft(), title: 'Simpan Draft' }} print={{ disabled: !readOnly, onClick: () => window.print() }} remove={document && ['Draft','Posted'].includes(document.status) && hasPermission('item_usage:delete') ? { disabled: busy, onClick: () => { setReason(''); setConfirmation('delete'); }, title: document.status === 'Posted' ? 'Hapus Pemakaian' : 'Hapus Draft' } : undefined}/></div>
+        <div className="adjustment-rail"><AccurateFormActionRail save={readOnly
+          ? { disabled: busy || document?.status !== 'Draft' || !canPost, onClick: () => setConfirmation('post'), title: 'Posting Pemakaian' }
+          : { disabled: busy || !canSave || branchMismatch || !canPost, onClick: () => void saveAndPost(), title: 'Simpan dan posting',
+            options: [{ label: RAIL_SAVE_LABEL, onSelect: () => void saveAndPost(), disabled: busy || !canSave || branchMismatch || !canPost },
+              { label: RAIL_SAVE_DRAFT_LABEL, onSelect: () => void saveDraft(), disabled: busy || !canSave || branchMismatch }] }} print={{ disabled: !readOnly, onClick: () => window.print() }} remove={document && ['Draft','Posted'].includes(document.status) && hasPermission('item_usage:delete') ? { disabled: busy, onClick: () => { setReason(''); setConfirmation('delete'); }, title: document.status === 'Posted' ? 'Hapus Pemakaian' : 'Hapus Draft' } : undefined}/></div>
       </section>}
     </div>
     {rowDialog && <div className="adjustment-modal-overlay" onKeyDown={e => { if (e.key === 'Escape') setRowDialog(null); }}><section className="adjustment-modal usage-modal" role="dialog" aria-modal="true" aria-labelledby="usage-row-title"><header><h2 id="usage-row-title"><Pencil size={16}/> Rincian Pemakaian Barang</h2><button type="button" aria-label="Tutup rincian barang" onClick={() => setRowDialog(null)}><X size={18}/></button></header><div className="adjustment-modal-content"><div className="adjustment-modal-tabs" role="tablist" aria-label="Rincian pemakaian">{(['items', 'info', 'image'] as const).map((tab, index) => <button type="button" role="tab" aria-selected={rowTab === tab} className={rowTab === tab ? 'active' : ''} key={tab} onClick={() => setRowTab(tab)}>{['Rincian Barang', 'Info Lainnya', 'Gambar'][index]}</button>)}</div>
