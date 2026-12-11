@@ -23,7 +23,7 @@ import { localDateKey } from "../lib/date";
 import ItemSearchOption from "../components/ItemSearchOption";
 import { childTabClass, ui } from "../components/ui/interfaceStandards";
 import IndonesianDateInput from "../components/IndonesianDateInput";
-import AccurateFormActionRail from "../components/AccurateFormActionRail";
+import AccurateFormActionRail, { RAIL_SAVE_DRAFT_LABEL, RAIL_SAVE_LABEL } from "../components/AccurateFormActionRail";
 import "./OpeningStockImport.css";
 import { InventoryDocumentTable, InventoryListToolbar, matchesInventoryPeriod, useInventoryColumns, useInventoryPeriod } from '../components/InventoryList';
 import { flushSync } from 'react-dom';
@@ -806,11 +806,13 @@ export default function OpeningStockImport() {
             </div>
           </div>
           <div className="adjustment-total"><span>{isHpp ? "Selisih Nilai Persediaan" : "Total"}</span><strong>Rp {displayRows.reduce((sum,row)=>sum+(isHpp ? valueChange(row) : Math.abs(row.quantity)*(row.unitCost||0)),0).toLocaleString("id-ID",{maximumFractionDigits:isHpp?2:4})}</strong><small>{isHpp ? "Jumlah stok tidak berubah" : `Total Kuantitas: ${quantityTotal.toLocaleString("id-ID")}`}</small></div>
-          {isHpp && <div className="adjustment-hpp-actions">{!selectedDocument && <button className="adjustment-outline" disabled={saveDisabled} onClick={() => void submit(false)}>Simpan Draft</button>}{selectedDocument?.status === "Posted" && <button className="adjustment-outline" disabled={loading} onClick={() => void processDocument(selectedDocument,"cancel")}>Batalkan Penyesuaian HPP</button>}</div>}
+          {isHpp && <div className="adjustment-hpp-actions">{selectedDocument?.status === "Posted" && <button className="adjustment-outline" disabled={loading} onClick={() => void processDocument(selectedDocument,"cancel")}>Batalkan Penyesuaian HPP</button>}</div>}
         </div>
         <div className="adjustment-rail">
           <AccurateFormActionRail
-            save={{disabled:!!selectedDocument || saveDisabled,onClick:() => void submit(true),title:"Simpan"}}
+            save={{disabled:!!selectedDocument || saveDisabled,onClick:() => void submit(true),title:"Simpan",
+              // Hanya Penyesuaian HPP baru yang punya draf; lainnya panah nonaktif.
+              options:isHpp && !selectedDocument ? [{label:RAIL_SAVE_LABEL,onSelect:() => void submit(true),disabled:saveDisabled},{label:RAIL_SAVE_DRAFT_LABEL,onSelect:() => void submit(false),disabled:saveDisabled}] : undefined}}
             print={{onClick:() => window.print(),title:"Cetak"}}
             attachment={{disabled:true,title:"Lampiran"}}
             more={{disabled:true,title:"Pilihan lainnya"}}

@@ -1340,3 +1340,10 @@ test('rail aksi memakai split button sungguhan dengan menu', () => {
   assert.match(rail, /RAIL_SAVE_DRAFT_LABEL = 'Simpan Draf'/);
   assert.match(rail, /options=\{save\.options\}/);
 });
+
+test('rail penyesuaian HPP menawarkan Simpan Draf lewat panah', () => {
+  const page = source('src/pages/OpeningStockImport.tsx');
+  assert.match(page, /onSelect:\(\) => void submit\(false\)/);
+  assert.match(page, /isHpp && !selectedDocument \?/);
+  assert.doesNotMatch(page, />Simpan Draft</);
+});
