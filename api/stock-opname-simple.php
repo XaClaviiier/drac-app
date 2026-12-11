@@ -27,6 +27,10 @@ $simpleAudit=static function(PDO $pdo,string $id,string $number,string $actorId,
         ->execute([$id,$number,$actorId,$action,json_encode($snapshot,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE)]);
 };
 
+// Selisih opname dicatat ke GL lewat penyesuaian terkait: Persediaan lawan
+// Beban Selisih Stok. Nilai memakai HPP yang sama dengan mutasi stoknya.
+require_once __DIR__.'/stock-opname-journal.php';
+
 $pdo->beginTransaction();
 try{
     lockInventoryMutation($pdo);
@@ -156,6 +160,8 @@ try{
             $adjustment=$pdo->prepare('SELECT * FROM stock_adjustments WHERE id=? FOR UPDATE');$adjustment->execute([$adjustmentId]);$oldAdjustment=$adjustment->fetch();
             if(!$oldAdjustment||$oldAdjustment['status']!=='Posted'||$oldAdjustment['adjustment_type']!=='stock_opname')throw new DomainException('Penyesuaian terhubung tidak konsisten.',409);
             $before['adjustment']=$oldAdjustment;
+            // Jurnal lama dibuang; simpan ulang memposting jurnal baru sesuai selisih terbaru.
+            deleteOperationalJournal($pdo,'stock_adjustment',(string)$adjustmentId,'ADJUSTMENT');
             $pdo->prepare('DELETE FROM stock_adjustment_items WHERE adjustment_id=?')->execute([$adjustmentId]);
         }
         $before['movements']=$oldMovements;
@@ -210,12 +216,16 @@ try{
             $pdo->prepare("INSERT INTO stock_adjustments(id,adjustment_number,adjustment_type,adjustment_date,status,notes,created_by,posted_by,posted_at) VALUES(?,?,'stock_opname',?,'Posted',?,?,?,NOW())")
                 ->execute([$adjustmentId,$adjustmentNumber,$date,'Otomatis dari '.$number,$actor['id'],$actor['id']]);
         }else $pdo->prepare('UPDATE stock_adjustments SET posted_by=?,posted_at=NOW() WHERE id=?')->execute([$actor['id'],$adjustmentId]);
+        $journalValues=[];
         foreach($different as $line){
             $variance=$line['variance'];
-            $pdo->prepare('INSERT INTO stock_adjustment_items(adjustment_id,item_id,warehouse_id,item_code,item_name,unit,quantity,target_quantity,stock_before) VALUES(?,?,?,?,?,?,?,?,?)')
-                ->execute([$adjustmentId,$line['item_id'],$warehouseId,$line['item_code'],$line['item_name'],$line['unit'],$variance,$line['final_quantity'],$line['system_quantity']]);
-            recordStockMovement($pdo,$line['item_id'],$variance<0?$warehouseId:null,$variance>0?$warehouseId:null,abs($variance),'adjustment','stock_opname',$resultId,$resultNumber,'Penyesuaian '.$adjustmentNumber.' dari '.$number,(string)$actor['id'],$date.' 23:59:59');
+            $unitCost=max(0.0,estimateInventoryUnitCost($pdo,(string)$line['item_id'],$warehouseId,$date));
+            $pdo->prepare('INSERT INTO stock_adjustment_items(adjustment_id,item_id,warehouse_id,item_code,item_name,unit,quantity,unit_cost,target_quantity,stock_before) VALUES(?,?,?,?,?,?,?,?,?,?)')
+                ->execute([$adjustmentId,$line['item_id'],$warehouseId,$line['item_code'],$line['item_name'],$line['unit'],$variance,$unitCost,$line['final_quantity'],$line['system_quantity']]);
+            recordStockMovement($pdo,$line['item_id'],$variance<0?$warehouseId:null,$variance>0?$warehouseId:null,abs($variance),'adjustment','stock_opname',$resultId,$resultNumber,'Penyesuaian '.$adjustmentNumber.' dari '.$number,(string)$actor['id'],$date.' 23:59:59',null,null,null,$unitCost);
+            $journalValues[]=$variance*$unitCost;
         }
+        postStockOpnameVarianceJournal($pdo,$branchId,(string)$adjustmentId,(string)$adjustmentNumber,(string)$number,$date,$journalValues,(string)$actor['id']);
     }else{
         $pdo->prepare('UPDATE stock_count_results SET adjustment_id=NULL,adjustment_number=NULL WHERE id=?')->execute([$resultId]);
         if($adjustmentId)$pdo->prepare('DELETE FROM stock_adjustments WHERE id=?')->execute([$adjustmentId]);
