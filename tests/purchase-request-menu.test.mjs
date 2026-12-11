@@ -19,8 +19,8 @@ test('tab titles exist for the request pages and the reorder report', () => {
 });
 
 test('request routes are guarded by request:view', () => {
-  assert.match(app, /path="requests" element=\{protectedPage\('request:view', <PurchaseRequests \/>\)\}/);
-  assert.match(app, /path="requests\/:id" element=\{protectedPage\('request:view', <PurchaseRequestDetail \/>\)\}/);
+  assert.match(app, /path="requests" element=\{protectedPage\('request:view', <OrderBarangWorkspace \/>\)\}/);
+  assert.match(app, /path="requests\/:id" element=\{protectedPage\('request:view', <LegacyOrderBarangRedirect \/>\)\}/);
 });
 
 test('the share dialog can be reused for other documents than goods receipts', () => {

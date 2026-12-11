@@ -1,0 +1,15 @@
+/* Order Barang: daftar dan editor. Warna mengikuti token tabel inventori yang sudah ada. */
+.order-barang-table { width:100%; min-width:760px; font-size:13px; }
+.order-barang-table tbody tr { cursor:pointer; }
+.order-barang-table tbody tr:nth-child(even) { background:#f8fafc; }
+.order-barang-table tbody tr:hover { background:#eaf3ff; }
+.order-barang-table tbody tr:focus-visible { outline:2px solid #2563eb; outline-offset:-2px; }
+.order-barang-number { color:#1d4ed8; white-space:nowrap; }
+.order-barang-notes { max-width:320px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+
+.order-barang-status { display:inline-block; border-radius:4px; padding:2px 8px; font-size:12px; font-weight:600; white-space:nowrap; }
+.order-barang-status--draft { background:#f1f5f9; color:#334155; }
+.order-barang-status--submitted { background:#fef3c7; color:#92400e; }
+.order-barang-status--partial { background:#dbeafe; color:#1e40af; }
+.order-barang-status--received { background:#d1fae5; color:#065f46; }
+.order-barang-status--cancelled { background:#fee2e2; color:#b91c1c; }

@@ -742,6 +742,7 @@ export default function Layout() {
           ?.receiptNumber || "Detail Penerimaan"
       );
     }
+    if (location.pathname === "/requests/new") return "Order Barang Baru";
     if (location.pathname.startsWith("/requests/")) return "Detail Order Barang";
     return (
       pageTitles[location.pathname] ||
