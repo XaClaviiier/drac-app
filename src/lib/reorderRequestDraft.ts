@@ -47,5 +47,5 @@ export function orderSummary(lines: SelectableLine[], edited: Record<string, str
 
 export function selectionHintText(selection: SelectionBranch): string {
   if (selection.ok) return '';
-  return selection.reason === 'empty' ? 'Centang barang yang akan dipesan.' : 'Pilih barang dari satu cabang saja untuk satu Purchase Order.';
+  return selection.reason === 'empty' ? 'Isi jumlah pesan pada barang yang akan dipesan.' : 'Pilih barang dari satu cabang saja untuk satu Purchase Order.';
 }

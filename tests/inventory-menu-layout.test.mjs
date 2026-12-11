@@ -31,7 +31,7 @@ test('menu Persediaan memakai grid kotak enam kolom model Accurate', () => {
 
 test('menu Persediaan berisi transaksi dan master; laporan berada di Daftar Laporan', () => {
   const inventory = sectionBetween(layout, 'id: "inventory"', 'id: "reports"');
-  for (const label of ['Penerimaan Barang', 'Transfer Antar Gudang', 'Penyesuaian Stok', 'Stok Opname', 'Permintaan Barang']) {
+  for (const label of ['Penerimaan Barang', 'Transfer Antar Gudang', 'Penyesuaian Stok', 'Stok Opname', 'Purchase Order']) {
     assert.match(inventory, new RegExp(`label: "${label}"[\\s\\S]*?tone: "green"`), label);
   }
   for (const label of ['Barang & Jasa', 'Gudang', 'Kategori Barang', 'Merek Barang']) {
@@ -67,7 +67,7 @@ test('ikon Persediaan profesional tetap mengikuti route dan permission yang ada'
       `${label} -> ${path} (${permission})`,
     );
   }
-  assert.match(inventory, /label: "Permintaan Barang", path: "\/requests", icon: FilePlus2, perm: "request:view", tone: "green"/);
+  assert.match(inventory, /label: "Purchase Order", path: "\/requests", icon: FilePlus2, perm: "request:view", tone: "green"/);
   assert.match(layout, /const items = group\.items\.filter\(canAccessDesktopItem\)/);
   assert.match(layout, /disabled=\{!available\}/);
 });
