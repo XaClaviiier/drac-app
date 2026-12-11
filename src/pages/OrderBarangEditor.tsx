@@ -145,9 +145,9 @@ function OrderBarangView() {
         {error && <p role="alert" className="order-barang-error">{error}</p>}
         <div className="order-barang-header">
           <label><span>Cabang</span><input readOnly value={order.branchName}/></label>
-          <label><span>Tanggal</span><input readOnly value={dateLabel(order.requestedAt.slice(0, 10))}/></label>
+          <label className="order-barang-header-date"><span>Tanggal</span><input readOnly value={dateLabel(order.requestedAt.slice(0, 10))}/></label>
           <label><span>Diminta Oleh</span><input readOnly value={order.requestedByName || '—'}/></label>
-          <label><span>Catatan</span><input readOnly={!editable} value={notes} maxLength={255} onChange={event => setNotes(event.target.value)}/></label>
+          <label className="order-barang-header-notes"><span>Keterangan</span><textarea className="receipt-notes-field" readOnly={!editable} value={notes} maxLength={255} rows={3} placeholder="Keterangan (opsional)" onChange={event => setNotes(event.target.value)}/></label>
         </div>
         <OrderBarangLines lines={editable ? lines : savedLines} onChange={editable ? setLines : undefined} showProgress={order.status !== 'draft'} disabled={busy}/>
         {order.status === 'closed' && <section className="order-barang-closed" aria-labelledby="order-barang-closed-title">
@@ -242,12 +242,12 @@ function NewOrderBarang() {
         {fromShortage && <p role="status" className="goods-receipt-order-banner">Dari Stok Kurang · jumlah terisi saran pesan atau isian Anda. Ubah atau tambah barang sebelum menyimpan.</p>}
         <div className="order-barang-header">
           <label><span>Cabang</span><input readOnly value={branchName}/></label>
-          <label><span>Tanggal</span><input readOnly value={dateLabel(localDateKey())}/></label>
+          <label className="order-barang-header-date"><span>Tanggal</span><input readOnly value={dateLabel(localDateKey())}/></label>
           <label><span>Diminta Oleh</span><select disabled={disabled} value={requestedById} onChange={event => setRequestedById(event.target.value)}>
             {!requesters.some(user => user.id === requestedById) && <option value={requestedById}>{currentUser?.name || 'Akun ini'}</option>}
             {requesters.map(user => <option key={user.id} value={user.id}>{user.name}</option>)}
           </select></label>
-          <label><span>Catatan</span><input disabled={disabled} value={notes} maxLength={255} placeholder="Opsional" onChange={event => setNotes(event.target.value)}/></label>
+          <label className="order-barang-header-notes"><span>Keterangan</span><textarea className="receipt-notes-field" disabled={disabled} value={notes} maxLength={255} rows={3} placeholder="Keterangan (opsional)" onChange={event => setNotes(event.target.value)}/></label>
         </div>
         <OrderBarangLines lines={lines} onChange={branchChosen ? setLines : undefined} disabled={saving}/>
         {saveError && <p role="alert" className="order-barang-error">{saveError}</p>}

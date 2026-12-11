@@ -42,6 +42,22 @@ test('the new-order page has its own window title', () => {
   assert.match(layout, /if \(location\.pathname === "\/requests\/new"\) return "Order Barang Baru";\s*if \(location\.pathname\.startsWith\("\/requests\/"\)\) return "Detail Order Barang";/);
 });
 
+test('the top workspace tab stays "Order Barang" on new and view pages', () => {
+  const layout = read('src/components/Layout.tsx');
+  assert.ok(layout.includes('path === "/receipts" ? "Penerimaan Barang" : path === "/requests" ? "Order Barang" : getPageTitle()'));
+});
+
+test('form header matches Terima Barang: Tanggal and a Keterangan note box in the right column', () => {
+  const editor = read('src/pages/OrderBarangEditor.tsx');
+  const css = read('src/pages/OrderBarang.css');
+  assert.equal((editor.match(/className="order-barang-header-date"/g) || []).length, 2, 'Tanggal in right column, both forms');
+  assert.equal((editor.match(/className="order-barang-header-notes"/g) || []).length, 2, 'Keterangan in right column, both forms');
+  assert.equal((editor.match(/<textarea[^>]*className="receipt-notes-field"/g) || []).length, 2, 'yellow note box like Terima Barang');
+  assert.equal((editor.match(/placeholder="Keterangan \(opsional\)"/g) || []).length, 2);
+  assert.ok(!editor.includes('<span>Catatan</span>'), 'header label is Keterangan');
+  assert.match(css, /\.order-barang-header-notes \{[^}]*grid-row:2 \/ span 2/);
+});
+
 test('new Order Barang is a blank form like Terima Barang, saved from the standard rail', () => {
   const editor = read('src/pages/OrderBarangEditor.tsx');
   for (const text of ['<AccurateFormActionRail', "save('submitted')", 'RAIL_SAVE_DRAFT_LABEL', '<OrderBarangLines', 'orderRequestItems(', "navigate('/requests/view/'", 'Pilih satu cabang di bagian atas untuk membuat Order Barang.', 'Diminta Oleh', "api.create('purchase-requests'"]) {
