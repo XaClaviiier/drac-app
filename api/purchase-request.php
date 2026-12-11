@@ -59,6 +59,24 @@ function purchaseRequestInitialStatus(mixed $raw): string {
     return $status;
 }
 
+/**
+ * Peminta PO: kosong berarti akun yang membuat. Selain itu harus akun aktif yang bertugas
+ * di cabang PO (cabang utama atau akses cabang), atau pemilik.
+ */
+function purchaseRequestRequesterId(PDO $pdo, mixed $raw, string $actorId, string $branchId): string {
+    $requesterId = trim((string)($raw ?? ''));
+    if ($requesterId === '') return $actorId;
+    $stmt = $pdo->prepare('SELECT id,branch_id,is_active,is_owner FROM users WHERE id=? LIMIT 1');
+    $stmt->execute([$requesterId]);
+    $user = $stmt->fetch();
+    if (!$user || !(bool)$user['is_active']) throw new InvalidArgumentException('Peminta tidak valid');
+    if ((bool)$user['is_owner'] || (string)($user['branch_id'] ?? '') === $branchId) return (string)$user['id'];
+    $access = $pdo->prepare('SELECT 1 FROM user_branch_access WHERE user_id=? AND branch_id=? LIMIT 1');
+    $access->execute([$requesterId, $branchId]);
+    if (!$access->fetchColumn()) throw new InvalidArgumentException('Peminta tidak bertugas di cabang ini');
+    return (string)$user['id'];
+}
+
 function purchaseRequestTransitionAllowed(string $from, string $to): bool {
     return in_array($to, PURCHASE_REQUEST_TRANSITIONS[$from] ?? [], true);
 }

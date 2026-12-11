@@ -93,4 +93,17 @@ check($nine['status'] === 'ordered' && $nine['ordered_by'] === 'U1' && $nine['or
 insertPurchaseRequest($pdo, ['id' => 'R10', 'requestNumber' => 'PO-D-202612-0010', 'branchId' => 'A', 'supplierId' => null, 'notes' => '', 'requestedBy' => 'U1', 'status' => 'submitted'], $items);
 check($pdo->query("SELECT status FROM purchase_requests WHERE id='R10'")->fetchColumn() === 'submitted', 'insert dengan status submitted');
 
+// Peminta: akun aktif yang bertugas di cabang PO (pemilik boleh di semua cabang).
+$pdo->exec('ALTER TABLE users ADD COLUMN branch_id TEXT');
+$pdo->exec('ALTER TABLE users ADD COLUMN is_active INTEGER DEFAULT 1');
+$pdo->exec('ALTER TABLE users ADD COLUMN is_owner INTEGER DEFAULT 0');
+$pdo->exec('CREATE TABLE user_branch_access(user_id TEXT, branch_id TEXT)');
+$pdo->exec("INSERT INTO users(id,name,branch_id,is_active,is_owner) VALUES ('T1','Teknisi A','A',1,0),('T2','Teknisi B','B',1,0),('T3','Nonaktif','A',0,0),('O1','Pemilik',NULL,1,1),('T4','Akses A','B',1,0)");
+$pdo->exec("INSERT INTO user_branch_access VALUES ('T4','A')");
+check(purchaseRequestRequesterId($pdo, '', 'T1', 'A') === 'T1', 'peminta kosong = akun yang membuat');
+check(purchaseRequestRequesterId($pdo, 'T1', 'O1', 'A') === 'T1', 'teknisi cabang A boleh jadi peminta PO cabang A');
+check(purchaseRequestRequesterId($pdo, 'O1', 'T1', 'A') === 'O1', 'pemilik boleh di semua cabang');
+check(purchaseRequestRequesterId($pdo, 'T4', 'T1', 'A') === 'T4', 'akses cabang tambahan dihitung');
+foreach (['T2', 'T3', 'XX'] as $bad) check(throwsClass(fn() => purchaseRequestRequesterId($pdo, $bad, 'T1', 'A')) === 'InvalidArgumentException', "peminta $bad ditolak untuk cabang A");
+
 echo json_encode(['success' => true, 'checks' => $checks]);

@@ -70,4 +70,4 @@
 .reorder-order-bar select,.reorder-order-bar input { height:36px; min-width:180px; padding:0 8px; border:1px solid #94a3b8; border-radius:4px; background:#fff; }
 .reorder-order-action { display:flex; align-items:center; gap:8px; font-size:12px; font-weight:600; color:#1d4ed8; }
 [data-reorder-order-bar] [role=menu]{right:0;left:auto;top:auto;bottom:calc(100% + 4px);margin:0}
-@media(max-width:640px){.reorder-order-bar{display:grid;grid-template-columns:1fr auto;gap:8px;padding:8px}.reorder-order-summary{grid-column:1;grid-row:1;margin:0}.reorder-order-action{grid-column:2;grid-row:1}.reorder-supplier{grid-column:1 / -1}.reorder-notes{display:none !important}.reorder-order-bar select{min-width:0;width:100%}}
+@media(max-width:640px){.reorder-order-bar{display:grid;grid-template-columns:1fr auto;gap:8px;padding:8px}.reorder-order-summary{grid-column:1;grid-row:1;margin:0}.reorder-order-action{grid-column:2;grid-row:1}.reorder-requester{grid-column:1 / -1}.reorder-notes{display:none !important}.reorder-order-bar select{min-width:0;width:100%}}

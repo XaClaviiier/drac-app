@@ -81,6 +81,7 @@ try {
             $branchId = trim((string)($input['branchId'] ?? ''));
             assertAccessibleBranch($pdo, $actor, $branchId);
             assertActiveBranch($pdo, $branchId);
+            $requesterId = purchaseRequestRequesterId($pdo, $input['requestedById'] ?? '', (string)($actor['id'] ?? ''), $branchId);
             $pdo->beginTransaction();
             $items = parsePurchaseRequestItems($pdo, $input['items'] ?? null);
             $supplierId = $cleanSupplier($pdo, $input['supplierId'] ?? '');
@@ -90,7 +91,7 @@ try {
             $requestId = generateId();
             $number = nextPurchaseRequestNumber($pdo, $branchId, (string)$branch->fetchColumn(), date('Ym'));
             insertPurchaseRequest($pdo, ['id' => $requestId, 'requestNumber' => $number, 'branchId' => $branchId, 'supplierId' => $supplierId,
-                'notes' => $notes, 'requestedBy' => $actor['id'] ?? null, 'status' => $initialStatus], $items);
+                'notes' => $notes, 'requestedBy' => $requesterId, 'status' => $initialStatus], $items);
             $pdo->commit();
             $createdMessage = ['draft' => 'Purchase Order disimpan sebagai Draf', 'submitted' => 'Purchase Order diajukan', 'ordered' => 'Purchase Order dipesan'][$initialStatus];
             respondSuccess(['id' => $requestId, 'requestNumber' => $number, 'status' => $initialStatus], $createdMessage);

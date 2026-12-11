@@ -22,3 +22,9 @@ test('stock balances mark whether the warehouse ever recorded the item', () => {
   assert.ok(reports.includes("'hasStockRecord' => $stock !== []"));
   assert.ok(reports.includes("'received' => inventoryInboundReport("));
 });
+
+test('the endpoint records the chosen requester instead of always the actor', () => {
+  const endpoint = readFileSync('api/endpoints/purchase-requests.php', 'utf8');
+  assert.ok(endpoint.includes("purchaseRequestRequesterId($pdo, $input['requestedById'] ?? '', (string)($actor['id'] ?? ''), $branchId)"));
+  assert.ok(endpoint.includes("'requestedBy' => $requesterId"));
+});

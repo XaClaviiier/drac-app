@@ -31,8 +31,16 @@ test('the order bar creates a submitted Purchase Order, offers draft and order, 
   assert.match(page, /<AccurateActionRailButton[^>]*title="Buat Purchase Order"[^>]*tone="primary"/);
   assert.match(page, /onClick=\{\(\) => (void )?process\('submitted'\)\}/);
   assert.match(page, /label: 'Simpan Draf'[^}]*process\('draft'\)/);
-  assert.match(page, /hasPermission\('request:order'\)[\s\S]*label: 'Pesan ke Supplier'[^}]*process\('ordered'\)[^}]*disabled: !supplierId/);
   assert.match(page, /api\.create\('purchase-requests', \{[^}]*status/);
   assert.match(page, /if \(saving\) return/);
   assert.match(css, /\[data-reorder-order-bar\] \[role=menu\]\{[^}]*bottom:calc\(100% \+ 4px\)/);
+});
+
+test('the order bar works like Terima Barang: no prices, no supplier, records who asked', () => {
+  assert.doesNotMatch(page, /reportMoney|Estimasi|Est\. /);
+  assert.doesNotMatch(page, /Supplier/);
+  assert.doesNotMatch(page, /Pesan ke Supplier/);
+  assert.match(page, /Diminta Oleh/);
+  assert.match(page, /requestedById/);
+  assert.match(page, /api\.create\('purchase-requests', \{[^}]*requestedById/);
 });
