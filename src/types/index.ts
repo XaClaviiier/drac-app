@@ -260,7 +260,7 @@ export interface ItemProductType {
 }
 
 /** 'ordered' hanya data lama (dulu "Dipesan"); diperlakukan sama dengan Diajukan. */
-export type PurchaseRequestStatus = 'draft' | 'submitted' | 'ordered' | 'partial' | 'received' | 'cancelled';
+export type PurchaseRequestStatus = 'draft' | 'submitted' | 'ordered' | 'partial' | 'received' | 'closed' | 'cancelled';
 
 export interface PurchaseRequestItem {
   id: string;
@@ -298,6 +298,8 @@ export interface PurchaseRequest {
   orderedByName: string | null;
   orderedAt: string | null;
   closedAt: string | null;
+  /** Keterangan saat order yang diterima sebagian ditutup (barang tidak tersedia). */
+  closeNote?: string | null;
   items: PurchaseRequestItem[];
   /** Hanya pada GET satu order: penerimaan yang tertaut, terbaru dulu. */
   receipts?: PurchaseRequestReceipt[];

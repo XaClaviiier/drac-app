@@ -10,7 +10,7 @@ import './InventoryReports.css';
 import './OrderBarang.css';
 
 // Status lama "ordered" ditampilkan dan difilter sebagai Diajukan.
-const STATUS_FILTERS: Array<[PurchaseRequestStatus, string]> = [['draft', 'Draf'], ['submitted', 'Diajukan'], ['partial', 'Diterima Sebagian'], ['received', 'Diterima'], ['cancelled', 'Dibatalkan']];
+const STATUS_FILTERS: Array<[PurchaseRequestStatus, string]> = [['draft', 'Draf'], ['submitted', 'Diajukan'], ['partial', 'Diterima Sebagian'], ['received', 'Diterima'], ['closed', 'Ditutup'], ['cancelled', 'Dibatalkan']];
 const statusGroup = (status: PurchaseRequestStatus): PurchaseRequestStatus => status === 'ordered' ? 'submitted' : status;
 
 const dateLabel = (timestamp: string) => timestamp.slice(0, 10).split('-').reverse().join('/');

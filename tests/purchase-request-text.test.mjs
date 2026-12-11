@@ -44,16 +44,17 @@ test('share text omits absent supplier and notes, and survives an empty item lis
   assert.equal(lines.at(-1), 'Total: 0 barang');
 });
 
-test('status labels: legacy ordered reads as Diajukan, partial as Diterima Sebagian', () => {
-  assert.deepEqual(purchaseRequestStatusLabels, { draft: 'Draf', submitted: 'Diajukan', ordered: 'Diajukan', partial: 'Diterima Sebagian', received: 'Diterima', cancelled: 'Dibatalkan' });
+test('status labels: legacy ordered reads as Diajukan, partial as Diterima Sebagian, closed as Ditutup', () => {
+  assert.deepEqual(purchaseRequestStatusLabels, { draft: 'Draf', submitted: 'Diajukan', ordered: 'Diajukan', partial: 'Diterima Sebagian', received: 'Diterima', closed: 'Ditutup', cancelled: 'Dibatalkan' });
 });
 
-test('available transitions: only submit a draft or cancel an order without receipts', () => {
+test('available transitions: submit a draft, cancel an order without receipts, close a partial one', () => {
   assert.deepEqual(availableTransitions('draft'), ['submitted', 'cancelled']);
   assert.deepEqual(availableTransitions('submitted'), ['cancelled']);
   assert.deepEqual(availableTransitions('ordered'), ['cancelled']);
-  assert.deepEqual(availableTransitions('partial'), []);
+  assert.deepEqual(availableTransitions('partial'), ['closed']);
   assert.deepEqual(availableTransitions('received'), []);
+  assert.deepEqual(availableTransitions('closed'), []);
   assert.deepEqual(availableTransitions('cancelled'), []);
 });
 
@@ -65,4 +66,16 @@ test('the TypeScript transition table matches the PHP one', () => {
     fromPhp[from] = [...targets.matchAll(/'(\w+)'/g)].map(match => match[1]);
   }
   assert.deepEqual(PURCHASE_REQUEST_TRANSITIONS, fromPhp);
+});
+
+test('share text of a closed order lists the short items and the close note', () => {
+  const closed = { ...request, status: 'closed', closeNote: 'Freon kosong di supplier', items: [
+    { ...request.items[0], quantity: 5, receivedQuantity: 5, remainingQuantity: 0 },
+    { ...request.items[0], id: 'L9', code: 'K-2', name: 'Freon', unit: 'KG', quantity: 3, receivedQuantity: 1, remainingQuantity: 2 },
+  ] };
+  const lines = formatPurchaseRequestText(closed).split('\n');
+  assert.ok(lines.includes('Status: Ditutup'));
+  assert.ok(lines.includes('Barang kurang: K-2 · Freon 2 KG'));
+  assert.ok(lines.includes('Keterangan tutup: Freon kosong di supplier'));
+  assert.equal(formatPurchaseRequestText(request).includes('Barang kurang'), false);
 });

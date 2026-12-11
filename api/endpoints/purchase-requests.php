@@ -55,10 +55,15 @@ try {
             $input = getInput();
             if ($id && $action === 'status') {
                 $newStatus = trim((string)($input['status'] ?? ''));
-                if (!in_array($newStatus, ['submitted', 'cancelled'], true)) throw new DomainException('Status tidak dapat diubah manual', 422);
+                if (!in_array($newStatus, ['submitted', 'cancelled', 'closed'], true)) throw new DomainException('Status tidak dapat diubah manual', 422);
                 $pdo->beginTransaction();
                 $request = $findRequest($pdo, (string)$id, $accessibleBranchIds, true);
                 if (!$request) throw new DomainException('Order Barang tidak ditemukan', 404);
+                if ($newStatus === 'closed') {
+                    closePurchaseRequest($pdo, (string)$id, (string)($input['note'] ?? ''));
+                    $pdo->commit();
+                    respondSuccess(['id' => (string)$id, 'status' => 'closed'], 'Order Barang ditutup');
+                }
                 if (!purchaseRequestTransitionAllowed((string)$request['status'], $newStatus)) {
                     throw new DomainException('Status tidak dapat diubah dari ' . $request['status'] . ' ke ' . $newStatus, 409);
                 }

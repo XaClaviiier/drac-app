@@ -37,7 +37,7 @@ function OrderBarangView() {
   const { id = '' } = useParams();
   const { currentBranchId, hasPermission, data } = useApp();
   const { renderTabs, rememberDocument, closeDocument, refreshList } = useOrderBarangSession();
-  const { askAccurateConfirmation, accurateDialogs } = useAccurateDialogs();
+  const { askAccurateConfirmation, askAccurateText, accurateDialogs } = useAccurateDialogs();
   const navigate = useNavigate();
   const [order, setOrder] = useState<PurchaseRequest | null>(null);
   const [loading, setLoading] = useState(true);
@@ -67,6 +67,11 @@ function OrderBarangView() {
 
   const editable = order.status === 'draft' && hasPermission('request:edit');
   const cancellable = hasPermission('request:edit') && availableTransitions(order.status).includes('cancelled');
+  const closable = hasPermission('request:edit') && availableTransitions(order.status).includes('closed');
+  const shortItems = order.items.flatMap(item => {
+    const short = item.remainingQuantity ?? Math.max(0, item.quantity - item.receivedQuantity);
+    return short > 0 ? [{ id: item.id, label: `${item.name} ${reportNumber(short)} ${item.unit}` }] : [];
+  });
   const receivable = RECEIVABLE.includes(order.status) && hasPermission('receipt:create') && currentBranchId === order.branchId;
   const receiveHint = !RECEIVABLE.includes(order.status) ? 'Order ini tidak sedang menunggu barang.'
     : currentBranchId !== order.branchId ? `Pilih cabang ${order.branchName} di bagian atas untuk menerima barang.` : '';
@@ -87,16 +92,27 @@ function OrderBarangView() {
     return true;
   };
   const save = async () => { if (await saveDraft()) { setNotice('Perubahan disimpan.'); refreshList(); await load(); } };
-  const changeStatus = async (next: PurchaseRequestStatus, message: string) => {
+  const changeStatus = async (body: { status: PurchaseRequestStatus; note?: string }, message: string) => {
     setBusy(true); setError(''); setNotice('');
-    const response = await api.create(`purchase-requests/${encodeURIComponent(order.id)}/status`, { status: next });
+    const response = await api.create(`purchase-requests/${encodeURIComponent(order.id)}/status`, body);
     setBusy(false);
     if (response.success) { setNotice(message); refreshList(); await load(); } else setError(response.message || 'Status gagal diperbarui.');
   };
-  const submit = async () => { if (!dirty || await saveDraft()) await changeStatus('submitted', 'Order Barang diajukan.'); };
+  const submit = async () => { if (!dirty || await saveDraft()) await changeStatus({ status: 'submitted' }, 'Order Barang diajukan.'); };
   const cancel = async () => {
     if (!await askAccurateConfirmation({ title: 'Batalkan Order Barang', message: `Batalkan ${order.requestNumber}? Order yang dibatalkan tidak bisa diajukan lagi.`, confirmLabel: 'Batalkan Order', destructive: true })) return;
-    await changeStatus('cancelled', 'Order Barang dibatalkan.');
+    await changeStatus({ status: 'cancelled' }, 'Order Barang dibatalkan.');
+  };
+  const closeOrder = async () => {
+    const note = await askAccurateText({
+      title: `Tutup ${order.requestNumber}?`,
+      message: `Sisa barang tidak dinanti lagi dan tidak dihitung Sudah Dipesan. Barang kurang: ${shortItems.map(item => item.label).join(', ')}.`,
+      label: 'Keterangan barang yang kurang',
+      placeholder: 'Contoh: Freon R134a kosong, belum ada stok',
+      confirmLabel: 'Tutup Order',
+    });
+    if (!note) return;
+    await changeStatus({ status: 'closed', note }, 'Order Barang ditutup.');
   };
   const remove = async () => {
     if (!await askAccurateConfirmation({ title: `Hapus draf ${order.requestNumber}?`, message: 'Draf dan daftar barangnya akan dihapus.', confirmLabel: 'Hapus draf', destructive: true })) return;
@@ -114,6 +130,7 @@ function OrderBarangView() {
   const moreOptions = [
     { label: 'Terima Barang', onSelect: startReceipt, disabled: !receivable || busy },
     { label: 'Batalkan Order', onSelect: () => void cancel(), disabled: !cancellable || busy },
+    { label: 'Tutup Order', onSelect: () => void closeOrder(), disabled: !closable || busy },
     { label: 'Salin teks', onSelect: () => void copyText() },
   ];
   const receipts = order.receipts ?? [];
@@ -160,6 +177,11 @@ function OrderBarangView() {
             </tbody>
           </table>
         </div>
+        {order.status === 'closed' && <section className="order-barang-closed" aria-labelledby="order-barang-closed-title">
+          <h2 id="order-barang-closed-title">Ditutup{order.closedAt ? ` ${dateLabel(order.closedAt.slice(0, 10))}` : ''}</h2>
+          <p>{order.closeNote || 'Tanpa keterangan.'}</p>
+          {shortItems.length > 0 && <p>Barang kurang: {shortItems.map(item => item.label).join(', ')}</p>}
+        </section>}
         <section className="order-barang-receipts" aria-labelledby="order-barang-receipts-title">
           <h2 id="order-barang-receipts-title">Penerimaan Barang</h2>
           {receipts.length ? <ul>{receipts.map(receipt => <li key={receipt.id}>
@@ -179,7 +201,9 @@ function OrderBarangView() {
             <button type="button" disabled={busy} onClick={() => void save()}>Simpan</button>
           </> : receivable ? <>
             <button type="button" disabled={busy} onClick={startReceipt}>Terima Barang</button>
-            <button type="button" disabled={busy || !cancellable} onClick={() => void cancel()}>Batalkan</button>
+            {closable
+              ? <button type="button" disabled={busy} onClick={() => void closeOrder()}>Tutup Order</button>
+              : <button type="button" disabled={busy || !cancellable} onClick={() => void cancel()}>Batalkan</button>}
           </> : <>
             <button type="button" onClick={() => window.print()}>Cetak</button>
             <button type="button" onClick={() => void copyText()}>Salin teks</button>

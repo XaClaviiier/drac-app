@@ -6,12 +6,14 @@ const PURCHASE_REQUEST_MAX_QUANTITY = 1000000;
 const PURCHASE_REQUEST_MAX_ITEMS = 200;
 // Transisi manual. Diterima Sebagian dan Diterima hanya diturunkan dari penerimaan barang.
 // 'ordered' adalah status lama (dulu "Dipesan"): masih terbuka, hanya bisa dibatalkan.
+// Diterima Sebagian boleh ditutup (barang tidak tersedia) dengan keterangan; sisanya tidak lagi dinanti.
 const PURCHASE_REQUEST_TRANSITIONS = [
     'draft' => ['submitted', 'cancelled'],
     'submitted' => ['cancelled'],
     'ordered' => ['cancelled'],
-    'partial' => [],
+    'partial' => ['closed'],
     'received' => [],
+    'closed' => [],
     'cancelled' => [],
 ];
 const PURCHASE_REQUEST_OPEN_STATUSES = ['submitted', 'ordered', 'partial'];
@@ -176,7 +178,7 @@ function fetchPurchaseRequests(PDO $pdo, array $branchIds, array $filters = [], 
     if (!empty($filters['status'])) { $where[] = 'r.status=?'; $params[] = (string)$filters['status']; }
     if (!empty($filters['branchId'])) { $where[] = 'r.branch_id=?'; $params[] = (string)$filters['branchId']; }
     $stmt = $pdo->prepare("SELECT r.id,r.request_number,r.branch_id,b.name AS branch_name,r.supplier_id,s.name AS supplier_name,r.status,r.notes,
-            r.requested_by,u.name AS requested_by_name,r.requested_at,r.ordered_by,ou.name AS ordered_by_name,r.ordered_at,r.closed_at
+            r.requested_by,u.name AS requested_by_name,r.requested_at,r.ordered_by,ou.name AS ordered_by_name,r.ordered_at,r.closed_at,r.close_note
         FROM purchase_requests r
         JOIN branches b ON b.id=r.branch_id$c
         LEFT JOIN suppliers s ON s.id=r.supplier_id$c
@@ -193,7 +195,7 @@ function fetchPurchaseRequests(PDO $pdo, array $branchIds, array $filters = [], 
             'status' => $row['status'], 'notes' => $row['notes'],
             'requestedBy' => $row['requested_by'], 'requestedByName' => $row['requested_by_name'], 'requestedAt' => $row['requested_at'],
             'orderedBy' => $row['ordered_by'], 'orderedByName' => $row['ordered_by_name'], 'orderedAt' => $row['ordered_at'],
-            'closedAt' => $row['closed_at'], 'items' => [],
+            'closedAt' => $row['closed_at'], 'closeNote' => $row['close_note'] ?? null, 'items' => [],
         ];
     }
     if (!$requests) return [];
@@ -240,6 +242,9 @@ function ensurePurchaseRequestReceiptLinks(PDO $pdo): void {
     runVersionedApiBootstrap($pdo, 'purchase_request_receipts_v1', static function(PDO $pdo): void {
         ensureTableColumn($pdo, 'goods_receipts', 'request_id', 'VARCHAR(64) NULL');
         ensureTableColumn($pdo, 'goods_receipt_items', 'request_item_id', 'VARCHAR(70) NULL');
+    });
+    runVersionedApiBootstrap($pdo, 'purchase_requests_close_note_v1', static function(PDO $pdo): void {
+        ensureTableColumn($pdo, 'purchase_requests', 'close_note', 'VARCHAR(255) NULL');
     });
 }
 
@@ -301,8 +306,29 @@ function syncPurchaseRequestReceipts(PDO $pdo, string $requestId): void {
         $pdo->prepare("UPDATE purchase_requests SET status='received', closed_at=COALESCE(closed_at,CURRENT_TIMESTAMP) WHERE id=?")->execute([$requestId]);
         return;
     }
+    // Order yang sudah ditutup tetap ditutup; hanya jumlah diterimanya yang ikut diperbarui.
+    if ((string)$status === 'closed') return;
     $next = $any ? 'partial' : ((string)$status === 'ordered' ? 'ordered' : 'submitted');
     $pdo->prepare('UPDATE purchase_requests SET status=?, closed_at=NULL WHERE id=?')->execute([$next, $requestId]);
+}
+
+/**
+ * Tutup Order Barang yang baru diterima sebagian karena sisa barang tidak tersedia.
+ * Keterangan wajib (1-255 karakter); sisa qty tidak lagi dihitung Sudah Dipesan.
+ */
+function closePurchaseRequest(PDO $pdo, string $requestId, string $note): void {
+    $note = trim($note);
+    if ($note === '') throw new InvalidArgumentException('Isi keterangan barang yang kurang sebelum menutup order');
+    if (mb_strlen($note) > 255) throw new InvalidArgumentException('Keterangan tutup maksimal 255 karakter');
+    $stmt = $pdo->prepare('SELECT status FROM purchase_requests WHERE id=? LIMIT 1');
+    $stmt->execute([$requestId]);
+    $status = $stmt->fetchColumn();
+    if ($status === false) throw new DomainException('Order Barang tidak ditemukan', 404);
+    if (!purchaseRequestTransitionAllowed((string)$status, 'closed')) {
+        throw new DomainException('Hanya Order Barang yang diterima sebagian yang dapat ditutup', 409);
+    }
+    $pdo->prepare("UPDATE purchase_requests SET status='closed', closed_at=?, close_note=? WHERE id=?")
+        ->execute([date('Y-m-d H:i:s'), $note, $requestId]);
 }
 
 /** Order Barang yang sudah punya penerimaan berlaku tidak bisa dibatalkan. */

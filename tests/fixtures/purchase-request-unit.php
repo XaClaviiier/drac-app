@@ -21,7 +21,7 @@ $pdo->exec('CREATE TABLE branches(id TEXT PRIMARY KEY, code TEXT, name TEXT)');
 $pdo->exec('CREATE TABLE suppliers(id TEXT PRIMARY KEY, name TEXT)');
 $pdo->exec('CREATE TABLE users(id TEXT PRIMARY KEY, name TEXT)');
 $pdo->exec('CREATE TABLE purchase_requests(id TEXT PRIMARY KEY, request_number TEXT UNIQUE, branch_id TEXT, supplier_id TEXT NULL, status TEXT NOT NULL DEFAULT \'draft\',
-    notes TEXT NOT NULL DEFAULT \'\', requested_by TEXT NULL, requested_at TEXT DEFAULT CURRENT_TIMESTAMP, ordered_by TEXT NULL, ordered_at TEXT NULL, closed_at TEXT NULL)');
+    notes TEXT NOT NULL DEFAULT \'\', requested_by TEXT NULL, requested_at TEXT DEFAULT CURRENT_TIMESTAMP, ordered_by TEXT NULL, ordered_at TEXT NULL, closed_at TEXT NULL, close_note TEXT NULL)');
 $pdo->exec('CREATE TABLE purchase_request_items(id TEXT PRIMARY KEY, request_id TEXT, item_id TEXT, requested_qty INTEGER NOT NULL, received_qty INTEGER NOT NULL DEFAULT 0, note TEXT NOT NULL DEFAULT \'\')');
 $pdo->exec('CREATE TABLE purchase_request_sequences(branch_id TEXT, period TEXT, last_number INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(branch_id, period))');
 $pdo->exec("INSERT INTO items VALUES ('I1','K-1','Kompresor','PCS','Persediaan'),('I2','K-2','Freon','KG','Persediaan'),('SVC','J-1','Jasa Servis','JASA','Jasa')");
@@ -43,9 +43,9 @@ check(throwsClass(fn() => parsePurchaseRequestItems($pdo, [['itemId' => 'SVC', '
 check(throwsClass(fn() => parsePurchaseRequestItems($pdo, [['itemId' => 'I1', 'quantity' => 1, 'note' => str_repeat('x', 256)]])) === 'InvalidArgumentException', 'note over 255 chars is rejected');
 
 // --- transitions
-$allowed = [['draft', 'submitted'], ['draft', 'cancelled'], ['submitted', 'cancelled'], ['ordered', 'cancelled']];
+$allowed = [['draft', 'submitted'], ['draft', 'cancelled'], ['submitted', 'cancelled'], ['ordered', 'cancelled'], ['partial', 'closed']];
 foreach ($allowed as [$from, $to]) check(purchaseRequestTransitionAllowed($from, $to), "$from -> $to is allowed");
-foreach ([['draft', 'ordered'], ['draft', 'received'], ['submitted', 'draft'], ['submitted', 'ordered'], ['submitted', 'received'], ['ordered', 'received'], ['ordered', 'submitted'], ['partial', 'cancelled'], ['partial', 'received'], ['received', 'cancelled'], ['cancelled', 'draft'], ['received', 'received'], ['draft', 'bogus']] as [$from, $to]) {
+foreach ([['draft', 'ordered'], ['draft', 'received'], ['submitted', 'draft'], ['submitted', 'ordered'], ['submitted', 'received'], ['ordered', 'received'], ['ordered', 'submitted'], ['partial', 'cancelled'], ['partial', 'received'], ['submitted', 'closed'], ['ordered', 'closed'], ['draft', 'closed'], ['closed', 'cancelled'], ['closed', 'partial'], ['received', 'cancelled'], ['cancelled', 'draft'], ['received', 'received'], ['draft', 'bogus']] as [$from, $to]) {
     check(!purchaseRequestTransitionAllowed($from, $to), "$from -> $to is rejected");
 }
 
@@ -173,5 +173,29 @@ insertPurchaseRequest($pdo, ['id' => 'O3', 'requestNumber' => 'OB-D-202612-0003'
 check(throwsClass(fn() => assertReceiptMatchesRequest($pdo, 'O3', 'A', [])) === 'DomainException', 'order draf belum bisa diterima');
 syncPurchaseRequestReceipts($pdo, 'O3');
 check($state('O3')['status'] === 'draft', 'sinkron tidak menyentuh order draf');
+
+// --- Tutup Order Barang yang baru diterima sebagian (barang tidak tersedia), keterangan wajib
+insertPurchaseRequest($pdo, ['id' => 'O4', 'requestNumber' => 'OB-D-202612-0004', 'branchId' => 'A', 'supplierId' => null, 'notes' => '', 'requestedBy' => 'U1', 'status' => 'submitted'],
+    [['itemId' => 'I1', 'quantity' => 5, 'note' => ''], ['itemId' => 'I2', 'quantity' => 3, 'note' => '']]);
+$o4 = $pdo->query("SELECT id FROM purchase_request_items WHERE request_id='O4' ORDER BY item_id")->fetchAll(PDO::FETCH_COLUMN);
+check(throwsClass(fn() => closePurchaseRequest($pdo, 'O4', 'Supplier kosong')) === 'DomainException', 'order tanpa penerimaan tidak bisa ditutup (pakai Batalkan)');
+$receipt('GR4', 'Diterima', [['I1', 2, $o4[0]]], 'O4');
+syncPurchaseRequestReceipts($pdo, 'O4');
+check($state('O4')['status'] === 'partial', 'O4 diterima sebagian');
+foreach (['', '   ', str_repeat('x', 256)] as $badNote) check(throwsClass(fn() => closePurchaseRequest($pdo, 'O4', $badNote)) === 'InvalidArgumentException', 'keterangan tutup ' . strlen($badNote) . ' karakter ditolak');
+try { closePurchaseRequest($pdo, 'O2', 'x'); check(false, 'order diterima tidak bisa ditutup'); } catch (DomainException $e) { check($e->getCode() === 409, 'tutup order diterima -> 409'); }
+$openBefore = openPurchaseRequestQuantities($pdo, ['A']);
+closePurchaseRequest($pdo, 'O4', '  Freon kosong di supplier ');
+$closed = $pdo->query("SELECT status, closed_at, close_note FROM purchase_requests WHERE id='O4'")->fetch();
+check($closed['status'] === 'closed' && $closed['closed_at'] !== null && $closed['close_note'] === 'Freon kosong di supplier', 'order ditutup dengan keterangan');
+$openAfter = openPurchaseRequestQuantities($pdo, ['A']);
+check(($openBefore['A:I2'] ?? 0) - ($openAfter['A:I2'] ?? 0) === 3 && ($openBefore['A:I1'] ?? 0) - ($openAfter['A:I1'] ?? 0) === 3, 'sisa order ditutup tidak lagi dihitung Sudah Dipesan');
+check(throwsClass(fn() => assertReceiptMatchesRequest($pdo, 'O4', 'A', [$o4[1]])) === 'DomainException', 'order ditutup tidak bisa diterima lagi');
+check(assertReceiptMatchesRequest($pdo, 'O4', 'A', [$o4[0]], false) === null, 'penerimaan lama order ditutup tetap bisa diedit');
+syncPurchaseRequestReceipts($pdo, 'O4');
+check($state('O4')['status'] === 'closed' && $state('O4')['closed_at'] !== null, 'sinkron ulang tidak membuka kembali order ditutup');
+$fetched = fetchPurchaseRequests($pdo, ['A'], [], 'O4')[0];
+check($fetched['closeNote'] === 'Freon kosong di supplier' && $fetched['items'][1]['remainingQuantity'] === 3, 'detail membawa keterangan tutup dan barang yang kurang');
+check(fetchPurchaseRequests($pdo, ['A'], [], 'O2')[0]['closeNote'] === null, 'order lain tanpa keterangan tutup');
 
 echo json_encode(['success' => true, 'checks' => $checks]);

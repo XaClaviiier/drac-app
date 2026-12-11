@@ -85,3 +85,21 @@ test('switching between order tabs remounts the view so one order never shows un
   const editor = read('src/pages/OrderBarangEditor.tsx');
   assert.match(editor, /if \(mode === 'view'\) return <OrderBarangView key=\{id\}\/>;/);
 });
+
+test('a partially received order can be closed with a required note naming the short items', () => {
+  const endpoint = read('api/endpoints/purchase-requests.php');
+  assert.ok(endpoint.includes("in_array($newStatus, ['submitted', 'cancelled', 'closed'], true)"));
+  assert.ok(endpoint.includes("closePurchaseRequest($pdo, (string)$id, (string)($input['note'] ?? ''))"));
+  const editor = read('src/pages/OrderBarangEditor.tsx');
+  assert.ok(editor.includes("availableTransitions(order.status).includes('closed')"));
+  assert.ok(editor.includes('askAccurateText('));
+  assert.ok(editor.includes("{ status: 'closed', note }"));
+  assert.ok(editor.includes("label: 'Tutup Order'"));
+  assert.ok(editor.includes('order-barang-closed'));
+  assert.ok(editor.includes('order.closeNote'));
+  const types = read('src/types/index.ts');
+  assert.match(types, /export type PurchaseRequestStatus = [^;]*'closed'/);
+  assert.ok(types.includes('closeNote?: string | null;'));
+  assert.ok(read('src/pages/OrderBarangList.tsx').includes("['closed', 'Ditutup']"));
+  assert.ok(read('src/pages/OrderBarang.css').includes('.order-barang-status--closed {'));
+});

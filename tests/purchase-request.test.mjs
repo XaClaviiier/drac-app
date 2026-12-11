@@ -10,10 +10,10 @@ test('purchase requests: item validation, status rules, numbering, scoping and o
   assert.ok(result.checks >= 75, output);
 });
 
-test('Order Barang status changes by hand are limited to submit and cancel', () => {
+test('Order Barang status changes by hand are limited to submit, cancel, and closing a partial order', () => {
   const endpoint = readFileSync('api/endpoints/purchase-requests.php', 'utf8');
   assert.ok(endpoint.includes("purchaseRequestInitialStatus($input['status'] ?? '')"));
-  assert.ok(endpoint.includes("!in_array($newStatus, ['submitted', 'cancelled'], true)"));
+  assert.ok(endpoint.includes("!in_array($newStatus, ['submitted', 'cancelled', 'closed'], true)"));
   assert.ok(endpoint.includes("'Status tidak dapat diubah manual'"));
   assert.ok(endpoint.includes('assertPurchaseRequestCancellable('));
   assert.ok(!endpoint.includes("'request:order'"), 'no path orders or marks received by hand');

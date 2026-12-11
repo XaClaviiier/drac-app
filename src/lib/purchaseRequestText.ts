@@ -5,8 +5,9 @@ export const PURCHASE_REQUEST_TRANSITIONS: Record<PurchaseRequestStatus, Purchas
   draft: ['submitted', 'cancelled'],
   submitted: ['cancelled'],
   ordered: ['cancelled'],
-  partial: [],
+  partial: ['closed'],
   received: [],
+  closed: [],
   cancelled: [],
 };
 
@@ -16,10 +17,11 @@ export const purchaseRequestStatusLabels: Record<PurchaseRequestStatus, string> 
   ordered: 'Diajukan',
   partial: 'Diterima Sebagian',
   received: 'Diterima',
+  closed: 'Ditutup',
   cancelled: 'Dibatalkan',
 };
 
-/** Langkah status manual dari `from`. Diterima Sebagian/Diterima hanya lewat Penerimaan Barang. */
+/** Langkah status manual dari `from`. Diterima Sebagian/Diterima hanya lewat Penerimaan Barang; Diterima Sebagian boleh ditutup. */
 export function availableTransitions(from: PurchaseRequestStatus): PurchaseRequestStatus[] {
   return PURCHASE_REQUEST_TRANSITIONS[from] ?? [];
 }
@@ -46,6 +48,14 @@ export function formatPurchaseRequestText(request: PurchaseRequest): string {
     lines.push(`${index + 1}. ${item.code} · ${singleLine(item.name)} — ${item.quantity} ${item.unit}${note ? ` (${note})` : ''}`);
   });
   lines.push('');
+  if (request.status === 'closed') {
+    for (const item of request.items) {
+      const short = item.remainingQuantity ?? Math.max(0, item.quantity - item.receivedQuantity);
+      if (short > 0) lines.push(`Barang kurang: ${item.code} · ${singleLine(item.name)} ${short} ${item.unit}`);
+    }
+    const closeNote = singleLine(request.closeNote ?? '');
+    if (closeNote) lines.push(`Keterangan tutup: ${closeNote}`);
+  }
   const notes = singleLine(request.notes);
   if (notes) lines.push(`Catatan: ${notes}`);
   lines.push(`Total: ${request.items.length} barang`);

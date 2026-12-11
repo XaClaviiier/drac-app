@@ -12,6 +12,7 @@
 .order-barang-status--submitted { background:#fef3c7; color:#92400e; }
 .order-barang-status--partial { background:#dbeafe; color:#1e40af; }
 .order-barang-status--received { background:#d1fae5; color:#065f46; }
+.order-barang-status--closed { background:#e2e8f0; color:#334155; }
 .order-barang-status--cancelled { background:#fee2e2; color:#b91c1c; }
 
 /* Editor: rail aksi baku di kanan (desktop), tombol tetap di bawah (mobile). */
@@ -68,6 +69,9 @@
 .order-barang-receipts li { display:grid; grid-template-columns:minmax(0, 1fr) auto auto; gap:12px; }
 .order-barang-receipts a { color:#1d4ed8; text-decoration:underline; text-underline-offset:2px; }
 .order-barang-receipts p { margin:0; color:#475569; }
+.order-barang-closed { max-width:640px; margin-bottom:12px; padding:12px 16px; border:1px solid #cbd5e1; border-radius:4px; background:#f8fafc; font-size:13px; }
+.order-barang-closed h2 { margin:0 0 6px; font-size:14px; font-weight:600; color:#0f172a; }
+.order-barang-closed p { margin:0 0 4px; color:#334155; }
 .order-barang-hint { margin-top:6px !important; color:#92400e !important; }
 @media print {
   .order-barang-rail, .order-barang-mobile-actions, .order-barang-hint { display:none !important; }
