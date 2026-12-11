@@ -108,8 +108,10 @@ try{
             $currentVersion=$simpleStockVersion($pdo,$warehouseId,$itemId);
             // Blank rows do not participate in stock changes; previously counted rows do.
             if(!$draft&&($physical!==null||($storedItem&&$base['final_quantity']!==null))){
-                if((string)($input['editVersion']??'')!==$currentVersion)throw new DomainException('Stok '.$base[$storedItem?'item_code':'code'].' berubah saat penghitungan. Muat ulang stok dan periksa hasil hitung sebelum menyimpan.',409);
-                if(!$storedItem&&(int)($input['systemQuantity']??PHP_INT_MIN)!==$system)throw new DomainException('Stok acuan berubah. Muat ulang stok sebelum menyimpan.',409);
+                // Opname yang sudah diterapkan membandingkan versi; baris baru/draf cukup stok per tanggal opname,
+                // karena mutasi sesudah tanggal opname menaikkan versi tanpa mengubah stok acuan.
+                if($storedItem&&(string)($input['editVersion']??'')!==$currentVersion)throw new DomainException('Stok '.$base['item_code'].' berubah saat penghitungan. Muat ulang stok dan periksa hasil hitung sebelum menyimpan.',409);
+                if(!$storedItem&&(int)($input['systemQuantity']??PHP_INT_MIN)!==$system)throw new DomainException('Stok acuan '.$base['code'].' per tanggal opname berubah dari '.(int)($input['systemQuantity']??0).' menjadi '.$system.'. Muat ulang stok dan periksa hasil hitung sebelum menyimpan.',409);
             }
             $newRows[$itemId]=['item_id'=>$itemId,'item_code'=>$base[$storedItem?'item_code':'code'],'item_name'=>$base[$storedItem?'item_name':'name'],
                 'category_name'=>$base['category_name']??'','unit'=>$base['unit']??'','system_quantity'=>$system,'system_version'=>$draft?normalizeBoundedDecimalInteger($input['editVersion']??'0','0','18446744073709551615','Versi stok'):$currentVersion,
