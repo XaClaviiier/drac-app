@@ -278,6 +278,19 @@ body {
   outline-color: #bfc5cc;
 }
 
+/* Penerimaan yang dibuat dari Order Barang. */
+.goods-receipt-order-banner {
+  margin: 0;
+  padding: 8px 16px;
+  border-bottom: 1px solid #bfdbfe;
+  background: #eff6ff;
+  color: #1e3a8a;
+  font-size: 13px;
+}
+@media (min-width: 1024px) {
+  .goods-receipt-order-banner { padding-right: var(--app-form-action-inset); }
+}
+
 .goods-receipt-entry input:focus,
 .goods-receipt-entry select:focus {
   border-color: #9aa3ad;

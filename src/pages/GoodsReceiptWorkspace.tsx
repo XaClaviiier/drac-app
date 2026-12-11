@@ -1,10 +1,12 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, type ReactNode, useMemo, useState, type Dispatch, type SetStateAction } from 'react';
 import { createPortal } from 'react-dom';
-import { Navigate, Outlet, useMatch, useNavigate, useOutletContext } from 'react-router-dom';
+import { Navigate, Outlet, useLocation, useMatch, useNavigate, useOutletContext } from 'react-router-dom';
 import { List, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { localDateKey } from '../lib/date';
 import type { GoodsReceiptItem } from '../types';
+import { receiptItemsFromOrder, type ReceiptFromOrder } from '../lib/receiptFromOrder';
+import useAccurateDialogs from '../hooks/useAccurateDialogs';
 import AccurateNotificationDialog from '../components/AccurateNotificationDialog';
 import { ui } from '../components/ui/interfaceStandards';
 import GoodsReceiptPage from './GoodsReceipt';
@@ -16,6 +18,8 @@ const ReceiptList = memo(GoodsReceiptPage);
 type ReceiptForm = {
   date: string; doNumber: string; warehouseId: string; supplierId: string; deliveryMethod: string;
   deliveryOther: string; shippingNotes: string; shippingCost: number | null; notes: string; receivedById: string; items: GoodsReceiptItem[];
+  /** Diisi saat penerimaan dibuat dari Order Barang. */
+  requestId?: string; requestNumber?: string;
 };
 
 function restoreDraft(key: string, blank: ReceiptForm): ReceiptForm | null {
@@ -70,6 +74,22 @@ function ReceiptWorkspaceSession({ storageKey }: { storageKey: string }) {
   useEffect(() => {
     if (canCreate && isNew) setDraft(current => current ?? blank);
   }, [canCreate, isNew, blank]);
+
+  // Terima Barang dari Order Barang: isi formulir dengan sisa order, tanya dulu bila draf sudah berisi barang.
+  const location = useLocation();
+  const fromOrder = (location.state as { fromOrder?: ReceiptFromOrder } | null)?.fromOrder;
+  const handledOrderState = useRef('');
+  const { askAccurateConfirmation, accurateDialogs } = useAccurateDialogs();
+  useEffect(() => {
+    if (!fromOrder || !isNew || !canCreate || handledOrderState.current === location.key) return;
+    handledOrderState.current = location.key;
+    const seed = () => setDraft({ ...blank, requestId: fromOrder.id, requestNumber: fromOrder.requestNumber, items: receiptItemsFromOrder(fromOrder, data.items) });
+    navigate(location.pathname, { replace: true, state: null });
+    if (!draft?.items.length) { seed(); return; }
+    void askAccurateConfirmation({ title: 'Ganti draf penerimaan?', message: `Ganti draf penerimaan dengan barang dari Order Barang ${fromOrder.requestNumber}? Barang di draf sekarang akan diganti.`, confirmLabel: 'Ganti dengan Order', cancelLabel: 'Pertahankan draf' })
+      .then(replace => { if (replace) seed(); });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fromOrder, isNew, canCreate, location.key, location.pathname, draft, blank, data.items, navigate]);
 
   useEffect(() => {
     if (!draft || !canCreate) return;
@@ -153,7 +173,7 @@ function ReceiptWorkspaceSession({ storageKey }: { storageKey: string }) {
     })}
     {tools}
   </DocumentTabBar>;
-  return <>
+  return <>{accurateDialogs}
     {canView && <ReceiptList visible={isList} tabs={isList ? renderTabs() : undefined}/>}
     {canView && visited.map(id => {
       const receipt = receiptsById.get(id);

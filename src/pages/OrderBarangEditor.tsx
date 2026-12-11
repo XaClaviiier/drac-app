@@ -12,6 +12,7 @@ import { useBeforeUnloadWarning } from '../hooks/useBeforeUnloadWarning';
 import useAccurateDialogs from '../hooks/useAccurateDialogs';
 import { availableTransitions, formatPurchaseRequestText, purchaseRequestStatusLabels } from '../lib/purchaseRequestText';
 import type { PurchaseRequest, PurchaseRequestStatus } from '../types';
+import { receiptLinesFromOrder } from '../lib/receiptFromOrder';
 import AccurateFormActionRail, { RAIL_SAVE_DRAFT_LABEL } from '../components/AccurateFormActionRail';
 import SearchableMultiSelect from '../components/SearchableMultiSelect';
 import { useOrderBarangSession } from './OrderBarangWorkspace';
@@ -33,7 +34,7 @@ const statusGroup = (status: PurchaseRequestStatus) => status === 'ordered' ? 's
 
 function OrderBarangView() {
   const { id = '' } = useParams();
-  const { currentBranchId, hasPermission } = useApp();
+  const { currentBranchId, hasPermission, data } = useApp();
   const { renderTabs, rememberDocument, closeDocument, refreshList } = useOrderBarangSession();
   const { askAccurateConfirmation, accurateDialogs } = useAccurateDialogs();
   const navigate = useNavigate();
@@ -107,7 +108,7 @@ function OrderBarangView() {
     try { await navigator.clipboard.writeText(formatPurchaseRequestText(order)); setNotice('Teks order disalin.'); }
     catch { setError('Teks tidak bisa disalin di perangkat ini.'); }
   };
-  const startReceipt = () => navigate('/receipts/new');
+  const startReceipt = () => navigate('/receipts/new', { state: { fromOrder: { id: order.id, requestNumber: order.requestNumber, lines: receiptLinesFromOrder(order, data.items) } } });
 
   const moreOptions = [
     { label: 'Terima Barang', onSelect: startReceipt, disabled: !receivable || busy },

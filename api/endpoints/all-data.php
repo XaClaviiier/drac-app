@@ -525,6 +525,7 @@ try {
             'isDeferred' => (bool)($i['is_deferred'] ?? false),
             'deferReason' => $i['defer_reason'] ?? '',
             'deferUntil' => $i['defer_until'] ?? '',
+            'requestItemId' => $i['request_item_id'] ?? null,
         ];
     }
     foreach ($rows as &$r) {
@@ -541,6 +542,7 @@ try {
         $r['sourceWarehouseId'] = $r['source_warehouse_id'] ?? null;
         $r['sourceBranchId'] = $r['source_branch_id'] ?? null;
         $r['transferNumber'] = $r['transfer_number'] ?? null;
+        $r['requestId'] = $r['request_id'] ?? null;
         $r['branchId'] = $r['branch_id'];
         $r['warehouseId'] = $r['warehouse_id'] ?? null;
         $r['receivedBy'] = $r['received_by'];

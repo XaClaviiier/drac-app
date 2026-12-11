@@ -555,6 +555,8 @@ export interface GoodsReceiptItem {
   isDeferred?: boolean;
   deferReason?: string;
   deferUntil?: string;
+  /** Baris Order Barang yang dipenuhi baris ini. */
+  requestItemId?: string;
 }
 
 export interface GoodsReceipt {
@@ -572,6 +574,8 @@ export interface GoodsReceipt {
   sourceWarehouseId?: string;
   sourceBranchId?: string;
   transferNumber?: string;
+  /** Order Barang yang dipenuhi penerimaan ini. */
+  requestId?: string | null;
   items: GoodsReceiptItem[];
   status: 'Draft' | 'Diterima' | 'Difakturkan' | 'Sebagian' | 'Batal';
   notes: string;
