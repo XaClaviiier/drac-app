@@ -6,7 +6,7 @@ import { api } from '../lib/apiClient';
 import { localDateKey } from '../lib/date';
 import { reportNumber } from '../lib/inventoryReports';
 import { buildReorderLines, reorderCategoryOptions, type BalanceRow } from '../lib/reorderReport';
-import { buildRequestItems, orderSummary, selectionAfterEdit, selectionBranch, selectionHintText } from '../lib/reorderRequestDraft';
+import { buildRequestItems, orderSummary, orderedKeys, selectionBranch, selectionHintText } from '../lib/reorderRequestDraft';
 import type { UsageRow } from '../lib/itemUsage';
 import { InventoryListToolbar } from '../components/InventoryList';
 import AccurateActionRailButton from '../components/AccurateActionRailButton';
@@ -47,7 +47,6 @@ export default function StockReorderReport() {
   const [usageRows, setUsageRows] = useState<SalesUsageRow[]>([]);
   const [receivedRows, setReceivedRows] = useState<ReceivedRow[]>([]);
   const [onOrder, setOnOrder] = useState<Record<string, number>>({});
-  const [selected, setSelected] = useState<Set<string>>(new Set());
   const [quantities, setQuantities] = useState<Record<string, string>>({});
   const [requestedById, setRequestedById] = useState(currentUser?.id ?? '');
   const [requestNotes, setRequestNotes] = useState('');
@@ -104,10 +103,12 @@ export default function StockReorderReport() {
     [categoryPool, categoryName],
   );
   const categories = useMemo(() => reorderCategoryOptions(categoryPool), [categoryPool]);
-  const selectedLines = rows.filter(row => selected.has(row.key));
+  // Tanpa centang: baris yang diisi jumlah pesan adalah isi PO.
+  const branchChosen = currentBranchId !== 'ALL';
+  const ordered = orderedKeys(quantities);
+  const selectedLines = rows.filter(row => ordered.has(row.key));
   const selection = selectionBranch(selectedLines);
   const summary = orderSummary(selectedLines, quantities);
-  const allVisibleSelected = rows.length > 0 && rows.every(row => selected.has(row.key));
   // Seperti Diterima Oleh di Terima Barang: akun aktif yang bertugas di cabang PO.
   const orderBranchId = selection.ok ? selection.branchId : selectedLines[0]?.branchId ?? currentBranchId;
   const requesters = data.users.filter(user => user.isActive && (user.branchId === orderBranchId || user.branchIds?.includes(orderBranchId) || user.isOwner));
@@ -125,16 +126,13 @@ export default function StockReorderReport() {
   };
   const filterCount = [warehouseId, categoryName, activity !== 'all', days !== 90, onlyEmpty].filter(Boolean).length;
 
-  const toggleRow = (key: string) => setSelected(current => { const next = new Set(current); if (next.has(key)) next.delete(key); else next.add(key); return next; });
-  const toggleAll = () => setSelected(allVisibleSelected ? new Set() : new Set(rows.map(row => row.key)));
   const editQuantity = (key: string, raw: string) => {
     setQuantities(current => ({ ...current, [key]: raw }));
-    setSelected(current => selectionAfterEdit(current, key, raw));
   };
 
   const process = async (status: CreatedStatus) => {
     if (saving) return;
-    if (!selection.ok) return;
+    if (!branchChosen || !selection.ok) return;
     const built = buildRequestItems(selectedLines, quantities);
     if (!built.ok) {
       const line = selectedLines.find(row => row.key === built.key);
@@ -147,7 +145,7 @@ export default function StockReorderReport() {
     setSaving(false);
     if (response.success && response.data?.id) {
       setCreated({ id: String(response.data.id), number: String(response.data.requestNumber ?? ''), status });
-      setSelected(new Set()); setQuantities({}); setRequestNotes('');
+      setQuantities({}); setRequestNotes('');
       setRefresh(value => value + 1);
     } else setBarError(response.message || 'Purchase Order gagal dibuat.');
   };
@@ -209,9 +207,9 @@ export default function StockReorderReport() {
           <button type="button" onClick={downloadCsv} disabled={!rows.length} className="stock-movement-tool-button" title="Unduh CSV" aria-label="Unduh CSV"><Download size={18}/></button>
         </>}/>
     </div>
+    {canCreateRequest && !branchChosen && <p className="reorder-branch-notice print:hidden">Pilih satu cabang di bagian atas untuk mengisi jumlah pesan. Semua Cabang hanya untuk melihat data.</p>}
     <div ref={tableRef} className="inventory-report-table app-table-scroll" aria-busy={loading}>
       <table><thead><tr>
-        {canCreateRequest && <th className="print:hidden"><input type="checkbox" aria-label="Pilih semua barang" checked={allVisibleSelected} onChange={toggleAll}/></th>}
         <th>Kode</th><th>Barang</th>{showBranch && <th>Cabang</th>}<th>Gudang</th><th className="numeric">Stok</th><th className="numeric">Min Stok</th><th className="numeric">Target</th>
         <th className="numeric">Terpakai/minggu</th><th className="numeric">Terjual {days} hr</th><th className="numeric">Sudah Dipesan</th>
         <th className="numeric">{canCreateRequest ? 'Jumlah Pesan' : 'Saran Pesan'}</th><th>Satuan</th>
@@ -219,9 +217,7 @@ export default function StockReorderReport() {
         <tbody>
           {rows.map(row => {
             const typed = quantities[row.key];
-            const value = typed ?? (row.suggestedQty > 0 ? String(row.suggestedQty) : '');
             return <tr key={row.key}>
-              {canCreateRequest && <td className="print:hidden"><input type="checkbox" aria-label={`Pilih ${row.name} di ${row.branchName}`} checked={selected.has(row.key)} onChange={() => toggleRow(row.key)}/></td>}
               <td>{row.code}</td>
               <td><Link to={`/reports/stock-card?itemId=${encodeURIComponent(row.itemId)}${warehouseId ? `&warehouseId=${encodeURIComponent(warehouseId)}` : ''}`} title="Lihat kartu stok">{row.name}</Link></td>
               {showBranch && <td>{row.branchName}</td>}
@@ -233,7 +229,7 @@ export default function StockReorderReport() {
               <td className="numeric text-slate-600">{row.soldQty > 0 ? reportNumber(row.soldQty) : '—'}</td>
               <td className="numeric text-slate-600">{row.onOrder > 0 ? reportNumber(row.onOrder) : '—'}</td>
               {canCreateRequest ? <td className="numeric">
-                <input className="reorder-qty print:hidden" type="text" inputMode="numeric" data-quantity-key={row.key} aria-label={`Jumlah pesan ${row.name}`} value={value} onChange={event => editQuantity(row.key, event.target.value)}/>
+                <input className="reorder-qty print:hidden" type="text" inputMode="numeric" data-quantity-key={row.key} aria-label={`Jumlah pesan ${row.name}`} disabled={!branchChosen} placeholder={row.suggestedQty > 0 ? String(row.suggestedQty) : ''} value={typed ?? ''} onChange={event => editQuantity(row.key, event.target.value)}/>
                 {typed !== undefined && row.suggestedQty > 0 && typed !== String(row.suggestedQty) && <small className="reorder-suggestion print:hidden">saran {reportNumber(row.suggestedQty)}</small>}
                 <span className="hidden print:inline">{row.suggestedQty > 0 ? reportNumber(row.suggestedQty) : '—'}</span>
               </td> : <td className="numeric font-bold text-red-600">{row.suggestedQty > 0 ? reportNumber(row.suggestedQty) : '—'}</td>}

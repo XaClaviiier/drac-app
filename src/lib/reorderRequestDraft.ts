@@ -35,12 +35,9 @@ export function buildRequestItems(lines: SelectableLine[], edited: Record<string
   return { ok: true, items };
 }
 
-/** Mengetik jumlah bulat ≥ 1 mencentang baris; kosong atau 0 melepasnya; isian lain tidak mengubah pilihan. */
-export function selectionAfterEdit(selected: ReadonlySet<string>, key: string, raw: string): Set<string> {
-  const next = new Set(selected);
-  if (parseQuantity(raw) !== null) next.add(key);
-  else if (raw.trim() === '' || Number(raw) === 0) next.delete(key);
-  return next;
+/** Baris yang dipesan: isian jumlah tidak kosong dan bukan 0. Isian tidak valid tetap dihitung agar ditolak saat proses. */
+export function orderedKeys(edited: Record<string, string>): Set<string> {
+  return new Set(Object.entries(edited).filter(([, raw]) => raw.trim() !== '' && Number(raw.trim()) !== 0).map(([key]) => key));
 }
 
 /** Ringkasan bar pesanan: jumlah baris dan total kuantitas yang valid. */

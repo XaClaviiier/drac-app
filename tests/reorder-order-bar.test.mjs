@@ -20,7 +20,7 @@ test('reorder report uses the Order Kerja list toolbar and tool icons', () => {
 
 test('quantities are typed in the table and the dialog is gone', () => {
   assert.match(page, /aria-label=\{`Jumlah pesan \$\{row\.name\}`\}/);
-  assert.match(page, /selectionAfterEdit\(/);
+  assert.match(page, /orderedKeys\(quantities\)/);
   assert.match(page, /saran \{/);
   assert.doesNotMatch(page, /role="dialog"/);
   assert.doesNotMatch(page, /navigate\(`\/requests\//);
@@ -43,4 +43,12 @@ test('the order bar works like Terima Barang: no prices, no supplier, records wh
   assert.match(page, /Diminta Oleh/);
   assert.match(page, /requestedById/);
   assert.match(page, /api\.create\('purchase-requests', \{[^}]*requestedById/);
+});
+
+test('no checkboxes: typed quantities make the order, and a branch must be chosen first', () => {
+  assert.doesNotMatch(page, /Pilih semua barang|toggleRow|toggleAll/);
+  assert.match(page, /const branchChosen = currentBranchId !== 'ALL'/);
+  assert.match(page, /disabled=\{!branchChosen\}/);
+  assert.match(page, /Pilih satu cabang di bagian atas untuk mengisi jumlah pesan/);
+  assert.match(page, /placeholder=\{row\.suggestedQty > 0 \? String\(row\.suggestedQty\) : ''\}/);
 });
