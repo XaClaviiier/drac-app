@@ -54,3 +54,12 @@ test('label status Draft tampil sebagai Draf', async () => {
   };
   for (const [path, pattern] of Object.entries(rawStatus)) assert.doesNotMatch(read(path), pattern, path);
 });
+
+test('daftar Penerimaan Barang menampilkan status Draft sebagai Draf', async () => {
+  const { buildSync } = await import('esbuild');
+  const { outputFiles } = buildSync({ entryPoints: [join(root, 'src/lib/goodsReceiptPresentation.ts')], bundle: true, format: 'esm', write: false, platform: 'neutral' });
+  const { receiptStatusLabel } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString('base64')}`);
+  assert.equal(receiptStatusLabel('Draft'), 'Draf');
+  assert.equal(receiptStatusLabel('Difakturkan'), 'Diterima');
+  assert.equal(receiptStatusLabel('Diterima'), 'Diterima');
+});
