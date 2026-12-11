@@ -201,6 +201,7 @@ export default function StockReorderReport() {
     </div>}
     <div className="print:hidden">
       <InventoryListToolbar name="Stok Kurang" search={search} onSearch={setSearch} placeholder="Cari kode, barang, kategori, gudang…"
+        primaryFilters={<SearchableMultiSelect label="Kategori" allLabel="Semua Kategori" values={categoryNames} options={categoryChoices} onChange={setCategories}/>}
         count={rows.length} filterCount={filterCount} clearFilters={clearFilters} applyLabel="Terapkan Filter"
         filters={<>
           <label>Gudang<select aria-label="Filter gudang" value={warehouseId} onChange={event => setParam('warehouseId', event.target.value)}><option value="">Semua Gudang</option>{report?.warehouses.map(warehouse => <option key={warehouse.id} value={warehouse.id}>{warehouse.branchName} · {warehouse.name}</option>)}</select></label>
@@ -214,10 +215,6 @@ export default function StockReorderReport() {
           <button type="button" onClick={() => window.print()} disabled={!rows.length} className="stock-movement-tool-button" title="Cetak laporan" aria-label="Cetak laporan"><Printer size={18}/></button>
           <button type="button" onClick={downloadCsv} disabled={!rows.length} className="stock-movement-tool-button" title="Unduh CSV" aria-label="Unduh CSV"><Download size={18}/></button>
         </>}/>
-    </div>
-    <div className="reorder-category-row print:hidden">
-      <span>Kategori</span>
-      <SearchableMultiSelect label="Kategori" allLabel="Semua Kategori" values={categoryNames} options={categoryChoices} onChange={setCategories}/>
     </div>
     {canCreateRequest && !branchChosen && <p className="reorder-branch-notice print:hidden">Pilih satu cabang di bagian atas untuk mengisi jumlah pesan. Semua Cabang hanya untuk melihat data.</p>}
     <div ref={tableRef} className="inventory-report-table app-table-scroll" aria-busy={loading}>

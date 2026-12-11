@@ -64,6 +64,8 @@ test('category filter is a searchable multi-select with blue removable chips, sh
   assert.match(picker, /searchable-multi-chip/);
   assert.match(page, /<SearchableMultiSelect[^>]*label="Kategori"[^>]*allLabel="Semua Kategori"/);
   assert.match(page, /onChange=\{setCategories\}/);
+  assert.match(page, /primaryFilters=\{<SearchableMultiSelect/, 'kotak kategori sebaris dengan tombol Filter');
+  assert.doesNotMatch(page, /reorder-category-row/, 'tanpa judul Kategori terpisah');
   assert.match(page, /categoryNames/);
   assert.doesNotMatch(page, /aria-label="Filter kategori"/, 'kategori tidak lagi tersembunyi di panel Filter');
   assert.match(css, /\.searchable-multi-chip\s*\{[^}]*background:#2563eb/);
