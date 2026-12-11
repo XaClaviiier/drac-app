@@ -10,7 +10,7 @@ export const PURCHASE_REQUEST_TRANSITIONS: Record<PurchaseRequestStatus, Purchas
 };
 
 export const purchaseRequestStatusLabels: Record<PurchaseRequestStatus, string> = {
-  draft: 'Draft',
+  draft: 'Draf',
   submitted: 'Diajukan',
   ordered: 'Dipesan',
   received: 'Diterima',

@@ -2,7 +2,7 @@ import { alignRailTable } from '../lib/alignRailTable';
 import { childTabClass, ui } from '../components/ui/interfaceStandards';
 import DocumentTabBar from '../components/DocumentTabBar';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ChevronDown, CircleEllipsis, FileText, Info, List, Paperclip, Pencil, Plus, Printer, RefreshCw, Save, Search, Trash2, X } from 'lucide-react';
+import { ChevronDown, FileText, Info, List, Pencil, Plus, RefreshCw, Search, Trash2, X } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import { api } from '../lib/apiClient';
@@ -13,7 +13,7 @@ import './OpeningStockImport.css';
 import './SimpleStockOpname.css';
 import { InventoryDocumentTable, InventoryListToolbar, matchesInventoryPeriod, useInventoryColumns, useInventoryPeriod } from '../components/InventoryList';
 import { useBeforeUnloadWarning } from '../hooks/useBeforeUnloadWarning';
-import { useDismissOnOutside } from '../hooks/useDismissOnOutside';
+import AccurateFormActionRail, { RAIL_SAVE_DRAFT_LABEL, RAIL_SAVE_LABEL } from '../components/AccurateFormActionRail';
 import useAccurateDialogs from '../hooks/useAccurateDialogs';
 import { previousOpnameMonth, warehousesMissingOpname } from '../lib/opnameReminder';
 
@@ -93,9 +93,6 @@ export default function SimpleStockOpname({legacy}:{legacy:ReactNode}) {
   const documentTable = useInventoryColumns('opname-list-table-v1:' + (currentUser?.id || 'guest'), documentLabels, documentWidths);
 
   const applied=document?.result?.status==='Posted';
-  const [saveMenuOpen,setSaveMenuOpen]=useState(false);
-  const saveMenuRef=useRef<HTMLDivElement>(null);
-  useDismissOnOutside(saveMenuOpen, saveMenuRef, () => setSaveMenuOpen(false), { focusOut: false });
   const clearWorkspaceSnapshot=()=>{try{sessionStorage.removeItem(workspaceKey);}catch{ /* storage tidak tersedia */ }};
   useEffect(()=>{const closeTab=(event:Event)=>{const path=(event as CustomEvent<{path?:string}>).detail?.path;if(path==='/reports/stock-count-sheet')clearWorkspaceSnapshot();};window.addEventListener('drac:workspace-tab-closing',closeTab);return()=>window.removeEventListener('drac:workspace-tab-closing',closeTab);},[workspaceKey]);
   useEffect(()=>{try{sessionStorage.setItem(workspaceKey,JSON.stringify({tab,list,info,document,rows,catalog,date,warehouse,notes,requestKey,dirty} satisfies WorkspaceSnapshot));}catch{ /* storage tidak tersedia */ }},[workspaceKey,tab,list,info,document,rows,catalog,date,warehouse,notes,requestKey,dirty]);
@@ -106,7 +103,7 @@ export default function SimpleStockOpname({legacy}:{legacy:ReactNode}) {
   useBeforeUnloadWarning(dirty);
   const run=async(work:()=>Promise<void>)=>{if(lock.current)return;lock.current=true;setBusy(true);setMessage('');try{await work();}catch(e){setMessage(e instanceof Error?e.message:'Proses gagal.');}finally{lock.current=false;setBusy(false);}};
   const discard=async()=>!dirty||askAccurateConfirmation({title:'Perubahan Belum Disimpan',message:'Perubahan belum disimpan. Tutup tanpa menyimpan?',confirmLabel:'Tutup'});
-  const clear=()=>{clearWorkspaceSnapshot();setDetailItemId('');setDocument(null);setRows([]);setCatalog([]);setAddSearch('');setAddOpen(false);setTableSearchOpen(false);setDate(localDateKey());setWarehouse('');setNotes('');setDirty(false);setSearch('');setFilter('all');setRequestKey(key());setInfo(false);setImportOpen(false);setMessage('');setCategoryOpen(false);setSaveMenuOpen(false);};
+  const clear=()=>{clearWorkspaceSnapshot();setDetailItemId('');setDocument(null);setRows([]);setCatalog([]);setAddSearch('');setAddOpen(false);setTableSearchOpen(false);setDate(localDateKey());setWarehouse('');setNotes('');setDirty(false);setSearch('');setFilter('all');setRequestKey(key());setInfo(false);setImportOpen(false);setMessage('');setCategoryOpen(false);};
   const newDocument=async()=>{if(!await discard())return;clear();setTab(true);setList(false);};
   // Dari pengingat bulanan: Data Baru dengan gudang dan tanggal akhir bulan sudah terisi.
   const newDocumentFor=async(warehouseId:string,targetDate:string)=>{if(!await discard())return;clear();setTab(true);setList(false);void run(async()=>{await preview(warehouseId,targetDate);setWarehouse(warehouseId);setDate(targetDate);});};
@@ -164,7 +161,6 @@ export default function SimpleStockOpname({legacy}:{legacy:ReactNode}) {
     setDetailItemId('');setDirty(true);
   };
   const save=(mode:'draft'|'apply'='apply')=>void run(async()=>{
-    setSaveMenuOpen(false);
     if(!canSave||(!document&&!canCreate)||(mode==='apply'&&!canApply))return;
     if(!warehouse||(mode==='apply'&&!applied&&!rows.some(row=>row.count!=='')))throw new Error('Pilih gudang dan isi hasil hitung minimal satu barang.');
     const remainingIds=new Set(rows.map(row=>row.itemId));
@@ -231,6 +227,9 @@ export default function SimpleStockOpname({legacy}:{legacy:ReactNode}) {
   const missingOpname=documentsLoaded?warehousesMissingOpname(warehouses,documents,reminder.month):[];
   const reminderMonthLabel=new Intl.DateTimeFormat('id-ID',{month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(`${reminder.lastDate}T00:00:00Z`));
   const checked=rows.filter(row=>row.count!=='').length;
+  // Simpan = terapkan ke stok; Simpan Draf = simpan tanpa mengubah stok (lewat panah).
+  const applyDisabled=busy||!canApply||(!document&&!canCreate)||(!checked&&!applied)||(!dirty&&applied);
+  const draftDisabled=busy||applied||!canSave||(!document&&!canCreate)||!warehouse||(!dirty&&!!document);
   const differences=rows.filter(row=>row.count!==''&&countValue(row.count)!==row.systemQuantity).length;
   const print=()=>{
     const popup=window.open('','_blank','width=1100,height=800');if(!popup){setMessage('Izinkan jendela cetak pada browser.');return;}
@@ -305,7 +304,10 @@ export default function SimpleStockOpname({legacy}:{legacy:ReactNode}) {
           </tr>;})}</tbody></table>{!visible.length&&<div className="adjustment-empty">{!warehouse?'Pilih gudang untuk menampilkan barang.':busy?'Memuat barang…':!rows.length?'Belum ada data. Tambahkan barang melalui kolom di sebelah kiri.':'Tidak ada barang yang sesuai.'}</div>}</div>
         <footer className="opname-summary"><span>{checked} dihitung · {checked-differences} cocok · {differences} berselisih</span><span>Kosong = belum diperiksa · 0 = barang habis</span></footer></>}
       </section></div></main>
-      <aside className="opname-rail"><div className="opname-save-split" ref={saveMenuRef}><button className="save" aria-label="Simpan" title="Simpan dan terapkan hasil opname" disabled={busy||!canApply||(!document&&!canCreate)||(!checked&&!applied)||(!dirty&&applied)} onClick={()=>save('apply')}><Save/><span>Simpan</span></button><button className="opname-save-arrow" aria-label="Pilihan simpan" aria-haspopup="menu" aria-expanded={saveMenuOpen} disabled={busy||applied||!canSave||(!document&&!canCreate)} onClick={()=>setSaveMenuOpen(!saveMenuOpen)}><ChevronDown size={15}/></button>{saveMenuOpen&&<div className="opname-save-menu" role="menu"><button role="menuitem" disabled={!warehouse||(!dirty&&!!document)} onClick={()=>save('draft')}>Simpan Draf</button></div>}</div><button title="Cetak" aria-label="Cetak" disabled={!rows.length||busy} onClick={print}><Printer/></button><button title="Lampiran belum diaktifkan" aria-label="Lampiran" disabled><Paperclip/></button><button title="Menu lainnya belum diaktifkan" aria-label="Menu lainnya" disabled><CircleEllipsis/></button>{document&&<button className="delete" title="Hapus Opname" aria-label="Hapus Opname" disabled={busy||!hasPermission('stock_opname:delete')} onClick={remove}><Trash2/></button>}</aside>
+      <div className="adjustment-rail"><AccurateFormActionRail ariaLabel="Aksi stok opname"
+        save={{onClick:()=>save('apply'),disabled:applyDisabled,title:'Simpan dan terapkan hasil opname',options:[{label:RAIL_SAVE_LABEL,onSelect:()=>save('apply'),disabled:applyDisabled},{label:RAIL_SAVE_DRAFT_LABEL,onSelect:()=>save('draft'),disabled:draftDisabled}]}}
+        print={{onClick:print,disabled:!rows.length||busy}}
+        remove={document?{onClick:remove,disabled:busy||!hasPermission('stock_opname:delete'),title:'Hapus Opname'}:undefined}/></div>
       </div>
     </div>}
     {detailRow&&<dialog ref={detailDialog} className="adjustment-modal opname-detail-dialog" aria-labelledby="opname-detail-title" onClose={()=>{setDetailItemId('');setDetailTab('Rincian Barang');}} onClick={event=>{if(event.target===event.currentTarget){const rect=event.currentTarget.getBoundingClientRect();if(event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom)event.currentTarget.close();}}}>

@@ -1,4 +1,5 @@
 import type { GoodsReceipt, GoodsReceiptItem } from '../types';
+import { statusText } from './statusText.ts';
 
 type ReceiptDescription = Pick<GoodsReceipt, 'items' | 'notes' | 'receivedBy' | 'status'>;
 const quantityFormat = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 6 });
@@ -25,7 +26,7 @@ export function receiptDateLabel(value: string): string {
 }
 
 export function receiptStatusLabel(status: GoodsReceipt['status']): string {
-  return status === 'Difakturkan' || status === 'Sebagian' ? 'Diterima' : status;
+  return status === 'Difakturkan' || status === 'Sebagian' ? 'Diterima' : statusText(status);
 }
 
 export function receiptDocumentNumber(receipt: Pick<GoodsReceipt, 'sourceType' | 'transferNumber' | 'receiptNumber'>): string {

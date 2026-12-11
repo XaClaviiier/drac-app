@@ -265,7 +265,7 @@ if($method==='PUT'&&$id) {
             $update->execute([$c1,$c2,$final,$variance,$item['id'],$row['result_id']]);
             if($variance!==null&&$variance!==0)$differences[]=['item'=>$item,'variance'=>$variance];
         }
-        if($action==='save-result'){$pdo->prepare("UPDATE stock_count_results SET notes=? WHERE id=?")->execute([trim((string)($d['notes']??'')),$row['result_id']]);$pdo->commit();respondSuccess(null,'Hasil hitung disimpan sebagai Draft');}
+        if($action==='save-result'){$pdo->prepare("UPDATE stock_count_results SET notes=? WHERE id=?")->execute([trim((string)($d['notes']??'')),$row['result_id']]);$pdo->commit();respondSuccess(null,'Hasil hitung disimpan sebagai Draf');}
         if(!$complete)throw new InvalidArgumentException('Hitung #1 wajib diisi untuk seluruh barang sebelum diposting');
         $postingWarehouseStmt=$pdo->prepare("SELECT id,branch_id,is_active,is_system FROM warehouses WHERE id=? FOR UPDATE");$postingWarehouseStmt->execute([$row['warehouse_id']]);$postingWarehouse=$postingWarehouseStmt->fetch();
         if(!$postingWarehouse||(string)$postingWarehouse['branch_id']!==(string)$row['branch_id'])throw new DomainException('Gudang Perintah tidak lagi tersedia untuk cabang ini',403);

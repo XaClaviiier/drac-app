@@ -8,7 +8,7 @@ import { localDateKey } from '../lib/date';
 import IndonesianDateInput from '../components/IndonesianDateInput';
 import DocumentTabBar from '../components/DocumentTabBar';
 import { ui } from '../components/ui/interfaceStandards';
-import AccurateFormActionRail from '../components/AccurateFormActionRail';
+import AccurateFormActionRail, { RAIL_SAVE_DRAFT_LABEL, RAIL_SAVE_LABEL } from '../components/AccurateFormActionRail';
 import AccurateDocumentSideTabs from '../components/AccurateDocumentSideTabs';
 import './WarehouseTransfersWorkspace.css';
 import { InventoryDocumentTable, InventoryListToolbar, matchesInventoryPeriod, useInventoryColumns, useInventoryPeriod } from '../components/InventoryList';
@@ -177,7 +177,7 @@ function WarehouseTransferSession({workspaceKey}:{workspaceKey:string}){
  const localDummyTransfer=useMemo<Transfer|null>(()=>{if(!import.meta.env.DEV||transfers.length)return null;const source=activeWarehouse||{id:'LOCAL-DUMMY-SOURCE',name:'GUDANG CAKALANG',branchId:activeBranchId||'LOCAL-DUMMY-BRANCH'};const destination=data.warehouses.find(warehouse=>warehouse.isActive&&!warehouse.isSystem&&warehouse.id!==source.id&&/PERINTIS/i.test(warehouse.name))||data.warehouses.find(warehouse=>warehouse.isActive&&!warehouse.isSystem&&warehouse.id!==source.id&&(currentBranchId==='ALL'||warehouse.branchId===activeBranchId))||{id:'LOCAL-DUMMY-DESTINATION',name:'GUDANG PERINTIS',branchId:'LOCAL-DUMMY-DESTINATION-BRANCH'};const item=data.items.find(value=>value.type==='Persediaan'&&value.isActive)||{id:'LOCAL-DUMMY-ITEM',code:'DUMMY-001',name:'Barang Demo',categoryName:'Demo',unit:'PCS'};const sourceBranch=data.branches.find(branch=>branch.id===source.branchId);const destinationBranch=data.branches.find(branch=>branch.id===destination.branchId);return{id:'LOCAL-DUMMY-TRANSFER',transferNumber:'DUMMY-TRF-001',date:localDateKey(),sourceWarehouseId:source.id,sourceWarehouseName:source.name,sourceBranchId:source.branchId,sourceBranchName:sourceBranch?.name||'CABANG CAKALANG',destinationWarehouseId:destination.id,destinationWarehouseName:destination.name,destinationBranchId:destination.branchId,destinationBranchName:destinationBranch?.name||'CABANG PERINTIS',status:'Diterima',items:[{itemId:item.id,itemCode:item.code,itemName:item.name,categoryName:item.categoryName,unit:item.unit,qtySent:2,qtyReceived:2}]};},[activeBranchId,activeWarehouse,currentBranchId,data.branches,data.items,data.warehouses,transfers.length]);
  const displayTransfers=localDummyTransfer?[localDummyTransfer,...transfers]:transfers;
  const pending=transfers.filter(item=>['Dalam Perjalanan','Diterima Sebagian'].includes(item.status)&&item.destinationBranchId===activeBranchId);
- const filtered=displayTransfers.filter(item=>matchesInventoryPeriod(item.date, listDate, listDateTo) && (!listStatus || item.status === listStatus)&&`${item.transferNumber} ${item.sourceWarehouseName} ${item.destinationWarehouseName} ${item.status}`.toLowerCase().includes(listSearch.trim().toLowerCase()));
+ const filtered=displayTransfers.filter(item=>matchesInventoryPeriod(item.date, listDate, listDateTo) && (!listStatus || item.status === listStatus)&&`${item.transferNumber} ${item.sourceWarehouseName} ${item.destinationWarehouseName} ${statusLabel(item.status)}`.toLowerCase().includes(listSearch.trim().toLowerCase()));
  const clearPopups=()=>{
    setMoreOpen(false);
    setShowPicker(false);setShowTake(false);setSelectedItem(null);setQuantityItem(null);setDetailItemId('');
@@ -217,9 +217,9 @@ function WarehouseTransferSession({workspaceKey}:{workspaceKey:string}){
    setSession(current=>({active:'doc:'+savedId,tabs:current.tabs.filter(tab=>tab.selectedTransfer?.id!==savedId).map(tab=>tabId(tab)==='new'?createEditor(userId,savedDoc.sourceWarehouseId,savedDoc):tab)}));
    await Promise.all([load(),refreshData()])};
  const receive=async()=>{if(!selectedTransfer)return;const receiver=data.users.find(item=>item.id===(form.sentById||currentUser?.id));const items=selectedTransfer.items.filter(item=>(receiveQty[item.itemId]||0)>0).map(item=>({itemId:item.itemId,qtyReceived:receiveQty[item.itemId]}));const result=await api.update('warehouse-transfers',selectedTransfer.id,{action:'receive',receivedById:receiver?.id||currentUser?.id,receivedByName:receiver?.name||currentUser?.name,items});if(!result.success)return alert(result.message||'Penerimaan gagal');setReceiveQty({});setMessage('Transfer berhasil diterima.');const [updated]=await Promise.all([load(),refreshData()]);const saved=updated.find(item=>item.id===selectedTransfer.id);if(saved)resetDocument(saved)};
- const sendDraft=async(transfer:Transfer)=>{if(!await askAccurateConfirmation({title:'Kirim Transfer',message:`Kirim transfer ${transfer.transferNumber}? Stok gudang asal akan berkurang.`,confirmLabel:'Kirim'}))return;const result=await api.update('warehouse-transfers',transfer.id,{action:'send',sentById:currentUser?.id});if(!result.success)return alert(result.message||'Draft gagal dikirim');setMessage(`${transfer.transferNumber} berhasil dikirim.`);await Promise.all([load(),refreshData()])};
+ const sendDraft=async(transfer:Transfer)=>{if(!await askAccurateConfirmation({title:'Kirim Transfer',message:`Kirim transfer ${transfer.transferNumber}? Stok gudang asal akan berkurang.`,confirmLabel:'Kirim'}))return;const result=await api.update('warehouse-transfers',transfer.id,{action:'send',sentById:currentUser?.id});if(!result.success)return alert(result.message||'Draf gagal dikirim');setMessage(`${transfer.transferNumber} berhasil dikirim.`);await Promise.all([load(),refreshData()])};
  const cancel=async(transfer:Transfer)=>{const reason=prompt(`Alasan pembatalan ${transfer.transferNumber}:`)?.trim();if(!reason)return;const result=await api.update('warehouse-transfers',transfer.id,{action:'cancel',reason});if(!result.success)return alert(result.message||'Transfer gagal dibatalkan');setMessage(`${transfer.transferNumber} dibatalkan.`);await Promise.all([load(),refreshData()])};
- const remove=async(transfer:Transfer)=>{if(!await askAccurateConfirmation({title:'Konfirmasi Penghapusan',message:`Hapus Draft ${transfer.transferNumber}?`,confirmLabel:'Hapus',destructive:true}))return;const result=await api.remove('warehouse-transfers',transfer.id);if(!result.success)return alert(result.message||'Draft gagal dihapus');setMessage(`${transfer.transferNumber} dihapus.`);await load()};
+ const remove=async(transfer:Transfer)=>{if(!await askAccurateConfirmation({title:'Konfirmasi Penghapusan',message:`Hapus Draf ${transfer.transferNumber}?`,confirmLabel:'Hapus',destructive:true}))return;const result=await api.remove('warehouse-transfers',transfer.id);if(!result.success)return alert(result.message||'Draf gagal dihapus');setMessage(`${transfer.transferNumber} dihapus.`);await load()};
  const newShipment = !selectedTransfer && process === 'Kirim Barang' && hasPermission('item:create');
  const inBranch = (id: string) => currentBranchId === 'ALL'
    ? Boolean(currentUser?.isOwner || currentUser?.branchId === id || currentUser?.branchIds?.includes(id))
@@ -230,17 +230,22 @@ function WarehouseTransferSession({workspaceKey}:{workspaceKey:string}){
  const canCancel = inTransit && inBranch(selectedTransfer.sourceBranchId) && hasPermission('item:edit');
  const canDelete = draftAtSource && hasPermission('item:delete');
  const canPrint = !correcting && Boolean(selectedTransfer || form.items.length);
- const primaryTitle = correcting ? 'Simpan Koreksi' : newShipment ? 'Simpan Draft' : canReceive ? 'Terima Barang' : 'Simpan';
+ // Ikon Simpan menjalankan langkah berikutnya: kirim pengiriman baru atau draf, terima, atau koreksi.
+ const canSendDraft = Boolean(selectedTransfer && draftAtSource && hasPermission('item:edit'));
+ const primaryTitle = correcting ? 'Simpan Koreksi' : newShipment ? 'Simpan dan kirim' : canSendDraft ? 'Kirim Barang' : canReceive ? 'Terima Barang' : 'Simpan';
  const canSave = correcting ? canCorrect && Boolean(correctionReason.trim()) && form.items.length > 0
-   : newShipment || (canReceive && Object.values(receiveQty).some(qty => qty > 0));
+   : newShipment || canSendDraft || (canReceive && Object.values(receiveQty).some(qty => qty > 0));
  const saveDocument = () => {
    if (!canSave) return;
-   void runMutation(correcting ? saveCorrection : newShipment ? () => send('draft') : receive);
+   void runMutation(correcting ? saveCorrection : newShipment ? () => send('send') : canSendDraft ? () => sendDraft(selectedTransfer!) : receive);
  };
+ // Hanya pengiriman baru yang bisa disimpan sebagai draf; selain itu panah nonaktif.
+ const saveOptions = newShipment ? [
+   {label: RAIL_SAVE_LABEL, onSelect: saveDocument, disabled: busy || !canSave},
+   {label: RAIL_SAVE_DRAFT_LABEL, onSelect: () => void runMutation(() => send('draft')), disabled: busy || !canSave},
+ ] : undefined;
  const moreActions: {label: string; action: () => void}[] = [];
- if (newShipment) moreActions.push({label: 'Kirim Barang', action: () => void runMutation(() => send('send'))});
  if (selectedTransfer) {
-   if (draftAtSource && hasPermission('item:edit')) moreActions.push({label: 'Kirim Barang', action: () => void runMutation(() => sendDraft(selectedTransfer))});
    if (correcting) moreActions.push({label: 'Batal Koreksi', action: () => resetDocument(transfers.find(row => row.id === selectedTransfer.id) ?? selectedTransfer)});
    else if (canCorrect && selectedTransfer.status === 'Diterima') moreActions.push({label: 'Edit Transfer', action: () => {setFormTab('items'); beginCorrection()}});
    if (canCancel) moreActions.push({label: 'Batalkan Transfer', action: () => void runMutation(() => cancel(selectedTransfer))});
@@ -292,21 +297,22 @@ function WarehouseTransferSession({workspaceKey}:{workspaceKey:string}){
   {view==='entry'&&<div className="app-module-panel !block !p-0" inert={busy || (!!selectedTransfer && !transfersLoaded)}><main className="transfer-form" data-tab={formTab}>
    <div className="hidden lg:block">
      <AccurateFormActionRail className="absolute right-4 top-3 z-20" ariaLabel="Aksi transfer gudang"
-       save={{title: primaryTitle, disabled: busy || !canSave, onClick: saveDocument}}
+       save={{title: primaryTitle, disabled: busy || !canSave, onClick: saveDocument, options: saveOptions}}
        print={{title: "Cetak / simpan sebagai", disabled: !canPrint, onClick: printDocument}}
        more={{title: "Lain-lain", disabled: busy || !moreActions.length, onClick: () => setMoreOpen(!moreOpen)}}
-       remove={{title: "Hapus Draft", disabled: busy || !canDelete, onClick: deleteDraft}}/>
+       remove={{title: "Hapus Draf", disabled: busy || !canDelete, onClick: deleteDraft}}/>
    </div>
    <nav aria-label="Aksi transfer gudang" className="transfer-mobile-actions lg:hidden">
      <button disabled={busy || !canSave} onClick={saveDocument}>{primaryTitle}</button>
      <button disabled={!canPrint} onClick={printDocument}>Cetak</button>
-     <button aria-label="Pilihan lainnya" aria-expanded={moreOpen} disabled={busy || !(moreActions.length || canDelete)} onClick={()=>setMoreOpen(!moreOpen)}>•••</button>
+     <button aria-label="Pilihan lainnya" aria-expanded={moreOpen} disabled={busy || !(moreActions.length || canDelete || newShipment)} onClick={()=>setMoreOpen(!moreOpen)}>•••</button>
    </nav>
    {moreOpen && <>
      <button className="fixed inset-0 z-40 cursor-default" aria-label="Tutup menu aksi" onClick={()=>setMoreOpen(false)}/>
      <div className="transfer-more-menu" onKeyDown={event=>{if(event.key==="Escape")setMoreOpen(false)}}>
        {moreActions.map(({label,action})=><button key={label} onClick={()=>{setMoreOpen(false);action()}}>{label}</button>)}
-       {canDelete && <button className="lg:hidden" onClick={()=>{setMoreOpen(false);deleteDraft()}}>Hapus Draft</button>}
+       {newShipment && <button className="lg:hidden" disabled={!canSave} onClick={()=>{setMoreOpen(false);void runMutation(() => send('draft'))}}>Simpan Draf</button>}
+       {canDelete && <button className="lg:hidden" onClick={()=>{setMoreOpen(false);deleteDraft()}}>Hapus Draf</button>}
      </div>
    </>}
    <div hidden><article ref={printContent}>

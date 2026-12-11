@@ -13,6 +13,7 @@ import ReceiptSupplierSelect from '../components/ReceiptSupplierSelect';
 import { receiptDateLabel, receiptDescription, receiptQuantitySummary, receiptStatusLabel } from '../lib/goodsReceiptPresentation';
 import { buildGoodsReceiptListPrintHtml, defaultReceiptColumns, receiptColumnLabels, type ReceiptColumn } from '../lib/goodsReceiptListPrint';
 import useAccurateDialogs from '../hooks/useAccurateDialogs';
+import { statusText } from '../lib/statusText';
 
 const receiptListWidths: Record<ReceiptColumn, number> = {
   number: 138, date: 102, notes: 200, receivedBy: 142, itemCount: 142, warehouse: 145, status: 94, supplier: 142,
@@ -563,7 +564,7 @@ export default function GoodsReceiptPage({ mode = 'receipt', visible = true, tab
           <p className="text-2xl font-bold text-gray-900">{branchReceipts.length}</p>
         </div>
         <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-          <p className="text-sm text-gray-500">Draft</p>
+          <p className="text-sm text-gray-500">Draf</p>
           <p className="text-2xl font-bold text-yellow-600">{draftCount}</p>
         </div>
         <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
@@ -595,7 +596,7 @@ export default function GoodsReceiptPage({ mode = 'receipt', visible = true, tab
         </div>
         <select value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)} className="rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-blue-500">
           <option value="">Semua Status</option>
-          <option value="Draft">Draft</option>
+          <option value="Draft">Draf</option>
           <option value="Diterima">Diterima</option>
           <option value="Batal">Batal</option>
         </select>
@@ -654,7 +655,7 @@ export default function GoodsReceiptPage({ mode = 'receipt', visible = true, tab
                       </td>
                     )}
                     <td className="px-4 py-3 text-center">
-                      <span className={`inline-flex px-2.5 py-1 rounded-full text-xs font-medium ${statusColors[r.status]}`}>{r.status}</span>
+                      <span className={`inline-flex px-2.5 py-1 rounded-full text-xs font-medium ${statusColors[r.status]}`}>{statusText(r.status)}</span>
                     </td>
                     <td className="px-4 py-3 text-center">
                       <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium ${invColors[invStatus]}`} title={`${totalInv} dari ${totalQ} qty sudah difakturkan`}>
@@ -675,7 +676,7 @@ export default function GoodsReceiptPage({ mode = 'receipt', visible = true, tab
                           <Eye className="h-4 w-4" />
                         </button>
 
-                        {/* Tombol Terima (hanya jika Draft) */}
+                        {/* Tombol Terima (hanya jika Draf) */}
                         {r.status === 'Draft' && hasPermission('receipt:edit') && (
                           <button
                             onClick={() => handleReceive(r)}
@@ -780,7 +781,7 @@ export default function GoodsReceiptPage({ mode = 'receipt', visible = true, tab
                 <div>
                   <label className="mb-1 block text-sm font-medium text-gray-700">Status</label>
                   <select value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value as GoodsReceipt['status'] })} className="w-full rounded-lg border border-gray-300 px-4 py-2.5 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500">
-                    <option value="Draft">Draft (Pending)</option>
+                    <option value="Draft">Draf (Pending)</option>
                     <option value="Diterima">Diterima → Stok Bertambah</option>
                     <option value="Batal">Batal</option>
                   </select>
@@ -919,7 +920,7 @@ export default function GoodsReceiptPage({ mode = 'receipt', visible = true, tab
             <div className="p-6 space-y-4">
               <div className="grid grid-cols-2 gap-4 text-sm">
                 <div><p className="text-gray-500">Tanggal</p><p className="font-medium">{viewing.date}</p></div>
-                <div><p className="text-gray-500">Status</p><span className={`inline-flex px-2 py-0.5 rounded-full text-xs font-medium ${statusColors[viewing.status]}`}>{viewing.status}</span></div>
+                <div><p className="text-gray-500">Status</p><span className={`inline-flex px-2 py-0.5 rounded-full text-xs font-medium ${statusColors[viewing.status]}`}>{statusText(viewing.status)}</span></div>
                 <div><p className="text-gray-500">Sumber Barang</p><p className="font-medium">{viewing.sourceType==='Transfer Gudang'?`${viewing.transferNumber||'Transfer manual'} · ${data.warehouses.find(w=>w.id===viewing.sourceWarehouseId)?.name||'Gudang asal'}`:viewing.supplierName||'Supplier belum ditentukan'}</p></div>
                 <div><p className="text-gray-500">No. Surat Jalan</p><p className="font-medium font-mono">{viewing.doNumber || '-'}</p></div>
                 <div><p className="text-gray-500">Cabang</p><p className="font-medium">{data.branches.find(b => b.id === viewing.branchId)?.name}</p></div>

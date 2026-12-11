@@ -264,7 +264,7 @@ switch ($method) {
                 assertLockedInventoryBranchAccess($authorization,$lockedSourceBranchId);
             }
             $newStatus = (string)($d['status'] ?? 'Draft');
-            if (!in_array($newStatus, ['Draft', 'Diterima', 'Batal'], true)) throw new InvalidArgumentException('Status penerimaan hanya boleh Draft, Diterima, atau Batal');
+            if (!in_array($newStatus, ['Draft', 'Diterima', 'Batal'], true)) throw new InvalidArgumentException('Status penerimaan hanya boleh Draf, Diterima, atau Batal');
             $oldItems = $pdo->prepare("SELECT * FROM goods_receipt_items WHERE receipt_id = ?");
             $oldItems->execute([$id]);
             $oldItemsList = $oldItems->fetchAll();

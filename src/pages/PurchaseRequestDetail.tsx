@@ -78,7 +78,7 @@ export default function PurchaseRequestDetail() {
     setBusy(true); setError('');
     const response = await api.remove('purchase-requests', request.id);
     setBusy(false);
-    if (response.success) navigate('/requests', { replace: true }); else setError(response.message || 'Draft gagal dihapus.');
+    if (response.success) navigate('/requests', { replace: true }); else setError(response.message || 'Draf gagal dihapus.');
   };
 
   const shareText = request ? formatPurchaseRequestText({
@@ -136,7 +136,7 @@ export default function PurchaseRequestDetail() {
       <div className="flex flex-wrap gap-2 print:hidden">
         {editable && <button type="button" disabled={busy} onClick={() => void save()} className="inventory-report-button"><Save size={17}/>Simpan Perubahan</button>}
         {transitions.map(next => <button key={next} type="button" disabled={busy} onClick={() => void changeStatus(next)} className={`inventory-report-button ${next === 'cancelled' ? 'text-red-700' : 'bg-blue-700 text-white'}`}>{transitionLabels[next] || next}</button>)}
-        {editable && hasPermission('request:delete') && <button type="button" disabled={busy} onClick={() => void remove()} className="inventory-report-button text-red-700">Hapus Draft</button>}
+        {editable && hasPermission('request:delete') && <button type="button" disabled={busy} onClick={() => void remove()} className="inventory-report-button text-red-700">Hapus Draf</button>}
       </div>
       {editable && <p className="text-xs text-slate-600 print:hidden">Simpan perubahan sebelum mengajukan. Permintaan yang sudah diajukan tidak dapat diubah isinya.</p>}
     </>}

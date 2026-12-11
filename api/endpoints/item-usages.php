@@ -126,7 +126,7 @@ try {
         $revision = parseBoundedDecimalInteger($input['revision'] ?? null,'0','2147483646','Versi dokumen');
         if ($revision !== (int)$doc['revision']) throw new DomainException('Dokumen sudah diubah. Muat ulang pemakaian sebelum melanjutkan.',409);
         if ($action === 'save') {
-            if ($doc['status'] !== 'Draft') throw new DomainException('Hanya Draft yang dapat diubah',409);
+            if ($doc['status'] !== 'Draft') throw new DomainException('Hanya Draf yang dapat diubah',409);
             $data = normalizeItemUsage($input);
             $warehouse = lockActiveInventoryWarehouses($pdo,[$data['warehouseId']])[$data['warehouseId']];
             assertLockedInventoryBranchAccess($authorization,(string)$warehouse['branch_id']);
@@ -137,22 +137,22 @@ try {
             saveItemUsageLines($pdo,$id,$data);
             itemUsageAudit($pdo,$actor,$doc,'edit',$data['purpose'],['before'=>$doc,'after'=>$data]);
         } elseif ($action === 'post') {
-            if ($doc['status'] !== 'Draft') throw new DomainException('Hanya Draft yang dapat diposting',409);
+            if ($doc['status'] !== 'Draft') throw new DomainException('Hanya Draf yang dapat diposting',409);
             postItemUsage($pdo,$doc,$actor);
         } elseif ($action === 'cancel') {
             if ($doc['status'] !== 'Posted') throw new DomainException('Hanya pemakaian Diposting yang dapat dibatalkan',409);
             $reason = itemUsageText($input['reason'] ?? '',1000,'Alasan pembatalan',true);
             cancelItemUsage($pdo,$doc,$actor,$reason);
         } else {
-            if (!in_array($doc['status'], ['Draft','Posted'], true)) throw new DomainException('Hanya Draft atau Posted yang dapat dihapus',409);
+            if (!in_array($doc['status'], ['Draft','Posted'], true)) throw new DomainException('Hanya Draf atau Posted yang dapat dihapus',409);
             $reason = itemUsageText($input['reason'] ?? '',1000,'Alasan penghapusan',$doc['status'] === 'Posted');
             deleteItemUsage($pdo,$doc,$actor,$reason);
-            $pdo->commit(); respondSuccess(null,$doc['status'] === 'Posted' ? 'Pemakaian dan transaksi terkait dihapus' : 'Draft pemakaian dihapus');
+            $pdo->commit(); respondSuccess(null,$doc['status'] === 'Posted' ? 'Pemakaian dan transaksi terkait dihapus' : 'Draf pemakaian dihapus');
         }
     }
     $stmt = $pdo->prepare('SELECT * FROM item_usages WHERE id=?'); $stmt->execute([$id]); $result=mapItemUsage($stmt->fetch());
     $pdo->commit();
-    respondSuccess($result,$action === 'post' ? 'Pemakaian diposting; stok dan biaya tercatat' : ($action === 'cancel' ? 'Pemakaian dibatalkan; stok dan biaya dibalik' : 'Draft pemakaian disimpan'));
+    respondSuccess($result,$action === 'post' ? 'Pemakaian diposting; stok dan biaya tercatat' : ($action === 'cancel' ? 'Pemakaian dibatalkan; stok dan biaya dibalik' : 'Draf pemakaian disimpan'));
 } catch (Throwable $error) {
     if ($pdo->inTransaction()) $pdo->rollBack();
     respondError($error->getMessage(),transactionExceptionStatus($error,422));

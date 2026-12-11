@@ -149,8 +149,8 @@ function itemUsageAudit(PDO $pdo, array $actor, array $doc, string $action, stri
 
 function postItemUsage(PDO $pdo, array $doc, array $actor): void {
     $warehouse = lockActiveInventoryWarehouses($pdo, [$doc['warehouse_id']])[$doc['warehouse_id']];
-    if ((string)$warehouse['branch_id'] !== (string)$doc['branch_id']) throw new DomainException('Cabang gudang berubah. Periksa Draft.', 409);
-    // Draft lama juga harus mengikuti pemetaan akun cabang saat diposting.
+    if ((string)$warehouse['branch_id'] !== (string)$doc['branch_id']) throw new DomainException('Cabang gudang berubah. Periksa Draf.', 409);
+    // Draf lama juga harus mengikuti pemetaan akun cabang saat diposting.
     $expenseAccount = resolveItemUsageExpenseAccount($pdo,(string)$doc['branch_id']);
     if ((string)($doc['expense_account_id'] ?? '') !== $expenseAccount) {
         $pdo->prepare('UPDATE item_usages SET expense_account_id=? WHERE id=?')->execute([$expenseAccount,$doc['id']]);
@@ -220,7 +220,7 @@ function cancelItemUsage(PDO $pdo, array $doc, array $actor, string $reason): vo
 
 function deleteItemUsage(PDO $pdo, array $doc, array $actor, string $reason): void {
     if (!in_array($doc['status'], ['Draft', 'Posted'], true)) {
-        throw new DomainException('Hanya Draft atau Posted yang dapat dihapus', 409);
+        throw new DomainException('Hanya Draf atau Posted yang dapat dihapus', 409);
     }
     $stmt = $pdo->prepare('SELECT * FROM item_usage_items WHERE usage_id=? ORDER BY item_id FOR UPDATE');
     $stmt->execute([$doc['id']]);

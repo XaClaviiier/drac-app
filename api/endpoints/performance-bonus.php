@@ -116,7 +116,7 @@ try {
         if ($type==='calculate') {
             if (($d['branchId']??'ALL')==='ALL') throw new InvalidArgumentException('Pilih satu cabang untuk menghitung bonus.');
             requireAccessibleBranch($pdo,$actor,(string)$d['branchId']);
-            $calc=buildBonusCalculation($pdo,$d['period'],$d['branchId'],max(0,(float)($d['bonusPool']??0)));$runId=generateId();$pdo->prepare("INSERT INTO bonus_runs(id,period,branch_id,bonus_pool,total_points,total_bonus,status,snapshot_json,created_by,created_by_name) VALUES(?,?,?,?,?,?,'Draft',?,?,?)")->execute([$runId,$d['period'],$d['branchId'],$calc['bonusPool'],$calc['totalPoints'],$calc['totalBonus'],json_encode($calc),$actor['id']??null,$actor['name']??null]);respondSuccess(['id'=>$runId,'calculation'=>$calc],'Perhitungan bonus disimpan sebagai Draft');
+            $calc=buildBonusCalculation($pdo,$d['period'],$d['branchId'],max(0,(float)($d['bonusPool']??0)));$runId=generateId();$pdo->prepare("INSERT INTO bonus_runs(id,period,branch_id,bonus_pool,total_points,total_bonus,status,snapshot_json,created_by,created_by_name) VALUES(?,?,?,?,?,?,'Draft',?,?,?)")->execute([$runId,$d['period'],$d['branchId'],$calc['bonusPool'],$calc['totalPoints'],$calc['totalBonus'],json_encode($calc),$actor['id']??null,$actor['name']??null]);respondSuccess(['id'=>$runId,'calculation'=>$calc],'Perhitungan bonus disimpan sebagai Draf');
         }
         respondError('Jenis data tidak valid',422);
     }

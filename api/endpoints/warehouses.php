@@ -4,7 +4,7 @@ $warehouseBlocker=static function(PDO $pdo,string $warehouseId):?string{
     $stock=$pdo->prepare("SELECT COALESCE(SUM(ABS(quantity)+ABS(reserved_quantity)),0) FROM warehouse_stocks WHERE warehouse_id=?");$stock->execute([$warehouseId]);if((int)$stock->fetchColumn()!==0)return 'Gudang masih memiliki saldo atau stok yang dipesan. Kosongkan stok melalui transfer atau penyesuaian terlebih dahulu.';
     if($pdo->query("SHOW TABLES LIKE 'warehouse_transfers'")->fetch()){$transfer=$pdo->prepare("SELECT transfer_number,status FROM warehouse_transfers WHERE (source_warehouse_id=? OR destination_warehouse_id=?) AND status NOT IN ('Diterima','Dibatalkan') LIMIT 1");$transfer->execute([$warehouseId,$warehouseId]);if($row=$transfer->fetch())return 'Masih ada Transfer Gudang '.$row['transfer_number'].' berstatus '.$row['status'].'.';}
     $count=$pdo->prepare("SELECT order_number,status FROM stock_count_orders WHERE warehouse_id=? AND status<>'Selesai' LIMIT 1");$count->execute([$warehouseId]);if($row=$count->fetch())return 'Masih ada Stok Opname '.$row['order_number'].' berstatus '.$row['status'].'.';
-    if($pdo->query("SHOW TABLES LIKE 'goods_receipts'")->fetch()){$receipt=$pdo->prepare("SELECT receipt_number FROM goods_receipts WHERE warehouse_id=? AND status='Draft' LIMIT 1");$receipt->execute([$warehouseId]);if($row=$receipt->fetch())return 'Masih ada Penerimaan Barang Draft '.$row['receipt_number'].'.';}
+    if($pdo->query("SHOW TABLES LIKE 'goods_receipts'")->fetch()){$receipt=$pdo->prepare("SELECT receipt_number FROM goods_receipts WHERE warehouse_id=? AND status='Draft' LIMIT 1");$receipt->execute([$warehouseId]);if($row=$receipt->fetch())return 'Masih ada Penerimaan Barang Draf '.$row['receipt_number'].'.';}
     return null;
 };
 

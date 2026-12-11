@@ -224,7 +224,7 @@ test('seluruh dokumen stok menulis jurnal bernomor dan transfer mendukung pembat
   assert.match(transfers, /transfer_send/);
   assert.match(transfers, /transfer_receive/);
   assert.match(transfers, /mutasi pembalik/i);
-  assert.match(transfers, /Hanya transfer Draft yang dapat dikirim/);
+  assert.match(transfers, /Hanya transfer Draf yang dapat dikirim/);
 });
 
 test('ledger stok berurutan, dapat direkonsiliasi, dan edit header tidak membuat mutasi', () => {
@@ -1322,4 +1322,28 @@ test('Info lainnya WO memisahkan catatan dan audit, mengunci faktur, serta memak
   assert.match(endpoint, /work_order_notes/);
   assert.match(schema, /CREATE TABLE IF NOT EXISTS `work_order_notes`/);
   assert.match(schema, /`complaint_comment` TEXT/);
+});
+
+test('rail aksi memakai split button sungguhan dengan menu', () => {
+  const railButton = source('src/components/AccurateActionRailButton.tsx');
+  const rail = source('src/components/AccurateFormActionRail.tsx');
+  assert.match(railButton, /data-rail-button/);
+  assert.match(railButton, /aria-haspopup="menu"/);
+  assert.match(railButton, /role="menu"/);
+  assert.match(railButton, /role="menuitem"/);
+  assert.match(railButton, /useDismissOnOutside/);
+  assert.match(railButton, /disabled=\{!hasEnabledOption\(options\)\}/);
+  // Panah tidak boleh men-submit form walau aksi utama type="submit".
+  assert.match(railButton, /type="button"[^>]*aria-haspopup/);
+  // Menu ditutup sebelum aksi pilihan dijalankan.
+  assert.match(railButton, /setOpen\(false\);\s*option\.onSelect\(\)/);
+  assert.match(rail, /RAIL_SAVE_DRAFT_LABEL = 'Simpan Draf'/);
+  assert.match(rail, /options=\{save\.options\}/);
+});
+
+test('rail penyesuaian HPP menawarkan Simpan Draf lewat panah', () => {
+  const page = source('src/pages/OpeningStockImport.tsx');
+  assert.match(page, /onSelect:\(\) => void submit\(false\)/);
+  assert.match(page, /isHpp && !selectedDocument \?/);
+  assert.doesNotMatch(page, />Simpan Draft</);
 });
