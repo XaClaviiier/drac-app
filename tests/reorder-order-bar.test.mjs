@@ -11,7 +11,7 @@ test('reorder report uses the Order Kerja list toolbar and tool icons', () => {
   assert.match(page, /Hanya stok kosong/);
   assert.match(page, /Semua Kategori/);
   assert.match(page, /reorderCategoryOptions\(/);
-  assert.match(page, /params\.get\('category'\)/);
+  assert.match(page, /params\.getAll\('category'\)/);
   assert.match(page, /params\.get\('activity'\)/);
   assert.match(page, /Pernah terjual/);
   assert.match(page, /Terjual \{days\} hr/);
@@ -51,4 +51,20 @@ test('no checkboxes: typed quantities make the order, and a branch must be chose
   assert.match(page, /disabled=\{!branchChosen\}/);
   assert.match(page, /Pilih satu cabang di bagian atas untuk mengisi jumlah pesan/);
   assert.match(page, /placeholder=\{row\.suggestedQty > 0 \? String\(row\.suggestedQty\) : ''\}/);
+});
+
+test('category filter is a searchable multi-select with blue removable chips, shown above the table', () => {
+  const picker = readFileSync('src/components/SearchableMultiSelect.tsx', 'utf8');
+  assert.match(picker, /role="combobox"/);
+  assert.match(picker, /role="listbox"/);
+  assert.match(picker, /aria-multiselectable/);
+  assert.match(picker, /aria-label=\{`Cari \$\{label\.toLocaleLowerCase\('id-ID'\)\}`\}/);
+  assert.match(picker, /aria-label=\{`Hapus \$\{label\} \$\{entry\}`\}/);
+  assert.match(picker, /useDismissOnOutside/);
+  assert.match(picker, /searchable-multi-chip/);
+  assert.match(page, /<SearchableMultiSelect[^>]*label="Kategori"[^>]*allLabel="Semua Kategori"/);
+  assert.match(page, /onChange=\{setCategories\}/);
+  assert.match(page, /categoryNames/);
+  assert.doesNotMatch(page, /aria-label="Filter kategori"/, 'kategori tidak lagi tersembunyi di panel Filter');
+  assert.match(css, /\.searchable-multi-chip\s*\{[^}]*background:#2563eb/);
 });

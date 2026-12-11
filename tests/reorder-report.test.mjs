@@ -81,8 +81,10 @@ test('category and empty-stock filters narrow the list; category options cover e
   const rows = [row('I1', 'A', 'WA1', 0, { categoryName: 'Filter' }), row('I3', 'A', 'WA1', 1, { categoryName: 'Evaporator' }), row('I2', 'A', 'WA1', 0, { categoryName: '', hasStockRecord: true })];
   const all = buildReorderLines(rows, items, base);
   assert.deepEqual(reorderCategoryOptions(all), ['Evaporator', 'Filter', 'Tanpa Kategori']);
-  assert.deepEqual(buildReorderLines(rows, items, { ...base, categoryName: 'Filter' }).map(line => line.itemId), ['I1']);
-  assert.deepEqual(buildReorderLines(rows, items, { ...base, categoryName: 'Tanpa Kategori' }).map(line => line.itemId), ['I2']);
+  assert.deepEqual(buildReorderLines(rows, items, { ...base, categoryNames: ['Filter'] }).map(line => line.itemId), ['I1']);
+  assert.deepEqual(buildReorderLines(rows, items, { ...base, categoryNames: ['Tanpa Kategori'] }).map(line => line.itemId), ['I2']);
+  assert.deepEqual(buildReorderLines(rows, items, { ...base, categoryNames: ['Filter', 'Evaporator'] }).map(line => line.itemId).sort(), ['I1', 'I3'], 'several categories are combined');
+  assert.equal(buildReorderLines(rows, items, { ...base, categoryNames: [] }).length, 3, 'no category chosen means all');
   assert.deepEqual(buildReorderLines(rows, items, { ...base, onlyEmpty: true }).map(line => line.itemId).sort(), ['I1', 'I2']);
 });
 

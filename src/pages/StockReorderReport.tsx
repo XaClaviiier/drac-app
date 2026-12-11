@@ -10,6 +10,7 @@ import { buildRequestItems, orderSummary, orderedKeys, selectionBranch, selectio
 import type { UsageRow } from '../lib/itemUsage';
 import { InventoryListToolbar } from '../components/InventoryList';
 import AccurateActionRailButton from '../components/AccurateActionRailButton';
+import SearchableMultiSelect from '../components/SearchableMultiSelect';
 import './InventoryReports.css';
 
 type InventoryBalancesReport = {
@@ -33,7 +34,7 @@ export default function StockReorderReport() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const warehouseId = params.get('warehouseId') || '';
-  const categoryName = params.get('category') || '';
+  const categoryNames = params.getAll('category').filter(Boolean);
   const activityParam = params.get('activity');
   const activity: Activity = ACTIVITIES.some(([value]) => value === activityParam) ? activityParam as Activity : 'all';
   const daysParam = Number(params.get('days'));
@@ -98,11 +99,13 @@ export default function StockReorderReport() {
     [report, warehouseId, search, itemsById, avgPerWeek, onOrder, soldQty, receivedQty, onlyEmpty, activity],
   );
   const rows = useMemo(
-    () => categoryName ? buildReorderLines(report?.rows || [], itemsById, { ...baseOptions, categoryName }) : categoryPool,
+    () => categoryNames.length ? buildReorderLines(report?.rows || [], itemsById, { ...baseOptions, categoryNames }) : categoryPool,
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [categoryPool, categoryName],
+    [categoryPool, categoryNames.join('\u0000')],
   );
   const categories = useMemo(() => reorderCategoryOptions(categoryPool), [categoryPool]);
+  // Kategori terpilih tetap bisa dilepas walau tidak ada lagi di daftar.
+  const categoryChoices = [...new Set([...categories, ...categoryNames])];
   // Tanpa centang: baris yang diisi jumlah pesan adalah isi PO.
   const branchChosen = currentBranchId !== 'ALL';
   const ordered = orderedKeys(quantities);
@@ -124,7 +127,13 @@ export default function StockReorderReport() {
     for (const key of ['warehouseId', 'category', 'activity', 'days', 'empty']) next.delete(key);
     setParams(next, { replace: true });
   };
-  const filterCount = [warehouseId, categoryName, activity !== 'all', days !== 90, onlyEmpty].filter(Boolean).length;
+  const setCategories = (names: string[]) => {
+    const next = new URLSearchParams(params);
+    next.delete('category');
+    for (const name of names) next.append('category', name);
+    setParams(next, { replace: true });
+  };
+  const filterCount = [warehouseId, categoryNames.length > 0, activity !== 'all', days !== 90, onlyEmpty].filter(Boolean).length;
 
   const editQuantity = (key: string, raw: string) => {
     setQuantities(current => ({ ...current, [key]: raw }));
@@ -195,7 +204,6 @@ export default function StockReorderReport() {
         count={rows.length} filterCount={filterCount} clearFilters={clearFilters} applyLabel="Terapkan Filter"
         filters={<>
           <label>Gudang<select aria-label="Filter gudang" value={warehouseId} onChange={event => setParam('warehouseId', event.target.value)}><option value="">Semua Gudang</option>{report?.warehouses.map(warehouse => <option key={warehouse.id} value={warehouse.id}>{warehouse.branchName} · {warehouse.name}</option>)}</select></label>
-          <label>Kategori<select aria-label="Filter kategori" value={categoryName} onChange={event => setParam('category', event.target.value)}><option value="">Semua Kategori</option>{categories.map(name => <option key={name} value={name}>{name}</option>)}</select></label>
           <label>Periode<select aria-label="Periode penjualan" value={days} onChange={event => setParam('days', event.target.value === '90' ? '' : event.target.value)}>{PERIODS.map(value => <option key={value} value={value}>{value} hari</option>)}</select></label>
           <label>Aktivitas<select aria-label="Filter aktivitas" value={activity} onChange={event => setParam('activity', event.target.value === 'all' ? '' : event.target.value)}>{ACTIVITIES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
           <label className="reorder-check"><input type="checkbox" checked={onlyEmpty} onChange={event => setParam('empty', event.target.checked ? '1' : '')}/>Hanya stok kosong (≤ 0)</label>
@@ -206,6 +214,10 @@ export default function StockReorderReport() {
           <button type="button" onClick={() => window.print()} disabled={!rows.length} className="stock-movement-tool-button" title="Cetak laporan" aria-label="Cetak laporan"><Printer size={18}/></button>
           <button type="button" onClick={downloadCsv} disabled={!rows.length} className="stock-movement-tool-button" title="Unduh CSV" aria-label="Unduh CSV"><Download size={18}/></button>
         </>}/>
+    </div>
+    <div className="reorder-category-row print:hidden">
+      <span>Kategori</span>
+      <SearchableMultiSelect label="Kategori" allLabel="Semua Kategori" values={categoryNames} options={categoryChoices} onChange={setCategories}/>
     </div>
     {canCreateRequest && !branchChosen && <p className="reorder-branch-notice print:hidden">Pilih satu cabang di bagian atas untuk mengisi jumlah pesan. Semua Cabang hanya untuk melihat data.</p>}
     <div ref={tableRef} className="inventory-report-table app-table-scroll" aria-busy={loading}>

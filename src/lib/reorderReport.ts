@@ -47,7 +47,8 @@ type ReorderOptions = {
   avgPerWeek: Record<string, number>;
   /** Jumlah yang sudah dipesan (permintaan berstatus diajukan/dipesan), kunci `${branchId}:${itemId}`. */
   onOrder: Record<string, number>;
-  categoryName?: string;
+  /** Kosong berarti semua kategori. */
+  categoryNames?: string[];
   onlyEmpty?: boolean;
   /** Terjual dalam periode, kunci `${branchId}:${itemId}`. */
   soldQty?: Record<string, number>;
@@ -102,7 +103,7 @@ export function buildReorderLines(
       // Barang tanpa minimum hanya tampil bila kosong dan pernah tercatat di gudang; jumlah diisi sendiri.
       return false;
     }
-    if (options.categoryName && categoryOf(line) !== options.categoryName) return false;
+    if (options.categoryNames?.length && !options.categoryNames.includes(categoryOf(line))) return false;
     if (options.onlyEmpty && line.quantity > 0) return false;
     const activity = options.activity ?? 'all';
     if (activity === 'sold' && line.soldQty <= 0) return false;
