@@ -94,3 +94,11 @@
 .searchable-multi-box.is-checked { border-color:#2563eb; background:#2563eb; }
 .searchable-multi-empty { padding:8px 10px; font-size:12px; color:#64748b; }
 @media (max-width:640px) { .searchable-multi { flex-basis:auto; width:100%; min-width:0; } }
+.reorder-order-heading { font-size:11px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; color:#475569; }
+.reorder-order-line { display:flex; flex-wrap:wrap; align-items:center; gap:6px 14px; }
+.reorder-order-count { font-size:13px; color:#334155; }
+.reorder-order-count strong { font-size:20px; line-height:1; color:#1d4ed8; font-variant-numeric:tabular-nums; }
+.reorder-order-units { font-size:14px; font-weight:600; color:#0f172a; font-variant-numeric:tabular-nums; }
+.reorder-review-button { height:30px; padding:0 12px; border:1px solid #2563eb; border-radius:4px; background:#fff; color:#1d4ed8; font-size:13px; font-weight:600; }
+.reorder-review-button:hover { background:#eff6ff; }
+.reorder-review-button[aria-pressed=true] { background:#2563eb; color:#fff; }

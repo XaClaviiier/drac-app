@@ -6,7 +6,7 @@ import { api } from '../lib/apiClient';
 import { localDateKey } from '../lib/date';
 import { reportNumber } from '../lib/inventoryReports';
 import { buildReorderLines, reorderCategoryOptions, type BalanceRow } from '../lib/reorderReport';
-import { buildRequestItems, orderSummary, orderedKeys, selectionBranch, selectionHintText } from '../lib/reorderRequestDraft';
+import { buildRequestItems, orderSummary, orderUnitTotals, orderedKeys, selectionBranch, selectionHintText } from '../lib/reorderRequestDraft';
 import type { UsageRow } from '../lib/itemUsage';
 import { InventoryListToolbar } from '../components/InventoryList';
 import AccurateActionRailButton from '../components/AccurateActionRailButton';
@@ -54,6 +54,8 @@ export default function StockReorderReport() {
   const [saving, setSaving] = useState(false);
   const [barError, setBarError] = useState('');
   const [created, setCreated] = useState<{ id: string; number: string; status: CreatedStatus } | null>(null);
+  // Cek Pesanan: kunci baris dibekukan saat mode dibuka, jadi baris yang dikosongkan tidak hilang saat diketik ulang.
+  const [reviewKeys, setReviewKeys] = useState<Set<string> | null>(null);
   const tableRef = useRef<HTMLDivElement>(null);
   const canCreateRequest = hasPermission('request:create');
   const canSeeRequests = hasPermission('request:view');
@@ -154,14 +156,18 @@ export default function StockReorderReport() {
     setSaving(false);
     if (response.success && response.data?.id) {
       setCreated({ id: String(response.data.id), number: String(response.data.requestNumber ?? ''), status });
-      setQuantities({}); setRequestNotes('');
+      setQuantities({}); setRequestNotes(''); setReviewKeys(null);
       setRefresh(value => value + 1);
     } else setBarError(response.message || 'Purchase Order gagal dibuat.');
   };
 
   const itemCount = new Set(rows.map(row => row.itemId)).size;
   const zeroStockCount = rows.filter(row => row.quantity <= 0).length;
-  const selectedUnit = new Set(selectedLines.map(row => row.unit)).size === 1 ? selectedLines[0]?.unit : 'unit';
+  const unitTotals = orderUnitTotals(selectedLines, quantities);
+  const orderBranchName = selectedLines[0]?.branchName ?? '';
+  const reviewing = reviewKeys !== null && selectedLines.length > 0;
+  const displayRows = reviewing ? rows.filter(row => reviewKeys.has(row.key)) : rows;
+  const toggleReview = () => setReviewKeys(reviewing ? null : new Set(selectedLines.map(row => row.key)));
 
   const csvCell = (value: string | number) => `"${String(value).replace(/"/g, '""')}"`;
   const openReceipt = () => {
@@ -171,7 +177,7 @@ export default function StockReorderReport() {
 
   const downloadCsv = () => {
     const headers = ['Kode', 'Barang', 'Cabang', 'Gudang', 'Stok Saat Ini', 'Stok Minimum', 'Target', 'Terpakai/Minggu', 'Terjual', 'Saran Pesan', 'Satuan'];
-    const csvRows = rows.map(row => [row.code, row.name, row.branchName, row.warehouseName, row.quantity, row.minStock, row.targetStock ?? '', row.avgPerWeek, row.soldQty, row.suggestedQty, row.unit].map(csvCell));
+    const csvRows = displayRows.map(row => [row.code, row.name, row.branchName, row.warehouseName, row.quantity, row.minStock, row.targetStock ?? '', row.avgPerWeek, row.soldQty, row.suggestedQty, row.unit].map(csvCell));
     const content = [headers.map(csvCell).join(','), ...csvRows.map(r => r.join(','))].join('\n');
     const blob = new Blob([content], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
@@ -224,7 +230,7 @@ export default function StockReorderReport() {
         <th className="numeric">{canCreateRequest ? 'Jumlah Pesan' : 'Saran Pesan'}</th><th>Satuan</th>
       </tr></thead>
         <tbody>
-          {rows.map(row => {
+          {displayRows.map(row => {
             const typed = quantities[row.key];
             return <tr key={row.key}>
               <td>{row.code}</td>
@@ -251,7 +257,12 @@ export default function StockReorderReport() {
     </div>
     {canCreateRequest && selectedLines.length > 0 && <div data-reorder-order-bar className="reorder-order-bar print:hidden">
       <div className="reorder-order-summary">
-        <span>{summary.count} barang · {reportNumber(summary.totalQty)} {selectedUnit}</span>
+        <span className="reorder-order-heading">Isi Purchase Order{orderBranchName && ` · ${orderBranchName}`}</span>
+        <span className="reorder-order-line">
+          <span className="reorder-order-count"><strong>{summary.count}</strong> barang</span>
+          <span className="reorder-order-units">{unitTotals.map(total => `${reportNumber(total.qty)} ${total.unit}`).join(' · ')}</span>
+          <button type="button" className="reorder-review-button" aria-pressed={reviewing} onClick={toggleReview}>{reviewing ? 'Tampilkan Semua' : `Cek Pesanan (${summary.count})`}</button>
+        </span>
         {barError && <span role="alert" className="reorder-order-error">{barError}</span>}
         {!selection.ok && <span className="reorder-order-error">{selectionHintText(selection)}</span>}
       </div>

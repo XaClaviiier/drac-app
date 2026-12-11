@@ -49,3 +49,15 @@ export function selectionHintText(selection: SelectionBranch): string {
   if (selection.ok) return '';
   return selection.reason === 'empty' ? 'Isi jumlah pesan pada barang yang akan dipesan.' : 'Pilih barang dari satu cabang saja untuk satu Purchase Order.';
 }
+
+/** Total per satuan (urut kemunculan); satuan berbeda tidak pernah dijumlahkan. Isian tidak valid diabaikan. */
+export function orderUnitTotals(lines: Array<SelectableLine & { unit?: string }>, edited: Record<string, string>): Array<{ unit: string; qty: number }> {
+  const totals = new Map<string, number>();
+  for (const line of lines) {
+    const quantity = parseQuantity(lineText(line, edited));
+    if (quantity === null) continue;
+    const unit = line.unit?.trim() || 'unit';
+    totals.set(unit, (totals.get(unit) ?? 0) + quantity);
+  }
+  return [...totals].map(([unit, qty]) => ({ unit, qty }));
+}
