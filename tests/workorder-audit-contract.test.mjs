@@ -35,7 +35,7 @@ test('deployment memblokir upload bila PHP, typecheck, atau regression test gaga
     "find api -type f -name '*.php' -print0 | xargs -0 -n1 php -l",
     'npm run check',
     'npm run build',
-    'SamKirkland/FTP-Deploy-Action@v4.3.5',
+    'SamKirkland/FTP-Deploy-Action@v4.4.0',
   ], 'gerbang kualitas harus selesai sebelum upload FTP pertama');
 });
 

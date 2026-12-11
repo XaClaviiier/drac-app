@@ -247,7 +247,7 @@ test('migration dan rollback mengisolasi DDL dari mutation serta menolak index a
 });
 
 test('CI MySQL 5.7 menjalankan bootstrap runtime fail-closed recovery dan aggregate di atas INT', () => {
-  assert.match(migrationWorkflow,/actions\/setup-node@v4/);
+  assert.match(migrationWorkflow,/actions\/setup-node@v7/);
   assert.match(migrationWorkflow,/npm ci/);
   assert.match(migrationWorkflow,/npm run check/);
   assert.match(migrationWorkflow,/name: Verify runtime API bootstrap on MySQL 5\.7/);

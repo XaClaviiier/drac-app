@@ -141,15 +141,26 @@ function nextPurchaseRequestNumber(PDO $pdo, string $branchId, string $branchCod
     return sprintf('OB-%s-%s-%04d', $code, $period, (int)$select->fetchColumn());
 }
 
+/** Tanggal Order Barang (YYYY-MM-DD). Kosong berarti hari ini; tanggal setelah hari ini ditolak. */
+function purchaseRequestDate(mixed $raw, string $today): string {
+    $value = trim((string)($raw ?? ''));
+    if ($value === '') return $today;
+    $parsed = DateTimeImmutable::createFromFormat('!Y-m-d', $value);
+    if (!$parsed || $parsed->format('Y-m-d') !== $value) throw new InvalidArgumentException('Tanggal Order Barang tidak valid');
+    if ($value > $today) throw new InvalidArgumentException('Tanggal Order Barang tidak boleh setelah hari ini');
+    return $value;
+}
+
 /**
- * @param array{id:string,requestNumber:string,branchId:string,supplierId:?string,notes:string,requestedBy:?string,status?:string} $header
+ * @param array{id:string,requestNumber:string,branchId:string,supplierId:?string,notes:string,requestedBy:?string,status?:string,requestedAt?:string} $header
  * @param list<array{itemId:string,quantity:int,note:string}> $items hasil parsePurchaseRequestItems
  */
 function insertPurchaseRequest(PDO $pdo, array $header, array $items): void {
     $status = $header['status'] ?? 'draft';
     $orderedAt = $status === 'ordered' ? date('Y-m-d H:i:s') : null;
-    $pdo->prepare('INSERT INTO purchase_requests(id,request_number,branch_id,supplier_id,status,notes,requested_by,ordered_by,ordered_at) VALUES(?,?,?,?,?,?,?,?,?)')
-        ->execute([$header['id'], $header['requestNumber'], $header['branchId'], $header['supplierId'], $status, $header['notes'], $header['requestedBy'], $orderedAt === null ? null : $header['requestedBy'], $orderedAt]);
+    $requestedAt = $header['requestedAt'] ?? date('Y-m-d H:i:s');
+    $pdo->prepare('INSERT INTO purchase_requests(id,request_number,branch_id,supplier_id,status,notes,requested_by,requested_at,ordered_by,ordered_at) VALUES(?,?,?,?,?,?,?,?,?,?)')
+        ->execute([$header['id'], $header['requestNumber'], $header['branchId'], $header['supplierId'], $status, $header['notes'], $header['requestedBy'], $requestedAt, $orderedAt === null ? null : $header['requestedBy'], $orderedAt]);
     replacePurchaseRequestItems($pdo, $header['id'], $items);
 }
 

@@ -88,12 +88,13 @@ try {
             $items = parsePurchaseRequestItems($pdo, $input['items'] ?? null);
             $supplierId = $cleanSupplier($pdo, $input['supplierId'] ?? '');
             $notes = $cleanNotes($input['notes'] ?? '');
+            $requestDate = purchaseRequestDate($input['requestedAt'] ?? '', date('Y-m-d'));
             $branch = $pdo->prepare('SELECT code FROM branches WHERE id=? LIMIT 1');
             $branch->execute([$branchId]);
             $requestId = generateId();
-            $number = nextPurchaseRequestNumber($pdo, $branchId, (string)$branch->fetchColumn(), date('Ym'));
+            $number = nextPurchaseRequestNumber($pdo, $branchId, (string)$branch->fetchColumn(), str_replace('-', '', substr($requestDate, 0, 7)));
             insertPurchaseRequest($pdo, ['id' => $requestId, 'requestNumber' => $number, 'branchId' => $branchId, 'supplierId' => $supplierId,
-                'notes' => $notes, 'requestedBy' => $requesterId, 'status' => $initialStatus], $items);
+                'notes' => $notes, 'requestedBy' => $requesterId, 'status' => $initialStatus, 'requestedAt' => $requestDate . ' ' . date('H:i:s')], $items);
             $pdo->commit();
             $createdMessage = $initialStatus === 'draft' ? 'Order Barang disimpan sebagai Draf' : 'Order Barang diajukan';
             respondSuccess(['id' => $requestId, 'requestNumber' => $number, 'status' => $initialStatus], $createdMessage);
@@ -107,8 +108,11 @@ try {
             if ($request['status'] !== 'draft') throw new DomainException('Order Barang hanya dapat diubah saat masih draf', 409);
             $supplierId = array_key_exists('supplierId', $input) ? $cleanSupplier($pdo, $input['supplierId']) : $request['supplier_id'];
             $notes = array_key_exists('notes', $input) ? $cleanNotes($input['notes']) : (string)$request['notes'];
+            $requestedAt = array_key_exists('requestedAt', $input)
+                ? purchaseRequestDate($input['requestedAt'], date('Y-m-d')) . substr((string)$request['requested_at'], 10)
+                : (string)$request['requested_at'];
             if (array_key_exists('items', $input)) replacePurchaseRequestItems($pdo, (string)$id, parsePurchaseRequestItems($pdo, $input['items']));
-            $pdo->prepare('UPDATE purchase_requests SET supplier_id=?, notes=? WHERE id=?')->execute([$supplierId, $notes, $id]);
+            $pdo->prepare('UPDATE purchase_requests SET supplier_id=?, notes=?, requested_at=? WHERE id=?')->execute([$supplierId, $notes, $requestedAt, $id]);
             $pdo->commit();
             respondSuccess(['id' => (string)$id], 'Order Barang diperbarui');
 
