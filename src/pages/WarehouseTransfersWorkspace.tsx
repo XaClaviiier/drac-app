@@ -8,7 +8,7 @@ import { localDateKey } from '../lib/date';
 import IndonesianDateInput from '../components/IndonesianDateInput';
 import DocumentTabBar from '../components/DocumentTabBar';
 import { ui } from '../components/ui/interfaceStandards';
-import AccurateFormActionRail from '../components/AccurateFormActionRail';
+import AccurateFormActionRail, { RAIL_SAVE_DRAFT_LABEL, RAIL_SAVE_LABEL } from '../components/AccurateFormActionRail';
 import AccurateDocumentSideTabs from '../components/AccurateDocumentSideTabs';
 import './WarehouseTransfersWorkspace.css';
 import { InventoryDocumentTable, InventoryListToolbar, matchesInventoryPeriod, useInventoryColumns, useInventoryPeriod } from '../components/InventoryList';
@@ -230,17 +230,22 @@ function WarehouseTransferSession({workspaceKey}:{workspaceKey:string}){
  const canCancel = inTransit && inBranch(selectedTransfer.sourceBranchId) && hasPermission('item:edit');
  const canDelete = draftAtSource && hasPermission('item:delete');
  const canPrint = !correcting && Boolean(selectedTransfer || form.items.length);
- const primaryTitle = correcting ? 'Simpan Koreksi' : newShipment ? 'Simpan Draft' : canReceive ? 'Terima Barang' : 'Simpan';
+ // Ikon Simpan menjalankan langkah berikutnya: kirim pengiriman baru atau draf, terima, atau koreksi.
+ const canSendDraft = Boolean(selectedTransfer && draftAtSource && hasPermission('item:edit'));
+ const primaryTitle = correcting ? 'Simpan Koreksi' : newShipment ? 'Simpan dan kirim' : canSendDraft ? 'Kirim Barang' : canReceive ? 'Terima Barang' : 'Simpan';
  const canSave = correcting ? canCorrect && Boolean(correctionReason.trim()) && form.items.length > 0
-   : newShipment || (canReceive && Object.values(receiveQty).some(qty => qty > 0));
+   : newShipment || canSendDraft || (canReceive && Object.values(receiveQty).some(qty => qty > 0));
  const saveDocument = () => {
    if (!canSave) return;
-   void runMutation(correcting ? saveCorrection : newShipment ? () => send('draft') : receive);
+   void runMutation(correcting ? saveCorrection : newShipment ? () => send('send') : canSendDraft ? () => sendDraft(selectedTransfer!) : receive);
  };
+ // Hanya pengiriman baru yang bisa disimpan sebagai draf; selain itu panah nonaktif.
+ const saveOptions = newShipment ? [
+   {label: RAIL_SAVE_LABEL, onSelect: saveDocument, disabled: busy || !canSave},
+   {label: RAIL_SAVE_DRAFT_LABEL, onSelect: () => void runMutation(() => send('draft')), disabled: busy || !canSave},
+ ] : undefined;
  const moreActions: {label: string; action: () => void}[] = [];
- if (newShipment) moreActions.push({label: 'Kirim Barang', action: () => void runMutation(() => send('send'))});
  if (selectedTransfer) {
-   if (draftAtSource && hasPermission('item:edit')) moreActions.push({label: 'Kirim Barang', action: () => void runMutation(() => sendDraft(selectedTransfer))});
    if (correcting) moreActions.push({label: 'Batal Koreksi', action: () => resetDocument(transfers.find(row => row.id === selectedTransfer.id) ?? selectedTransfer)});
    else if (canCorrect && selectedTransfer.status === 'Diterima') moreActions.push({label: 'Edit Transfer', action: () => {setFormTab('items'); beginCorrection()}});
    if (canCancel) moreActions.push({label: 'Batalkan Transfer', action: () => void runMutation(() => cancel(selectedTransfer))});
@@ -292,7 +297,7 @@ function WarehouseTransferSession({workspaceKey}:{workspaceKey:string}){
   {view==='entry'&&<div className="app-module-panel !block !p-0" inert={busy || (!!selectedTransfer && !transfersLoaded)}><main className="transfer-form" data-tab={formTab}>
    <div className="hidden lg:block">
      <AccurateFormActionRail className="absolute right-4 top-3 z-20" ariaLabel="Aksi transfer gudang"
-       save={{title: primaryTitle, disabled: busy || !canSave, onClick: saveDocument}}
+       save={{title: primaryTitle, disabled: busy || !canSave, onClick: saveDocument, options: saveOptions}}
        print={{title: "Cetak / simpan sebagai", disabled: !canPrint, onClick: printDocument}}
        more={{title: "Lain-lain", disabled: busy || !moreActions.length, onClick: () => setMoreOpen(!moreOpen)}}
        remove={{title: "Hapus Draft", disabled: busy || !canDelete, onClick: deleteDraft}}/>
@@ -300,12 +305,13 @@ function WarehouseTransferSession({workspaceKey}:{workspaceKey:string}){
    <nav aria-label="Aksi transfer gudang" className="transfer-mobile-actions lg:hidden">
      <button disabled={busy || !canSave} onClick={saveDocument}>{primaryTitle}</button>
      <button disabled={!canPrint} onClick={printDocument}>Cetak</button>
-     <button aria-label="Pilihan lainnya" aria-expanded={moreOpen} disabled={busy || !(moreActions.length || canDelete)} onClick={()=>setMoreOpen(!moreOpen)}>•••</button>
+     <button aria-label="Pilihan lainnya" aria-expanded={moreOpen} disabled={busy || !(moreActions.length || canDelete || newShipment)} onClick={()=>setMoreOpen(!moreOpen)}>•••</button>
    </nav>
    {moreOpen && <>
      <button className="fixed inset-0 z-40 cursor-default" aria-label="Tutup menu aksi" onClick={()=>setMoreOpen(false)}/>
      <div className="transfer-more-menu" onKeyDown={event=>{if(event.key==="Escape")setMoreOpen(false)}}>
        {moreActions.map(({label,action})=><button key={label} onClick={()=>{setMoreOpen(false);action()}}>{label}</button>)}
+       {newShipment && <button className="lg:hidden" disabled={!canSave} onClick={()=>{setMoreOpen(false);void runMutation(() => send('draft'))}}>Simpan Draf</button>}
        {canDelete && <button className="lg:hidden" onClick={()=>{setMoreOpen(false);deleteDraft()}}>Hapus Draft</button>}
      </div>
    </>}
