@@ -7,7 +7,7 @@ async function loadBundled(path) {
   const result = await build({ entryPoints: [new URL(path, import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')], bundle: true, write: false, format: 'esm', platform: 'node' });
   return import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].text).toString('base64')}`);
 }
-const { formatPurchaseRequestText, PURCHASE_REQUEST_TRANSITIONS, purchaseRequestStatusLabels, statusNeedsOrderPermission, availableTransitions } = await loadBundled('../src/lib/purchaseRequestText.ts');
+const { formatPurchaseRequestText, PURCHASE_REQUEST_TRANSITIONS, purchaseRequestStatusLabels, availableTransitions } = await loadBundled('../src/lib/purchaseRequestText.ts');
 
 const request = {
   id: 'R1', requestNumber: 'PR-D-202612-0001', branchId: 'A', branchName: 'Cabang Perintis',
@@ -22,7 +22,7 @@ const request = {
 test('share text lists number, branch, date, supplier, items and total on stable lines', () => {
   const text = formatPurchaseRequestText(request);
   assert.deepEqual(text.split('\n'), [
-    '*PERMINTAAN BARANG*',
+    '*ORDER BARANG*',
     'No: PR-D-202612-0001',
     'Cabang: Cabang Perintis',
     'Tanggal: 08/12/2026',
@@ -44,21 +44,17 @@ test('share text omits absent supplier and notes, and survives an empty item lis
   assert.equal(lines.at(-1), 'Total: 0 barang');
 });
 
-test('status labels cover every status and order permission applies to ordered and received only', () => {
-  assert.deepEqual(Object.keys(purchaseRequestStatusLabels).sort(), ['cancelled', 'draft', 'ordered', 'received', 'submitted']);
-  assert.equal(statusNeedsOrderPermission('ordered'), true);
-  assert.equal(statusNeedsOrderPermission('received'), true);
-  assert.equal(statusNeedsOrderPermission('submitted'), false);
-  assert.equal(statusNeedsOrderPermission('cancelled'), false);
+test('status labels: legacy ordered reads as Diajukan, partial as Diterima Sebagian', () => {
+  assert.deepEqual(purchaseRequestStatusLabels, { draft: 'Draf', submitted: 'Diajukan', ordered: 'Diajukan', partial: 'Diterima Sebagian', received: 'Diterima', cancelled: 'Dibatalkan' });
 });
 
-test('available transitions follow the table and hide order-only steps without the permission', () => {
-  assert.deepEqual(availableTransitions('draft', true), ['submitted', 'cancelled']);
-  assert.deepEqual(availableTransitions('submitted', true), ['ordered', 'cancelled']);
-  assert.deepEqual(availableTransitions('submitted', false), ['cancelled']);
-  assert.deepEqual(availableTransitions('ordered', false), ['cancelled']);
-  assert.deepEqual(availableTransitions('received', true), []);
-  assert.deepEqual(availableTransitions('cancelled', true), []);
+test('available transitions: only submit a draft or cancel an order without receipts', () => {
+  assert.deepEqual(availableTransitions('draft'), ['submitted', 'cancelled']);
+  assert.deepEqual(availableTransitions('submitted'), ['cancelled']);
+  assert.deepEqual(availableTransitions('ordered'), ['cancelled']);
+  assert.deepEqual(availableTransitions('partial'), []);
+  assert.deepEqual(availableTransitions('received'), []);
+  assert.deepEqual(availableTransitions('cancelled'), []);
 });
 
 test('the TypeScript transition table matches the PHP one', () => {

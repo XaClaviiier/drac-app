@@ -48,7 +48,7 @@ export default function PurchaseRequestDetail() {
 
   const editable = request?.status === 'draft' && hasPermission('request:edit');
   const transitions = useMemo(
-    () => (request && hasPermission('request:edit') ? availableTransitions(request.status, hasPermission('request:order')) : []),
+    () => (request && hasPermission('request:edit') ? availableTransitions(request.status) : []),
     [request, hasPermission],
   );
   const suppliers = data.suppliers.filter(supplier => supplier.isActive);

@@ -26,9 +26,12 @@ test('quantities are typed in the table and the dialog is gone', () => {
   assert.doesNotMatch(page, /navigate\(`\/requests\//);
 });
 
-test('the order bar creates a submitted Purchase Order, offers draft and order, and opens its menu upward', () => {
+test('the order bar creates a submitted Order Barang, offers draft, and opens its menu upward', () => {
   assert.match(page, /data-reorder-order-bar/);
-  assert.match(page, /<AccurateActionRailButton[^>]*title="Buat Purchase Order"[^>]*tone="primary"/);
+  assert.match(page, /<AccurateActionRailButton[^>]*title="Buat Order Barang"[^>]*tone="primary"/);
+  assert.doesNotMatch(page, /Buat PO\b/);
+  assert.match(page, /Order Barang \{created\.number\}/);
+  assert.match(page, /to=\{`\/requests\/view\/\$\{encodeURIComponent\(created\.id\)\}`\}/);
   assert.match(page, /onClick=\{\(\) => (void )?process\('submitted'\)\}/);
   assert.match(page, /label: 'Simpan Draf'[^}]*process\('draft'\)/);
   assert.match(page, /api\.create\('purchase-requests', \{[^}]*status/);
@@ -74,7 +77,7 @@ test('category filter is a searchable multi-select with blue removable chips, sh
 });
 
 test('order bar names the branch, splits units, and Cek Pesanan narrows the table to ordered rows', () => {
-  assert.match(page, /Isi Purchase Order/);
+  assert.match(page, /Isi Order Barang/);
   assert.match(page, /orderUnitTotals\(selectedLines, quantities\)/);
   // Format pengguna: "2 Item (20)" = jenis barang dan total jumlah pesan; rincian per satuan di tooltip.
   assert.match(page, /<strong>\{summary\.count\}<\/strong> Item \(\{reportNumber\(summary\.totalQty\)\}\)/);

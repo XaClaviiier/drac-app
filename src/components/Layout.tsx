@@ -286,7 +286,7 @@ const pageTitles: Record<string, string> = {
   "/reports/inventory": "Stok per Gudang",
   "/reports/stock-card": "Kartu Stok",
   "/reports/stock-reorder": "Stok Kurang / Perlu Dipesan",
-  "/requests": "Purchase Order",
+  "/requests": "Order Barang",
   "/reports/stock-movements": "Mutasi Barang",
   "/reports/stock-count-sheet": "Stok Opname",
   "/reports/stock-count-sheet-print": "Lembar Penghitungan Stok",
@@ -548,7 +548,7 @@ const desktopGroups = [
       { label: "Stok Opname", path: "/reports/stock-count-sheet", icon: ClipboardCheck, perm: "stock_opname:view", tone: "green" },
       { label: "Stok Kurang / Perlu Dipesan", path: "/reports/stock-reorder", icon: ShoppingCart, perm: "report:inventory", tone: "green" },
       { label: "Mutasi Barang", path: "/reports/stock-movements", icon: ArrowLeftRight, perm: "report:stock_movements", tone: "green" },
-      { label: "Purchase Order", path: "/requests", icon: FilePlus2, perm: "request:view", tone: "green" },
+      { label: "Order Barang", path: "/requests", icon: FilePlus2, perm: "request:view", tone: "green" },
       {
         label: "Barang & Jasa",
         path: "/items",
@@ -742,7 +742,7 @@ export default function Layout() {
           ?.receiptNumber || "Detail Penerimaan"
       );
     }
-    if (location.pathname.startsWith("/requests/")) return "Detail Purchase Order";
+    if (location.pathname.startsWith("/requests/")) return "Detail Order Barang";
     return (
       pageTitles[location.pathname] ||
       visibleNavItems.find((item) => item.path === location.pathname)?.label ||

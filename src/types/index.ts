@@ -259,7 +259,8 @@ export interface ItemProductType {
   isActive: boolean;
 }
 
-export type PurchaseRequestStatus = 'draft' | 'submitted' | 'ordered' | 'received' | 'cancelled';
+/** 'ordered' hanya data lama (dulu "Dipesan"); diperlakukan sama dengan Diajukan. */
+export type PurchaseRequestStatus = 'draft' | 'submitted' | 'ordered' | 'partial' | 'received' | 'cancelled';
 
 export interface PurchaseRequestItem {
   id: string;

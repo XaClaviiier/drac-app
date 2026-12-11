@@ -90,7 +90,7 @@ function purchaseRequestTransitionAllowed(string $from, string $to): bool {
  * @return list<array{itemId:string,quantity:int,note:string}>
  */
 function parsePurchaseRequestItems(PDO $pdo, mixed $input): array {
-    if (!is_array($input) || !$input) throw new InvalidArgumentException('Purchase Order wajib memuat minimal satu barang');
+    if (!is_array($input) || !$input) throw new InvalidArgumentException('Order Barang wajib memuat minimal satu barang');
     if (count($input) > PURCHASE_REQUEST_MAX_ITEMS) throw new InvalidArgumentException('Satu permintaan maksimal ' . PURCHASE_REQUEST_MAX_ITEMS . ' barang');
     $rows = [];
     $seen = [];

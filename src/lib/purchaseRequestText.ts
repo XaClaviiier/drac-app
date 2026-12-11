@@ -3,8 +3,9 @@ import type { PurchaseRequest, PurchaseRequestStatus } from '../types';
 /** Harus identik dengan PURCHASE_REQUEST_TRANSITIONS di api/purchase-request.php (dijaga oleh tes). */
 export const PURCHASE_REQUEST_TRANSITIONS: Record<PurchaseRequestStatus, PurchaseRequestStatus[]> = {
   draft: ['submitted', 'cancelled'],
-  submitted: ['ordered', 'cancelled'],
-  ordered: ['received', 'cancelled'],
+  submitted: ['cancelled'],
+  ordered: ['cancelled'],
+  partial: [],
   received: [],
   cancelled: [],
 };
@@ -12,19 +13,15 @@ export const PURCHASE_REQUEST_TRANSITIONS: Record<PurchaseRequestStatus, Purchas
 export const purchaseRequestStatusLabels: Record<PurchaseRequestStatus, string> = {
   draft: 'Draf',
   submitted: 'Diajukan',
-  ordered: 'Dipesan',
+  ordered: 'Diajukan',
+  partial: 'Diterima Sebagian',
   received: 'Diterima',
   cancelled: 'Dibatalkan',
 };
 
-/** Memesan ke supplier dan menandai diterima membutuhkan izin request:order. */
-export function statusNeedsOrderPermission(status: PurchaseRequestStatus): boolean {
-  return status === 'ordered' || status === 'received';
-}
-
-/** Langkah status yang boleh ditempuh dari `from`, menyembunyikan langkah yang butuh izin order bila tidak dimiliki. */
-export function availableTransitions(from: PurchaseRequestStatus, canOrder: boolean): PurchaseRequestStatus[] {
-  return PURCHASE_REQUEST_TRANSITIONS[from].filter(next => canOrder || !statusNeedsOrderPermission(next));
+/** Langkah status manual dari `from`. Diterima Sebagian/Diterima hanya lewat Penerimaan Barang. */
+export function availableTransitions(from: PurchaseRequestStatus): PurchaseRequestStatus[] {
+  return PURCHASE_REQUEST_TRANSITIONS[from] ?? [];
 }
 
 const singleLine = (text: string) => text.replace(/\s*[\r\n]+\s*/g, ' ').trim();
@@ -34,10 +31,10 @@ function shortDate(timestamp: string): string {
   return match ? `${match[3]}/${match[2]}/${match[1]}` : timestamp;
 }
 
-/** Teks siap tempel (WhatsApp/Salin) untuk satu permintaan barang. */
+/** Teks siap tempel (WhatsApp/Salin) untuk satu Order Barang. */
 export function formatPurchaseRequestText(request: PurchaseRequest): string {
   const lines = [
-    '*PERMINTAAN BARANG*',
+    '*ORDER BARANG*',
     `No: ${request.requestNumber}`,
     `Cabang: ${singleLine(request.branchName)}`,
     `Tanggal: ${shortDate(request.requestedAt)}`,
