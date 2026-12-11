@@ -125,7 +125,10 @@ test('view rail: save/submit a draft, print, receive, cancel with confirmation, 
   assert.match(editor, /askAccurateConfirmation\(\{ title: 'Batalkan Order Barang',[^\n]*confirmLabel: 'Batalkan Order', destructive: true \}\)/);
   assert.match(editor, /availableTransitions\(order\.status\)/);
   assert.match(editor, /window\.print\(\)/);
-  assert.match(editor, /remove=\{order\.status === 'draft' && hasPermission\('request:delete'\)/);
+  // Hapus selalu tampil di rail seperti modul lain; hanya aktif untuk draf.
+  assert.ok(editor.includes("const deletable = order.status === 'draft' && hasPermission('request:delete');"));
+  assert.ok(editor.includes("remove={{ title: deletable ? 'Hapus draf' : 'Hapus hanya untuk draf. Gunakan Batalkan Order.', disabled: busy || !deletable, onClick: () => void remove() }}"));
+  assert.ok(editor.includes("remove={{ disabled: true, title: 'Hapus tersedia setelah data disimpan' }}"), 'form baru juga menampilkan Hapus');
   assert.match(editor, /api\.remove\('purchase-requests', order\.id\)/);
   assert.doesNotMatch(editor, /Tandai (Diterima|Dipesan)/);
 });

@@ -70,6 +70,7 @@ function OrderBarangView() {
   const editable = order.status === 'draft' && hasPermission('request:edit');
   const cancellable = hasPermission('request:edit') && availableTransitions(order.status).includes('cancelled');
   const closable = hasPermission('request:edit') && availableTransitions(order.status).includes('closed');
+  const deletable = order.status === 'draft' && hasPermission('request:delete');
   const shortItems = order.items.flatMap(item => {
     const short = item.remainingQuantity ?? Math.max(0, item.quantity - item.receivedQuantity);
     return short > 0 ? [{ id: item.id, label: `${item.name} ${reportNumber(short)} ${item.unit}` }] : [];
@@ -166,7 +167,7 @@ function OrderBarangView() {
           save={{ title: 'Simpan', disabled: !editable || busy, onClick: () => void save(), options: [{ label: 'Ajukan', onSelect: () => void submit(), disabled: !editable || busy }] }}
           print={{ title: 'Cetak', onClick: () => window.print() }}
           more={{ title: receivable ? 'Terima Barang' : 'Salin teks', onClick: receivable ? startReceipt : () => void copyText(), options: moreOptions }}
-          remove={order.status === 'draft' && hasPermission('request:delete') ? { title: 'Hapus draf', disabled: busy, onClick: () => void remove() } : undefined}/>
+          remove={{ title: deletable ? 'Hapus draf' : 'Hapus hanya untuk draf. Gunakan Batalkan Order.', disabled: busy || !deletable, onClick: () => void remove() }}/>
         <div className="order-barang-mobile-actions">
           {editable ? <>
             <button type="button" disabled={busy} onClick={() => void submit()}>Ajukan</button>
@@ -252,7 +253,8 @@ function NewOrderBarang() {
         {saveError && <p role="alert" className="order-barang-error">{saveError}</p>}
         <AccurateFormActionRail className="order-barang-rail" ariaLabel="Aksi Order Barang"
           save={{ title: 'Simpan', disabled, onClick: () => void save('submitted'), options: [{ label: RAIL_SAVE_DRAFT_LABEL, onSelect: () => void save('draft'), disabled }] }}
-          print={{ disabled: true, title: 'Cetak tersedia setelah disimpan' }}/>
+          print={{ disabled: true, title: 'Cetak tersedia setelah disimpan' }}
+          remove={{ disabled: true, title: 'Hapus tersedia setelah data disimpan' }}/>
         <div className="order-barang-mobile-actions">
           <button type="button" disabled={disabled} onClick={() => void save('submitted')}>{saving ? 'Menyimpan…' : 'Simpan'}</button>
           <button type="button" disabled={disabled} onClick={() => void save('draft')}>{RAIL_SAVE_DRAFT_LABEL}</button>
