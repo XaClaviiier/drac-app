@@ -9,9 +9,10 @@ export type InventoryBalance = {
   quantity: number; reservedQuantity: number; averageCost?: number; inventoryValue?: number;
 };
 export type InventoryBalancesReport = InventoryReportOptions & { rows: InventoryBalance[] };
+export type StockCardRow = StockMovement & { warehouseId?: string; warehouseName?: string; branchName?: string };
 export type StockCardReportData = InventoryReportOptions & {
-  item: ReportItem; warehouse: ReportWarehouse; dateFrom: string; dateTo: string;
-  opening: number; incoming: number; outgoing: number; closing: number; rows: StockMovement[];
+  item: ReportItem; warehouse: ReportWarehouse | null; allWarehouses?: boolean; dateFrom: string; dateTo: string;
+  opening: number; incoming: number; outgoing: number; closing: number; rows: StockCardRow[];
 };
 export const stockAvailability = [
   ['ALL', 'Semua Stok'], ['AVAILABLE', 'Tersedia'], ['EMPTY', 'Kosong'], ['NEGATIVE', 'Minus'], ['ATTENTION', 'Kosong / Minus'],

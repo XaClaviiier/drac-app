@@ -92,3 +92,7 @@
 @media(max-width:640px){.reorder-order-bar{grid-auto-flow:row dense}.reorder-footer-notice{grid-column:1 / -1;margin:0}.reorder-order-empty{grid-column:1}.reorder-order-summary,.reorder-order-action{grid-row:auto}.stock-movement-parameter-row > .reorder-branch-label{margin-left:0;align-self:flex-start}}
 .inventory-report-header.reorder-print-header { display:none; }
 @media print { .inventory-report-header.reorder-print-header { display:flex; } }
+
+.stock-card-primary-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.stock-card-primary-filters > * { min-width: 260px; }
+.stock-card-subtitle { margin: 0; color: #64748b; font-size: 12px; }

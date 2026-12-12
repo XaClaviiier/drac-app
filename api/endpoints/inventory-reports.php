@@ -95,17 +95,20 @@ try {
         $dateFrom = itemUsageDate($_GET['dateFrom'] ?? '');
         $dateTo = itemUsageDate($_GET['dateTo'] ?? '');
         if ($dateFrom > $dateTo) throw new InvalidArgumentException('Tanggal awal harus sebelum atau sama dengan tanggal akhir');
-        if ($warehouseId === '') throw new InvalidArgumentException('Pilih satu gudang untuk melihat saldo kartu stok');
         $item = array_column($items, null, 'id')[$itemId] ?? null;
         if (!$item) throw new InvalidArgumentException('Pilih barang persediaan yang tersedia');
-        $stockQuery = $pdo->prepare('SELECT quantity FROM warehouse_stocks WHERE warehouse_id=? AND item_id=?');
-        $stockQuery->execute([$warehouseId, $itemId]);
+        // Empty warehouseId = every warehouse the actor may access in the selected branch scope.
+        $scopeIds = $warehouseId === '' ? array_map('strval', array_column($warehouses, 'id')) : [$warehouseId];
+        $scopeMarks = implode(',', array_fill(0, max(1, count($scopeIds)), '?'));
+        $scopeParams = $scopeIds ?: ['__no_access__'];
+        $stockQuery = $pdo->prepare("SELECT COALESCE(SUM(quantity),0) FROM warehouse_stocks WHERE item_id=? AND warehouse_id IN ($scopeMarks)");
+        $stockQuery->execute(array_merge([$itemId], $scopeParams));
         $closing = (int)($stockQuery->fetchColumn() ?: 0);
         $query = $pdo->prepare("SELECT id,movement_sequence,source_warehouse_id,destination_warehouse_id,quantity,movement_type,
             reference_type,reference_id,reference_number,notes,COALESCE(occurred_at,created_at) effective_at
-            FROM stock_movements WHERE item_id=? AND (source_warehouse_id=? OR destination_warehouse_id=?) AND is_voided=0
+            FROM stock_movements WHERE item_id=? AND (source_warehouse_id IN ($scopeMarks) OR destination_warehouse_id IN ($scopeMarks)) AND is_voided=0
             ORDER BY DATE(COALESCE(occurred_at,created_at)),movement_sequence");
-        $query->execute([$itemId, $warehouseId, $warehouseId]);
+        $query->execute(array_merge([$itemId], $scopeParams, $scopeParams));
         $rows = [];
         $incomingTotal = 0;
         $outgoingTotal = 0;
@@ -113,30 +116,36 @@ try {
             // Revaluation records contain a paired OUT/IN solely for cost; physical stock stays fixed.
             if (in_array($movement['movement_type'], ['cost_adjustment', 'cost_adjustment_reversal'], true)) continue;
             $qty = (int)$movement['quantity'];
-            $source = (string)$movement['source_warehouse_id'] === $warehouseId && $movement['movement_type'] !== 'transfer_receive';
-            $destination = (string)$movement['destination_warehouse_id'] === $warehouseId && $movement['movement_type'] !== 'transfer_send';
-            $incoming = $qty >= 0 ? ($destination ? $qty : 0) : ($source ? -$qty : 0);
-            $outgoing = $qty >= 0 ? ($source ? $qty : 0) : ($destination ? -$qty : 0);
-            if (!$incoming && !$outgoing) continue;
             $date = substr($movement['effective_at'], 0, 10);
-            if ($date > $dateTo) { $closing -= $incoming - $outgoing; continue; }
-            if ($date < $dateFrom) continue;
-            $incomingTotal += $incoming;
-            $outgoingTotal += $outgoing;
-            $rows[] = [
-                'id' => $movement['id'], 'itemId' => $itemId, 'itemName' => $item['name'],
-                'movementSequence' => (int)$movement['movement_sequence'], 'quantity' => abs($qty),
-                'movementType' => $movement['movement_type'], 'referenceType' => $movement['reference_type'],
-                'referenceId' => $movement['reference_id'], 'referenceNumber' => $movement['reference_number'],
-                'notes' => $movement['notes'], 'occurredAt' => $movement['effective_at'], 'createdAt' => $movement['effective_at'],
-                'incoming' => $incoming, 'outgoing' => $outgoing,
-            ];
+            // A movement touches up to two warehouses; each in-scope side yields its own line.
+            $sides = array_unique(array_filter([(string)$movement['source_warehouse_id'], (string)$movement['destination_warehouse_id']], 'strlen'));
+            foreach ($sides as $sideId) {
+                if (!in_array($sideId, $scopeIds, true)) continue;
+                $source = (string)$movement['source_warehouse_id'] === $sideId && $movement['movement_type'] !== 'transfer_receive';
+                $destination = (string)$movement['destination_warehouse_id'] === $sideId && $movement['movement_type'] !== 'transfer_send';
+                $incoming = $qty >= 0 ? ($destination ? $qty : 0) : ($source ? -$qty : 0);
+                $outgoing = $qty >= 0 ? ($source ? $qty : 0) : ($destination ? -$qty : 0);
+                if (!$incoming && !$outgoing) continue;
+                if ($date > $dateTo) { $closing -= $incoming - $outgoing; continue; }
+                if ($date < $dateFrom) continue;
+                $incomingTotal += $incoming;
+                $outgoingTotal += $outgoing;
+                $rows[] = [
+                    'id' => $movement['id'], 'itemId' => $itemId, 'itemName' => $item['name'],
+                    'warehouseId' => $sideId, 'warehouseName' => $warehouseMap[$sideId]['name'] ?? '', 'branchName' => $warehouseMap[$sideId]['branchName'] ?? '',
+                    'movementSequence' => (int)$movement['movement_sequence'], 'quantity' => abs($qty),
+                    'movementType' => $movement['movement_type'], 'referenceType' => $movement['reference_type'],
+                    'referenceId' => $movement['reference_id'], 'referenceNumber' => $movement['reference_number'],
+                    'notes' => $movement['notes'], 'occurredAt' => $movement['effective_at'], 'createdAt' => $movement['effective_at'],
+                    'incoming' => $incoming, 'outgoing' => $outgoing,
+                ];
+            }
         }
         $opening = $closing - $incomingTotal + $outgoingTotal;
         $running = $opening;
         foreach ($rows as &$row) { $running += $row['incoming'] - $row['outgoing']; $row['balance'] = $running; }
         unset($row);
-        $payload += ['item' => $item, 'warehouse' => $warehouseMap[$warehouseId], 'dateFrom' => $dateFrom, 'dateTo' => $dateTo,
+        $payload += ['item' => $item, 'warehouse' => $warehouseId === '' ? null : $warehouseMap[$warehouseId], 'allWarehouses' => $warehouseId === '', 'dateFrom' => $dateFrom, 'dateTo' => $dateTo,
             'opening' => $opening, 'incoming' => $incomingTotal, 'outgoing' => $outgoingTotal, 'closing' => $closing, 'rows' => $rows];
     } else {
         throw new DomainException('Laporan persediaan tidak ditemukan', 404);
