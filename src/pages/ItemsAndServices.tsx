@@ -107,7 +107,7 @@ export default function ItemsAndServices() {
     currentUser,
     refreshData,
   } = useApp();
-  const { askAccurateConfirmation, accurateDialogs } = useAccurateDialogs();
+  const { showAccurateNotice, askAccurateConfirmation, accurateDialogs } = useAccurateDialogs();
 
   const [search, setSearch] = useState('');
   const [filterActive, setFilterActive] = useState('all');
@@ -669,7 +669,13 @@ export default function ItemsAndServices() {
       window.alert('Item ini masih digunakan di dalam Group lain. Hapus dari Group terlebih dahulu.');
       return;
     }
-    if (await askAccurateConfirmation({ title: 'Konfirmasi Penghapusan', message: `Hapus barang/jasa "${item.name}"?`, confirmLabel: 'Hapus', destructive: true })) deleteItem(item.id);
+    if (!await askAccurateConfirmation({ title: 'Konfirmasi Penghapusan', message: `Hapus barang/jasa "${item.name}"?`, confirmLabel: 'Hapus', destructive: true })) return;
+    try {
+      await deleteItem(item.id);
+    } catch (error) {
+      // Penolakan server (misalnya barang sudah dipakai) harus terlihat oleh pengguna.
+      showAccurateNotice(error instanceof Error ? error.message : 'Barang/jasa gagal dihapus.');
+    }
   };
 
   // ==================== IMPORT / EXPORT CSV ====================
