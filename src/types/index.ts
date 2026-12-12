@@ -409,6 +409,7 @@ export interface AppSettings {
   defaultAccounts?: Record<string, string | null>;
   pendingReasonTemplates?: Array<{ id: string; label: string; isActive: boolean }>;
   lostSalesReasonTemplates?: Array<{ id: string; label: string; isActive: boolean; requiresNote?: boolean }>;
+  itemNameCase?: 'upper' | 'free';
 }
 
 export type Permission =

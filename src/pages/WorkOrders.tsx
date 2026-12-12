@@ -1,3 +1,4 @@
+import { formatItemName, isItemNameUpper } from '../lib/itemNameFormat';
 import { useState, useMemo, useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Wrench, X, FileText, CheckCircle2, List, Lightbulb } from 'lucide-react';
@@ -432,7 +433,7 @@ export default function WorkOrders() {
     const newItem = {
       id: Date.now().toString(),
       code: newCode,
-      name: quickItemForm.name.toUpperCase(),
+      name: formatItemName(quickItemForm.name, data.settings),
       categoryId: quickItemForm.categoryId,
       categoryName: category?.name || '-',
       type: quickItemForm.type,
@@ -2645,6 +2646,7 @@ export default function WorkOrders() {
           categories={data.itemCategories.filter(c => c.isActive)}
           onClose={() => setShowQuickAddItem(false)}
           onSubmit={handleQuickAddItem}
+          uppercaseName={isItemNameUpper(data.settings)}
         />
       )}
     </div>

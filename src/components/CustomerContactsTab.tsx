@@ -64,7 +64,7 @@ function ContactEditor({ customerId, person, close }: { customerId: string; pers
       <form onSubmit={save} className="space-y-4 p-4">
         <fieldset disabled={saving} className="grid gap-3 text-sm font-medium sm:grid-cols-2">
           <label className="sm:col-span-2">Nama lengkap <span className="text-red-600">*</span>
-            <input autoFocus required value={form.name} onChange={e => setForm({ ...form, name: e.target.value.toUpperCase() })} className={fieldClass} />
+            <input autoFocus required value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} className={fieldClass} />
           </label>
           <label>Jabatan / hubungan<input value={form.relationshipLabel} onChange={e => setForm({ ...form, relationshipLabel: e.target.value })} className={fieldClass} /></label>
           <label>No. telepon<input type="tel" value={form.phone} onChange={e => setForm({ ...form, phone: e.target.value })} className={fieldClass} /></label>

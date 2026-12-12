@@ -560,7 +560,7 @@ export default function Customers() {
                     <div className="order-1 grid items-center gap-2 sm:grid-cols-[150px_1fr]">
                       <label className="text-sm font-medium text-gray-700">Nama <span className="text-red-500">*</span></label>
                       <div className="flex min-w-0 flex-wrap items-center gap-3">
-                        <input aria-label="Nama" type="text" required value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value.toUpperCase() })} placeholder="Nama perusahaan atau pribadi" className="min-w-40 flex-1 rounded-lg border border-gray-300 px-4 py-2.5 uppercase outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500" />
+                        <input aria-label="Nama" type="text" required value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })} placeholder="Nama perusahaan atau pribadi" className="min-w-40 flex-1 rounded-lg border border-gray-300 px-4 py-2.5  outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500" />
                         <label className="flex items-center gap-2 text-sm text-gray-700"><input type="checkbox" checked={formData.accountType === 'Perusahaan'} onChange={e => setFormData({ ...formData, accountType: e.target.checked ? 'Perusahaan' : 'Pribadi' })} />Perusahaan</label>
                       </div>
                     </div>

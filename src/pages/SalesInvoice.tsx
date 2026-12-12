@@ -1773,7 +1773,7 @@ export default function SalesInvoice() {
                 </div>}
 
                 {invoiceDocumentTab === 'info' && <div className="min-h-[320px] space-y-4 p-4">
-                  <label className="block text-sm font-medium text-gray-800">Keterangan Faktur<textarea id="invoice-description" rows={5} value={formData.description} onChange={(event) => setFormData({ ...formData, description: event.target.value.toUpperCase() })} placeholder="Keterangan layanan atau faktur (opsional)" className="app-field mt-2 w-full resize-none p-3 text-sm uppercase"/></label>
+                  <label className="block text-sm font-medium text-gray-800">Keterangan Faktur<textarea id="invoice-description" rows={5} value={formData.description} onChange={(event) => setFormData({ ...formData, description: event.target.value })} placeholder="Keterangan layanan atau faktur (opsional)" className="app-field mt-2 w-full resize-none p-3 text-sm "/></label>
                   <label className="block text-sm font-medium text-gray-800">Catatan
                     <textarea rows={3} value={formData.printNote} onChange={event => setFormData({ ...formData, printNote: event.target.value })}
                       placeholder="Catatan untuk dicetak pada faktur A4" className="app-field mt-2 w-full resize-y p-3 text-sm" />

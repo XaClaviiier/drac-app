@@ -315,7 +315,7 @@ export default function CustomerPicker({ value, onChange, onVehicleSelect, onNew
                 type="text"
                 placeholder="Nama Pelanggan *"
                 value={newCustomer.name}
-                onChange={(e) => setNewCustomer({ ...newCustomer, name: e.target.value.toUpperCase() })}
+                onChange={(e) => setNewCustomer({ ...newCustomer, name: e.target.value })}
                 className="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none uppercase font-medium"
               />
               <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={newCustomer.company} onChange={e => setNewCustomer({ ...newCustomer, company: e.target.checked })} />Pelanggan perusahaan</label>

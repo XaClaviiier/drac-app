@@ -350,6 +350,18 @@ export default function SettingsPage() {
           {tab === 'features' && <AccurateFeaturesPanel activeTab={innerTab} />}
           {tab === 'sales' && <AccurateSalesPanel />}
           {['tax', 'purchases', 'inventory', 'other'].includes(tab) && <PreferencePanel tab={tab} />}
+          {tab === 'inventory' && (
+            <div className="rounded-md border border-gray-200 bg-white p-4 shadow-sm">
+              <TabHeader title="Format Nama Barang" description="Berlaku untuk Nama Barang saja. Deskripsi dan keterangan tidak pernah dipaksa huruf besar." />
+              <CompanyField label="Penulisan nama">
+                <select aria-label="Format nama barang" disabled={!canEdit} className={inputClass} value={draft.itemNameCase === 'free' ? 'free' : 'upper'} onChange={event => setDraft(prev => ({ ...prev, itemNameCase: event.target.value === 'free' ? 'free' : 'upper' }))}>
+                  <option value="upper">HURUF BESAR semua (diterapkan saat simpan)</option>
+                  <option value="free">Bebas (sesuai ketikan)</option>
+                </select>
+              </CompanyField>
+              <p className="mt-2 text-xs text-gray-500">Nama yang sudah tersimpan tidak berubah. Cek duplikat nama tidak membedakan huruf besar dan kecil.</p>
+            </div>
+          )}
 
           {tab === 'defaultAccounts' && innerTab !== 'kasCabang' && (
             <div className="rounded-md border border-gray-200 bg-white p-4 shadow-sm">

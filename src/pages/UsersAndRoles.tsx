@@ -413,7 +413,7 @@ export default function UsersAndRoles() {
                 </div>
                 <div>
                   <label className="mb-1 block text-sm font-medium text-gray-700">Nama Lengkap *</label>
-                  <input required value={userForm.name} onChange={(e) => setUserForm({ ...userForm, name: e.target.value.toUpperCase() })} className="w-full rounded-lg border border-gray-300 px-4 py-2.5 uppercase outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500" />
+                  <input required value={userForm.name} onChange={(e) => setUserForm({ ...userForm, name: e.target.value })} className="w-full rounded-lg border border-gray-300 px-4 py-2.5  outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500" />
                 </div>
                 <div>
                   <label className="mb-1 block text-sm font-medium text-gray-700">Email *</label>
@@ -608,7 +608,7 @@ export default function UsersAndRoles() {
                 </div>
                 <div>
                   <label className="mb-1 block text-sm font-medium text-gray-700">Nama Cabang *</label>
-                  <input required value={branchForm.name} onChange={(e) => setBranchForm({ ...branchForm, name: e.target.value.toUpperCase() })} className="w-full rounded-lg border border-gray-300 px-4 py-2.5 uppercase outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500" />
+                  <input required value={branchForm.name} onChange={(e) => setBranchForm({ ...branchForm, name: e.target.value })} className="w-full rounded-lg border border-gray-300 px-4 py-2.5  outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500" />
                 </div>
               </div>
               <div>
