@@ -1,10 +1,14 @@
-import { useMemo, useState } from 'react';
-import { X } from 'lucide-react';
+import { useMemo, useRef, useState, type FocusEvent } from 'react';
+import { Check, Copy, TriangleAlert, X } from 'lucide-react';
 import type { ItemVehicleCompatibility } from '../types';
+import useAccurateDialogs from '../hooks/useAccurateDialogs';
+import {
+  buildVehicleSearchOptions, compatibilityFromSearchOption, compatibilityMode, compatibilityVehicleKey, filterCopySources,
+  filterVehicleSearchOptions, isUniversalBrand, isUniversalCompatibility, mergeCompatibilities, suggestModelsFromItemName,
+  universalCompatibilityRow, type CompatibilityCopySource, type CompatibilityMode, type VehicleCatalogBrandOption, type VehicleSearchOption,
+} from '../lib/vehicleCompatibilityEditing';
 
-export type VehicleCatalogGenerationOption = { id:string;name:string;isActive:boolean;engineCcs:number[];yearFrom?:number|null;yearTo?:number|null };
-export type VehicleCatalogModelOption = { id:string;name:string;isActive:boolean;generations:VehicleCatalogGenerationOption[] };
-export type VehicleCatalogBrandOption = { id:string;name:string;isActive:boolean;models:VehicleCatalogModelOption[] };
+export type { VehicleCatalogBrandOption, VehicleCatalogGenerationOption, VehicleCatalogModelOption } from '../lib/vehicleCompatibilityEditing';
 
 const compatibilityKey=(row:ItemVehicleCompatibility)=>[row.brandId,row.modelId||'',row.generationId||'',row.yearFrom||'',row.yearTo||'',row.engineCc||'',row.engineType||'',row.engineCode||'',row.variant||'',row.transmission||'',row.hvacType||'',row.fitmentStatus||''].join('|');
 
@@ -16,39 +20,148 @@ export const formatVehicleCompatibility=(row:ItemVehicleCompatibility)=>[
  row.fitmentStatus==='Verified'?'Terverifikasi':row.fitmentStatus==='Rejected'?'Tidak Cocok':'Perlu Verifikasi',
 ].filter(Boolean).join(' — ');
 
-type Props={catalog:VehicleCatalogBrandOption[];value:ItemVehicleCompatibility[];onChange:(value:ItemVehicleCompatibility[])=>void;canVerifyFitment?:boolean;};
-export default function VehicleCompatibilityPicker({catalog,value,onChange,canVerifyFitment=false}:Props){
+type FitmentStatus=NonNullable<ItemVehicleCompatibility['fitmentStatus']>;
+const STATUS_OPTIONS:Array<[FitmentStatus,string]>=[['Pending','Perlu Verifikasi'],['Verified','Terverifikasi'],['Rejected','Tidak Cocok']];
+const statusTone=(status:FitmentStatus)=>status==='Rejected'?'bg-red-100 text-red-700':status==='Verified'?'bg-emerald-100 text-emerald-700':'bg-amber-100 text-amber-700';
+const statusFieldTone=(status:FitmentStatus)=>status==='Rejected'?'bg-red-50 text-red-700':status==='Verified'?'bg-emerald-50 text-emerald-800':'bg-amber-50 text-amber-800';
+const MODE_OPTIONS:Array<[CompatibilityMode,string,string]>=[
+ ['universal','Semua mobil','Ditawarkan untuk semua kendaraan di WO, misalnya freon atau oli kompresor.'],
+ ['specific','Mobil tertentu','Hanya cocok untuk merek dan model yang dipilih di bawah.'],
+ ['unknown','Belum diketahui','Belum ada data. WO tidak memberi tanda cocok untuk barang ini.'],
+];
+
+type Props={
+ catalog:VehicleCatalogBrandOption[];value:ItemVehicleCompatibility[];onChange:(value:ItemVehicleCompatibility[])=>void;canVerifyFitment?:boolean;
+ /** Nama barang, dibaca untuk menyarankan model yang tertulis di dalamnya. */
+ itemName?:string;
+ /** Barang lain yang kecocokannya boleh disalin. */
+ copySources?:CompatibilityCopySource[];
+};
+export default function VehicleCompatibilityPicker({catalog,value,onChange,canVerifyFitment=false,itemName='',copySources=[]}:Props){
  const activeBrands=useMemo(()=>catalog.filter(row=>row.isActive),[catalog]);
  // Status options remain governed by canVerifyFitment?statuses:['Pending'] on the backend contract.
  // resetGenerationDerivedState is intentionally replaced by selecting a result from Master Kendaraan.
  // Detail metadata remains part of the compatibility contract: Jenis Mesin (Bensin, Diesel, Hybrid, Listrik), Kode Mesin, Varian, Transmisi, Sistem AC, Status Verifikasi, Sumber Data.
- const[vehicleSearch,setVehicleSearch]=useState('');
+ const{askAccurateConfirmation,accurateDialogs}=useAccurateDialogs();
+ const searchInputRef=useRef<HTMLInputElement|null>(null);
+ const[vehicleSearch,setVehicleSearch]=useState('');const[searchOpen,setSearchOpen]=useState(false);
+ const[copyOpen,setCopyOpen]=useState(false);const[copySearch,setCopySearch]=useState('');
+ const[emptyIntent,setEmptyIntent]=useState<CompatibilityMode>('unknown');
  const[createOpen,setCreateOpen]=useState(false);const[createError,setCreateError]=useState('');
  const[createDraft,setCreateDraft]=useState({brandId:'',modelId:'',generationId:'',engineCc:'',engineCode:'',variant:'',transmission:'',hvacType:'',source:'',notes:''});
  const selectedBrand=activeBrands.find(row=>row.id===createDraft.brandId);const selectedModel=selectedBrand?.models.find(row=>row.id===createDraft.modelId);const selectedGeneration=selectedModel?.generations.find(row=>row.id===createDraft.generationId);
- const catalogOptions=useMemo(()=>activeBrands.flatMap(brand=>brand.models.filter(model=>model.isActive).flatMap(model=>model.generations.filter(generation=>generation.isActive).flatMap(generation=>[
-  {brand,model,generation,engineCc:null as number|null},...(generation.engineCcs||[]).map(engineCc=>({brand,model,generation,engineCc}))
- ]))),[activeBrands]);
- const filteredCatalogOptions=useMemo(()=>{const query=vehicleSearch.trim().toLowerCase();if(!query)return catalogOptions.slice(0,12);return catalogOptions.filter(option=>[option.brand.name,option.model.name,option.generation.name,String(option.generation.yearFrom||''),String(option.generation.yearTo||''),option.engineCc?`${option.engineCc} cc`:'' ].join(' ').toLowerCase().includes(query)).slice(0,20)},[catalogOptions,vehicleSearch]);
- const addCatalogOption=(option:(typeof catalogOptions)[number])=>{
-  const row:ItemVehicleCompatibility={brandId:option.brand.id,brandName:option.brand.name,modelId:option.model.id,modelName:option.model.name,generationId:option.generation.id,generationName:option.generation.name,yearFrom:option.generation.yearFrom||null,yearTo:option.generation.yearTo||null,engineCc:option.engineCc,engineType:null,engineCode:null,variant:null,transmission:null,hvacType:null,fitmentStatus:'Pending',source:null,notes:null};
-  if(!value.some(existing=>compatibilityKey(existing)===compatibilityKey(row)))onChange([...value,row]);
-  setVehicleSearch('');
+
+ // Keputusan Terverifikasi/Tidak Cocok hanya bisa dihapus Owner atau Administrator; server juga menjaganya.
+ const removable=(row:ItemVehicleCompatibility)=>canVerifyFitment||row.fitmentStatus==='Pending'||!row.fitmentStatus;
+ const mode=compatibilityMode(value,emptyIntent);
+ const universalBrand=activeBrands.find(isUniversalBrand);
+ const lockedSpecific=value.filter(row=>!isUniversalCompatibility(row)&&!removable(row));
+ const universalRows=value.filter(isUniversalCompatibility);
+ const hasConflict=mode==='specific'&&universalRows.length>0;
+ const addedKeys=useMemo(()=>new Set(value.map(compatibilityVehicleKey)),[value]);
+
+ const searchOptions=useMemo(()=>buildVehicleSearchOptions(activeBrands),[activeBrands]);
+ const filteredSearchOptions=useMemo(()=>filterVehicleSearchOptions(searchOptions,vehicleSearch),[searchOptions,vehicleSearch]);
+ const suggestions=useMemo(()=>suggestModelsFromItemName(itemName,activeBrands,value),[itemName,activeBrands,value]);
+ const copyResults=useMemo(()=>copyOpen?filterCopySources(copySources,copySearch):[],[copyOpen,copySources,copySearch]);
+
+ const addRows=(rows:ItemVehicleCompatibility[])=>{if(rows.length)onChange(mergeCompatibilities(value,rows,removable))};
+ const toggleSearchOption=(option:VehicleSearchOption)=>{
+  const row=compatibilityFromSearchOption(option);const key=compatibilityVehicleKey(row);
+  const existing=value.find(current=>compatibilityVehicleKey(current)===key);
+  if(!existing){addRows([row]);return}
+  if(removable(existing))onChange(value.filter(current=>current!==existing));
  };
- const openCreateModal=()=>{setCreateError('');setCreateDraft({brandId:activeBrands[0]?.id||'',modelId:'',generationId:'',engineCc:'',engineCode:'',variant:'',transmission:'',hvacType:'',source:'',notes:''});setCreateOpen(true)};
+ const changeStatus=(index:number,fitmentStatus:FitmentStatus)=>onChange(value.map((row,i)=>i===index?{...row,fitmentStatus}:row));
+ const removeUniversalRows=()=>onChange(value.filter(row=>!(isUniversalCompatibility(row)&&removable(row))));
+ const chooseMode=async(target:CompatibilityMode)=>{
+  if(target===mode)return;
+  const specificRows=value.filter(row=>!isUniversalCompatibility(row));
+  if(target!=='specific'&&specificRows.length&&!await askAccurateConfirmation({title:'Ganti Kecocokan',message:`Hapus ${specificRows.length} kecocokan mobil tertentu dari barang ini?`,confirmLabel:'Hapus dan Ganti',destructive:true}))return;
+  setEmptyIntent(target);setVehicleSearch('');setSearchOpen(false);setCopyOpen(false);
+  if(target==='universal'){if(universalBrand)onChange(universalRows.length?universalRows:[universalCompatibilityRow(universalBrand)]);return}
+  if(target==='unknown'){onChange([]);return}
+  onChange(value.filter(row=>!(isUniversalCompatibility(row)&&removable(row))));
+  requestAnimationFrame(()=>searchInputRef.current?.focus());
+ };
+ const modeDisabledReason=(target:CompatibilityMode)=>{
+  if(target==='universal'&&!universalBrand)return 'Merek Universal belum ada di Master Kendaraan.';
+  if(target!=='specific'&&lockedSpecific.length)return 'Ada kecocokan yang sudah diputuskan. Hanya Owner atau Administrator yang dapat menghapusnya.';
+  if(target==='unknown'&&universalRows.some(row=>!removable(row)))return 'Kecocokan Universal sudah diputuskan. Hanya Owner atau Administrator yang dapat menghapusnya.';
+  return '';
+ };
+
+ const openCreateModal=()=>{setCreateError('');setCreateDraft({brandId:activeBrands.find(row=>!isUniversalBrand(row))?.id||'',modelId:'',generationId:'',engineCc:'',engineCode:'',variant:'',transmission:'',hvacType:'',source:'',notes:''});setCreateOpen(true)};
  const createVehicleType=()=>{
   if(!selectedBrand||!selectedModel||!selectedGeneration){setCreateError('Pilih merek, tipe/model, dan generasi dari Master Kendaraan.');return}
   const engineCc=createDraft.engineCc?Number(createDraft.engineCc):null;const row:ItemVehicleCompatibility={brandId:selectedBrand.id,brandName:selectedBrand.name,modelId:selectedModel.id,modelName:selectedModel.name,generationId:selectedGeneration.id,generationName:selectedGeneration.name,yearFrom:selectedGeneration.yearFrom||null,yearTo:selectedGeneration.yearTo||null,engineCc,engineType:null,engineCode:createDraft.engineCode.trim().toUpperCase()||null,variant:createDraft.variant.trim().toUpperCase()||null,transmission:(createDraft.transmission||null) as ItemVehicleCompatibility['transmission'],hvacType:(createDraft.hvacType||null) as ItemVehicleCompatibility['hvacType'],fitmentStatus:'Pending',source:createDraft.source.trim()||null,notes:createDraft.notes.trim()||null};
-  if(!value.some(existing=>compatibilityKey(existing)===compatibilityKey(row)))onChange([...value,row]);setCreateOpen(false);
+  addRows([row]);setCreateOpen(false);
  };
  const fieldClass='mt-1 h-9 w-full rounded border border-slate-300 bg-white px-2.5 text-sm text-slate-800 outline-none transition focus:border-blue-500 focus:ring-1 focus:ring-blue-200 disabled:bg-slate-100 disabled:text-slate-400';
- const statusLabel=(status:NonNullable<ItemVehicleCompatibility['fitmentStatus']>)=>status==='Verified'?'Terverifikasi':status==='Rejected'?'Tidak Cocok':'Perlu Verifikasi';
+ const closeOnBlur=(close:()=>void)=>(event:FocusEvent<HTMLDivElement>)=>{if(!event.currentTarget.contains(event.relatedTarget as Node|null))close()};
+ const showSearchResults=searchOpen&&vehicleSearch.trim()!=='';
+
  return <div className="space-y-4">
-  <section className="overflow-visible rounded border border-slate-300 bg-slate-50">
-   <div className="border-b border-slate-200 bg-white px-3 py-2"><h5 className="text-sm font-semibold text-slate-800">Pilih tipe mobil</h5><p className="mt-0.5 text-xs text-slate-500">Ketik merek, tipe, generasi, tahun, atau CC untuk mencari dari Master Kendaraan.</p></div>
-   <div className="relative p-3"><div className="flex flex-col gap-2 sm:flex-row"><input value={vehicleSearch} onChange={e=>setVehicleSearch(e.target.value)} placeholder="Cari tipe mobil, contoh: Avanza All New 1300" className={`${fieldClass} mt-0 h-10 flex-1`}/><button type="button" onClick={openCreateModal} className="h-10 shrink-0 rounded border border-blue-600 bg-white px-3 text-sm font-semibold text-blue-700 hover:bg-blue-50">+ Buat Tipe Mobil Baru</button></div>{vehicleSearch.trim()&&<div className="absolute left-3 right-3 top-[4.4rem] z-30 overflow-hidden rounded border border-slate-300 bg-white shadow-xl">{filteredCatalogOptions.map(option=><button type="button" key={`${option.generation.id}:${option.engineCc||'all'}`} onClick={()=>addCatalogOption(option)} className="flex w-full items-center justify-between border-b border-slate-100 px-3 py-2.5 text-left text-sm hover:bg-blue-50"><span><b className="font-semibold text-slate-800">{option.brand.name} {option.model.name}</b><span className="ml-2 text-slate-600">{option.generation.name} · {option.generation.yearFrom||'…'}–{option.generation.yearTo||'sekarang'}</span></span><span className="ml-3 shrink-0 text-xs font-medium text-blue-700">{option.engineCc?`${option.engineCc.toLocaleString('id-ID')} CC`:'Semua CC'}</span></button>)}{!filteredCatalogOptions.length&&<p className="px-3 py-4 text-center text-xs text-slate-500">Tipe mobil belum ditemukan. Gunakan tombol Buat Tipe Mobil Baru.</p>}</div>}</div>
+  {accurateDialogs}
+  <section className="rounded border border-slate-300 bg-white">
+   <div className="border-b border-slate-200 px-3 py-2"><h5 id="vehicle-compatibility-mode-label" className="text-sm font-semibold text-slate-800">Cocok untuk</h5></div>
+   <div role="radiogroup" aria-labelledby="vehicle-compatibility-mode-label" className="grid gap-2 p-3 sm:grid-cols-3">{MODE_OPTIONS.map(([option,label,description])=>{const disabledReason=modeDisabledReason(option);const checked=mode===option;
+    return <label key={option} title={disabledReason||undefined} className={`flex cursor-pointer items-start gap-2.5 rounded border px-3 py-2.5 transition-colors ${checked?'border-blue-600 bg-blue-50':'border-slate-300 bg-white hover:border-blue-300'} ${disabledReason&&!checked?'cursor-not-allowed opacity-60 hover:border-slate-300':''}`}>
+     <input type="radio" name="vehicle-compatibility-mode" value={option} checked={checked} disabled={Boolean(disabledReason)&&!checked} onChange={()=>void chooseMode(option)} className="mt-0.5 h-4 w-4 shrink-0 accent-blue-600"/>
+     <span><span className={`block text-sm font-semibold ${checked?'text-blue-800':'text-slate-800'}`}>{label}</span><span className="mt-0.5 block text-xs leading-4 text-slate-600">{description}</span></span>
+    </label>})}</div>
   </section>
-  <section className="overflow-hidden rounded border border-slate-300 bg-white"><div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-3 py-2"><div><h5 className="text-sm font-semibold text-slate-800">Daftar kecocokan</h5><p className="text-xs text-slate-500">{value.length} kecocokan tersimpan di form ini</p></div></div><div className="divide-y divide-slate-200">{value.map((row,index)=><div key={`${compatibilityKey(row)}:${index}`} className="flex items-start justify-between gap-3 px-3 py-3"><div className="min-w-0"><p className="text-sm font-medium leading-5 text-slate-800">{formatVehicleCompatibility(row)}</p><div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500">{row.source&&<span>Sumber: {row.source}</span>}{row.notes&&<span>Catatan: {row.notes}</span>}</div></div><div className="flex shrink-0 items-center gap-2"><span className={`rounded-full px-2 py-1 text-[11px] font-semibold ${row.fitmentStatus==='Rejected'?'bg-red-100 text-red-700':row.fitmentStatus==='Verified'?'bg-emerald-100 text-emerald-700':'bg-amber-100 text-amber-700'}`}>{statusLabel((row.fitmentStatus||'Pending') as NonNullable<ItemVehicleCompatibility['fitmentStatus']>)}</span>{(canVerifyFitment||row.fitmentStatus==='Pending')&&<button type="button" onClick={()=>onChange(value.filter((_,i)=>i!==index))} title="Hapus kecocokan" aria-label="Hapus kecocokan" className="rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600"><X className="h-4 w-4"/></button>}</div></div>)}{!value.length&&<p className="px-3 py-8 text-center text-xs text-slate-500">Belum ada kecocokan kendaraan.</p>}</div></section>
-  {createOpen&&<div className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/40 p-4" role="dialog" aria-modal="true" aria-label="Tambah kompatibilitas kendaraan"><div className="w-full max-w-3xl overflow-hidden rounded-lg border border-slate-300 bg-white shadow-2xl"><div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-5 py-3"><div><h4 className="text-base font-semibold text-slate-900">Tambah Kompatibilitas Kendaraan</h4><p className="text-xs text-slate-500">Semua pilihan diambil dari Master Data Kendaraan.</p></div><button type="button" onClick={()=>setCreateOpen(false)} className="rounded p-1 text-slate-500 hover:bg-slate-200" aria-label="Tutup"><X className="h-5 w-5"/></button></div><div className="grid gap-3 p-5 sm:grid-cols-2"><label className="text-xs font-semibold text-slate-600">Merek<select value={createDraft.brandId} onChange={e=>setCreateDraft({...createDraft,brandId:e.target.value,modelId:'',generationId:'',engineCc:''})} className={fieldClass}><option value="">Pilih merek</option>{activeBrands.map(row=><option key={row.id} value={row.id}>{row.name}</option>)}</select></label><label className="text-xs font-semibold text-slate-600">Tipe / Model Mobil<select value={createDraft.modelId} disabled={!selectedBrand} onChange={e=>setCreateDraft({...createDraft,modelId:e.target.value,generationId:'',engineCc:''})} className={fieldClass}><option value="">Pilih tipe/model</option>{selectedBrand?.models.filter(row=>row.isActive).map(row=><option key={row.id} value={row.id}>{row.name}</option>)}</select></label><label className="text-xs font-semibold text-slate-600">Generasi / Kode Bodi<select value={createDraft.generationId} disabled={!selectedModel} onChange={e=>setCreateDraft({...createDraft,generationId:e.target.value,engineCc:''})} className={fieldClass}><option value="">Pilih generasi/kode bodi</option>{selectedModel?.generations.filter(row=>row.isActive).map(row=><option key={row.id} value={row.id}>{row.name}</option>)}</select></label><div className="grid grid-cols-2 gap-2"><label className="text-xs font-semibold text-slate-600">Tahun Mulai<input readOnly value={selectedGeneration?.yearFrom||''} className={`${fieldClass} bg-slate-100`}/></label><label className="text-xs font-semibold text-slate-600">Tahun Akhir<input readOnly value={selectedGeneration?.yearTo||'Sekarang'} className={`${fieldClass} bg-slate-100`}/></label></div><label className="text-xs font-semibold text-slate-600">Kapasitas Mesin<select value={createDraft.engineCc} disabled={!selectedGeneration} onChange={e=>setCreateDraft({...createDraft,engineCc:e.target.value})} className={fieldClass}><option value="">Semua CC</option>{selectedGeneration?.engineCcs.map(cc=><option key={cc} value={cc}>{cc.toLocaleString('id-ID')} CC</option>)}</select></label><label className="text-xs font-semibold text-slate-600">Kode Mesin<input value={createDraft.engineCode} onChange={e=>setCreateDraft({...createDraft,engineCode:e.target.value})} placeholder="Contoh 2NR-VE" className={fieldClass}/></label><label className="text-xs font-semibold text-slate-600">Varian<input value={createDraft.variant} onChange={e=>setCreateDraft({...createDraft,variant:e.target.value})} placeholder="G, E, S, RS" className={fieldClass}/></label><label className="text-xs font-semibold text-slate-600">Transmisi<select value={createDraft.transmission} onChange={e=>setCreateDraft({...createDraft,transmission:e.target.value})} className={fieldClass}><option value="">Semua</option>{['MT','AT','CVT','DCT'].map(row=><option key={row}>{row}</option>)}</select></label><label className="text-xs font-semibold text-slate-600">Sistem AC<select value={createDraft.hvacType} onChange={e=>setCreateDraft({...createDraft,hvacType:e.target.value})} className={fieldClass}><option value="">Semua</option>{['Manual','Digital','Dual Zone'].map(row=><option key={row}>{row}</option>)}</select></label><label className="text-xs font-semibold text-slate-600 sm:col-span-2">Catatan Teknis<input value={createDraft.notes} onChange={e=>setCreateDraft({...createDraft,notes:e.target.value})} placeholder="Soket, dudukan, ukuran, atau catatan pemasangan" className={fieldClass}/></label></div>{createError&&<p className="mx-5 mb-3 rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{createError}</p>}<div className="flex justify-end gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3"><button type="button" onClick={()=>setCreateOpen(false)} className="h-9 rounded border border-slate-300 bg-white px-4 text-sm text-slate-700">Batal</button><button type="button" onClick={createVehicleType} className="h-9 rounded bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-700 disabled:bg-slate-300">Simpan dan Pilih</button></div></div></div>}
+
+  {hasConflict&&<div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+   <span className="flex items-start gap-2"><TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true"/>Baris Universal masih ada, jadi barang ini tetap ditawarkan untuk semua mobil.</span>
+   {universalRows.some(removable)&&<button type="button" onClick={removeUniversalRows} className="h-8 rounded border border-amber-400 bg-white px-3 text-xs font-semibold text-amber-900 hover:bg-amber-100">Hapus Universal</button>}
+  </div>}
+
+  {suggestions.length>0&&<div className="flex flex-wrap items-center gap-2 rounded border border-blue-200 bg-blue-50 px-3 py-2">
+   <span className="text-xs font-semibold text-blue-900">Terbaca dari nama barang:</span>
+   {suggestions.map(({brand,model})=><button key={model.id} type="button" onClick={()=>addRows([compatibilityFromSearchOption({brand,model,generation:null,engineCc:null})])} className="h-7 rounded-full border border-blue-300 bg-white px-3 text-xs font-semibold text-blue-800 hover:bg-blue-100">+ {brand.name} {model.name}</button>)}
+   {suggestions.length>1&&<button type="button" onClick={()=>addRows(suggestions.map(({brand,model})=>compatibilityFromSearchOption({brand,model,generation:null,engineCc:null})))} className="h-7 rounded-full bg-blue-600 px-3 text-xs font-semibold text-white hover:bg-blue-700">Tambah semua ({suggestions.length})</button>}
+  </div>}
+
+  {mode==='specific'&&<section className="overflow-visible rounded border border-slate-300 bg-slate-50">
+   <div className="border-b border-slate-200 bg-white px-3 py-2"><h5 className="text-sm font-semibold text-slate-800">Pilih tipe mobil</h5><p className="mt-0.5 text-xs text-slate-500">Ketik merek, tipe, generasi, tahun, atau CC. Pilih beberapa mobil sekaligus; daftar tetap terbuka.</p></div>
+   <div className="flex flex-col gap-2 p-3 sm:flex-row">
+    <div className="relative flex-1" onBlur={closeOnBlur(()=>setSearchOpen(false))}>
+     <input ref={searchInputRef} value={vehicleSearch} onChange={e=>{setVehicleSearch(e.target.value);setSearchOpen(true)}} onFocus={()=>setSearchOpen(true)} onKeyDown={e=>{if(e.key==='Escape')setSearchOpen(false)}}
+      placeholder="Cari tipe mobil, contoh: Agya 1.2" aria-label="Cari tipe mobil" aria-expanded={showSearchResults} aria-controls="vehicle-compatibility-results" className={`${fieldClass} mt-0 h-10`}/>
+     {showSearchResults&&<div id="vehicle-compatibility-results" className="absolute left-0 right-0 top-full z-30 mt-1 max-h-80 overflow-y-auto rounded border border-slate-300 bg-white shadow-xl">
+      {filteredSearchOptions.map(option=>{const added=addedKeys.has(compatibilityVehicleKey(compatibilityFromSearchOption(option)));
+       return <button type="button" key={option.key} aria-pressed={added} onMouseDown={e=>e.preventDefault()} onClick={()=>toggleSearchOption(option)} className={`flex w-full items-center justify-between gap-3 border-b border-slate-100 px-3 py-2.5 text-left text-sm ${added?'bg-blue-50':'hover:bg-blue-50'}`}>
+        <span className="flex min-w-0 items-center gap-2"><span className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${added?'border-blue-600 bg-blue-600 text-white':'border-slate-400 bg-white'}`}>{added&&<Check className="h-3 w-3" aria-hidden="true"/>}</span>
+         <span className="min-w-0"><b className="font-semibold text-slate-800">{option.brand.name} {option.model.name}</b><span className="ml-2 text-slate-600">{option.generation?`${option.generation.name} · ${option.generation.yearFrom||'…'}–${option.generation.yearTo||'sekarang'}`:'Semua generasi'}</span></span></span>
+        <span className="shrink-0 text-xs font-medium text-blue-700">{option.engineCc?`${option.engineCc.toLocaleString('id-ID')} CC`:'Semua CC'}</span>
+       </button>})}
+      {!filteredSearchOptions.length&&<p className="px-3 py-4 text-center text-xs text-slate-500">Tipe mobil belum ditemukan. Gunakan tombol Buat Tipe Mobil Baru.</p>}
+      {filteredSearchOptions.length>0&&<div className="sticky bottom-0 flex justify-end border-t border-slate-200 bg-slate-50 px-3 py-1.5"><button type="button" onClick={()=>{setSearchOpen(false);setVehicleSearch('')}} className="h-7 rounded px-3 text-xs font-semibold text-blue-700 hover:bg-blue-100">Selesai</button></div>}
+     </div>}
+    </div>
+    <div className="relative" onBlur={closeOnBlur(()=>setCopyOpen(false))}>
+     <button type="button" aria-expanded={copyOpen} onClick={()=>{setCopyOpen(open=>!open);setCopySearch('')}} className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-700 hover:bg-slate-100 sm:w-auto"><Copy className="h-4 w-4" aria-hidden="true"/>Salin dari barang lain</button>
+     {copyOpen&&<div className="absolute right-0 top-full z-30 mt-1 w-[min(26rem,calc(100vw-3rem))] overflow-hidden rounded border border-slate-300 bg-white shadow-xl">
+      <div className="border-b border-slate-200 p-2"><input autoFocus value={copySearch} onChange={e=>setCopySearch(e.target.value)} onKeyDown={e=>{if(e.key==='Escape')setCopyOpen(false)}} placeholder="Cari kode atau nama barang" aria-label="Cari barang sumber kecocokan" className={`${fieldClass} mt-0`}/></div>
+      <div className="max-h-72 overflow-y-auto">{copyResults.map(({source,rows})=><button type="button" key={source.id} onClick={()=>{addRows(rows);setCopyOpen(false)}} className="block w-full border-b border-slate-100 px-3 py-2 text-left text-sm hover:bg-blue-50">
+       <span className="flex items-baseline justify-between gap-3"><span className="min-w-0 truncate"><span className="font-mono text-xs text-blue-700">{source.code}</span> <b className="font-semibold text-slate-800">{source.name}</b></span><span className="shrink-0 text-xs text-slate-500">{rows.length} mobil</span></span>
+       <span className="mt-0.5 block truncate text-xs text-slate-600">{[...new Set(rows.map(row=>[row.brandName,row.modelName].filter(Boolean).join(' ')))].join(', ')}</span>
+      </button>)}
+      {!copyResults.length&&<p className="px-3 py-4 text-center text-xs text-slate-500">Tidak ada barang lain dengan kecocokan mobil tertentu{copySearch.trim()?' yang cocok dengan pencarian':''}.</p>}</div>
+     </div>}
+    </div>
+    <button type="button" onClick={openCreateModal} className="h-10 shrink-0 rounded border border-blue-600 bg-white px-3 text-sm font-semibold text-blue-700 hover:bg-blue-50">+ Buat Tipe Mobil Baru</button>
+   </div>
+  </section>}
+
+  <section className="overflow-hidden rounded border border-slate-300 bg-white"><div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-3 py-2"><div><h5 className="text-sm font-semibold text-slate-800">Daftar kecocokan</h5><p className="text-xs text-slate-500">{value.length} kecocokan tersimpan di form ini</p></div></div><div className="divide-y divide-slate-200">{value.map((row,index)=>{const status=(row.fitmentStatus||'Pending') as FitmentStatus;
+   return <div key={`${compatibilityKey(row)}:${index}`} className="flex flex-col gap-2 px-3 py-3 sm:flex-row sm:items-start sm:justify-between sm:gap-3"><div className="min-w-0"><p className="text-sm font-medium leading-5 text-slate-800">{formatVehicleCompatibility(row)}</p><div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500">{row.source&&<span>Sumber: {row.source}</span>}{row.notes&&<span>Catatan: {row.notes}</span>}</div></div><div className="flex items-center gap-2 sm:shrink-0">
+    {canVerifyFitment
+     ?<select value={status} onChange={e=>changeStatus(index,e.target.value as FitmentStatus)} aria-label={`Status kecocokan ${formatVehicleCompatibility(row)}`} className={`h-9 w-40 cursor-pointer rounded px-2 text-sm font-semibold ${statusFieldTone(status)}`}>{STATUS_OPTIONS.map(([optionValue,label])=><option key={optionValue} value={optionValue}>{label}</option>)}</select>
+     :<span className={`rounded-full px-2 py-1 text-[11px] font-semibold ${statusTone(status)}`}>{STATUS_OPTIONS.find(([optionValue])=>optionValue===status)?.[1]}</span>}
+    {(canVerifyFitment||row.fitmentStatus==='Pending')&&<button type="button" onClick={()=>onChange(value.filter((_,i)=>i!==index))} title="Hapus kecocokan" aria-label="Hapus kecocokan" className="rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600"><X className="h-4 w-4"/></button>}
+   </div></div>})}{!value.length&&<p className="px-3 py-8 text-center text-xs text-slate-500">Belum ada kecocokan kendaraan.</p>}</div></section>
+  {createOpen&&<div className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/40 p-4" role="dialog" aria-modal="true" aria-label="Tambah kompatibilitas kendaraan"><div className="w-full max-w-3xl overflow-hidden rounded-lg border border-slate-300 bg-white shadow-2xl"><div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-5 py-3"><div><h4 className="text-base font-semibold text-slate-900">Tambah Kompatibilitas Kendaraan</h4><p className="text-xs text-slate-500">Semua pilihan diambil dari Master Data Kendaraan.</p></div><button type="button" onClick={()=>setCreateOpen(false)} className="rounded p-1 text-slate-500 hover:bg-slate-200" aria-label="Tutup"><X className="h-5 w-5"/></button></div><div className="grid gap-3 p-5 sm:grid-cols-2"><label className="text-xs font-semibold text-slate-600">Merek<select value={createDraft.brandId} onChange={e=>setCreateDraft({...createDraft,brandId:e.target.value,modelId:'',generationId:'',engineCc:''})} className={fieldClass}><option value="">Pilih merek</option>{activeBrands.filter(row=>!isUniversalBrand(row)).map(row=><option key={row.id} value={row.id}>{row.name}</option>)}</select></label><label className="text-xs font-semibold text-slate-600">Tipe / Model Mobil<select value={createDraft.modelId} disabled={!selectedBrand} onChange={e=>setCreateDraft({...createDraft,modelId:e.target.value,generationId:'',engineCc:''})} className={fieldClass}><option value="">Pilih tipe/model</option>{selectedBrand?.models.filter(row=>row.isActive).map(row=><option key={row.id} value={row.id}>{row.name}</option>)}</select></label><label className="text-xs font-semibold text-slate-600">Generasi / Kode Bodi<select value={createDraft.generationId} disabled={!selectedModel} onChange={e=>setCreateDraft({...createDraft,generationId:e.target.value,engineCc:''})} className={fieldClass}><option value="">Pilih generasi/kode bodi</option>{selectedModel?.generations.filter(row=>row.isActive).map(row=><option key={row.id} value={row.id}>{row.name}</option>)}</select></label><div className="grid grid-cols-2 gap-2"><label className="text-xs font-semibold text-slate-600">Tahun Mulai<input readOnly value={selectedGeneration?.yearFrom||''} className={`${fieldClass} bg-slate-100`}/></label><label className="text-xs font-semibold text-slate-600">Tahun Akhir<input readOnly value={selectedGeneration?.yearTo||'Sekarang'} className={`${fieldClass} bg-slate-100`}/></label></div><label className="text-xs font-semibold text-slate-600">Kapasitas Mesin<select value={createDraft.engineCc} disabled={!selectedGeneration} onChange={e=>setCreateDraft({...createDraft,engineCc:e.target.value})} className={fieldClass}><option value="">Semua CC</option>{selectedGeneration?.engineCcs.map(cc=><option key={cc} value={cc}>{cc.toLocaleString('id-ID')} CC</option>)}</select></label><label className="text-xs font-semibold text-slate-600">Kode Mesin<input value={createDraft.engineCode} onChange={e=>setCreateDraft({...createDraft,engineCode:e.target.value})} placeholder="Contoh 2NR-VE" className={fieldClass}/></label><label className="text-xs font-semibold text-slate-600">Varian<input value={createDraft.variant} onChange={e=>setCreateDraft({...createDraft,variant:e.target.value})} placeholder="G, E, S, RS" className={fieldClass}/></label><label className="text-xs font-semibold text-slate-600">Transmisi<select value={createDraft.transmission} onChange={e=>setCreateDraft({...createDraft,transmission:e.target.value})} className={fieldClass}><option value="">Semua</option>{['MT','AT','CVT','DCT'].map(row=><option key={row}>{row}</option>)}</select></label><label className="text-xs font-semibold text-slate-600">Sistem AC<select value={createDraft.hvacType} onChange={e=>setCreateDraft({...createDraft,hvacType:e.target.value})} className={fieldClass}><option value="">Semua</option>{['Manual','Digital','Dual Zone'].map(row=><option key={row}>{row}</option>)}</select></label><label className="text-xs font-semibold text-slate-600 sm:col-span-2">Catatan Teknis<input value={createDraft.notes} onChange={e=>setCreateDraft({...createDraft,notes:e.target.value})} placeholder="Soket, dudukan, ukuran, atau catatan pemasangan" className={fieldClass}/></label></div>{createError&&<p className="mx-5 mb-3 rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{createError}</p>}<div className="flex justify-end gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3"><button type="button" onClick={()=>setCreateOpen(false)} className="h-9 rounded border border-slate-300 bg-white px-4 text-sm text-slate-700">Batal</button><button type="button" onClick={createVehicleType} className="h-9 rounded bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-700 disabled:bg-slate-300">Simpan dan Pilih</button></div></div></div>}
  </div>;
 }

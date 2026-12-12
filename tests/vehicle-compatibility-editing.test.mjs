@@ -1,0 +1,79 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { build } from 'esbuild';
+
+async function loadBundled(path) {
+  const result = await build({ entryPoints: [new URL(path, import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')], bundle: true, write: false, format: 'esm', platform: 'node' });
+  return import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].text).toString('base64')}`);
+}
+
+const lib = await loadBundled('../src/lib/vehicleCompatibilityEditing.ts');
+
+const generation = (id, name, yearFrom, yearTo, engineCcs = []) => ({ id, name, isActive: true, yearFrom, yearTo, engineCcs });
+const catalog = [
+  { id: 'VB-UNI', name: 'Universal', isActive: true, models: [] },
+  { id: 'VB-TOY', name: 'Toyota', isActive: true, models: [
+    { id: 'VM-AGYA', name: 'Agya', isActive: true, generations: [generation('VG-AGYA-1', 'B100', 2013, 2022, [1000, 1200]), generation('VG-AGYA-2', 'B400', 2023, null, [1200])] },
+    { id: 'VM-CALYA', name: 'Calya', isActive: true, generations: [generation('VG-CALYA', 'B400', 2016, null, [1200])] },
+    { id: 'VM-86', name: '86', isActive: true, generations: [generation('VG-86', 'ZN6', 2012, 2021, [2000])] },
+    { id: 'VM-OLD', name: 'Kijang', isActive: false, generations: [] },
+  ] },
+  { id: 'VB-DAI', name: 'Daihatsu', isActive: true, models: [
+    { id: 'VM-AYLA', name: 'Ayla', isActive: true, generations: [generation('VG-AYLA', 'B100', 2013, 2022, [1000, 1200])] },
+  ] },
+];
+const universal = { brandId: 'VB-UNI', brandName: 'Universal', fitmentStatus: 'Pending' };
+const agyaRow = { brandId: 'VB-TOY', brandName: 'Toyota', modelId: 'VM-AGYA', modelName: 'Agya', fitmentStatus: 'Pending' };
+const pendingOnly = row => row.fitmentStatus === 'Pending';
+
+test('mode follows the rows: universal only, any specific car, or nothing', () => {
+  assert.equal(lib.compatibilityMode([universal]), 'universal');
+  assert.equal(lib.compatibilityMode([universal, agyaRow]), 'specific');
+  assert.equal(lib.compatibilityMode([]), 'unknown');
+  assert.equal(lib.compatibilityMode([], 'specific'), 'specific');
+  assert.equal(lib.isUniversalCompatibility({ brandId: 'UNIVERSAL', brandName: 'Universal / Semua Mobil' }), true);
+});
+
+test('search offers all generations of a model, each generation and each CC; every word must match', () => {
+  const options = lib.buildVehicleSearchOptions(catalog);
+  assert.ok(options.some(option => option.key === 'VM-AGYA:all' && option.generation === null));
+  assert.ok(!options.some(option => option.key === 'VM-CALYA:all'), 'single-generation models need no "all" option');
+  assert.ok(!options.some(option => option.brand.id === 'VB-UNI' || option.model.id === 'VM-OLD'));
+  const agya12 = lib.filterVehicleSearchOptions(options, 'agya 1.2').map(option => option.key);
+  assert.deepEqual(agya12, ['VG-AGYA-1:1200', 'VG-AGYA-2:1200']);
+  assert.deepEqual(lib.filterVehicleSearchOptions(options, '   '), []);
+});
+
+test('item name suggests whole model names not yet listed, skipping short or numeric names', () => {
+  const names = rows => lib.suggestModelsFromItemName('MGC AGYA 1.2, AYLA 1.2, CALYA 1.2 TOYOTA 86', catalog, rows).map(({ model }) => model.name);
+  assert.deepEqual(names([]), ['Agya', 'Calya', 'Ayla']);
+  assert.deepEqual(names([agyaRow]), ['Calya', 'Ayla']);
+  assert.deepEqual(lib.suggestModelsFromItemName('KOMPRESOR AGYAX', catalog, []), []);
+});
+
+test('adding a specific car drops a removable Universal row and never duplicates a vehicle', () => {
+  const merged = lib.mergeCompatibilities([universal], [agyaRow, { ...agyaRow, fitmentStatus: 'Verified' }], pendingOnly);
+  assert.deepEqual(merged, [agyaRow]);
+  const lockedUniversal = { ...universal, fitmentStatus: 'Verified' };
+  assert.deepEqual(lib.mergeCompatibilities([lockedUniversal], [agyaRow], pendingOnly), [lockedUniversal, agyaRow]);
+});
+
+test('a model-level row keeps the model but no generation or CC', () => {
+  const row = lib.compatibilityFromSearchOption({ brand: catalog[1], model: catalog[1].models[0], generation: null, engineCc: 1200 });
+  assert.equal(row.modelId, 'VM-AGYA');
+  assert.equal(row.generationId, undefined);
+  assert.equal(row.engineCc, null);
+  assert.equal(row.fitmentStatus, 'Pending');
+});
+
+test('copying takes specific, non-rejected cars and resets them to Perlu Verifikasi', () => {
+  const sources = [
+    { id: 'I1', code: '100001', name: 'MGC AGYA', vehicleCompatibilities: [universal, { ...agyaRow, fitmentStatus: 'Verified', source: 'katalog', notes: 'x' }, { ...agyaRow, modelId: 'VM-CALYA', fitmentStatus: 'Rejected' }] },
+    { id: 'I2', code: '100002', name: 'FREON', vehicleCompatibilities: [universal] },
+  ];
+  const results = lib.filterCopySources(sources, '');
+  assert.deepEqual(results.map(({ source }) => source.id), ['I1']);
+  assert.deepEqual(results[0].rows, [{ ...agyaRow, fitmentStatus: 'Pending', source: null, notes: null }]);
+  assert.deepEqual(lib.filterCopySources(sources, 'mgc 100001').length, 1);
+  assert.deepEqual(lib.filterCopySources(sources, 'avanza').length, 0);
+});

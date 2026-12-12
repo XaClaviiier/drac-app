@@ -162,13 +162,7 @@ test('generasi Jazz disemai setelah master Honda dan Jazz tersedia', () => {
   assert.ok(endpoint.indexOf("$jazzModel =") > endpoint.indexOf("$modelInsert->execute"));
 });
 
-test('data awal Honda Jazz mencakup GD3 GE8 GK5 dan tiga template motor blower', () => {
+test('data awal Honda Jazz mencakup generasi GD3 GE8 GK5', () => {
   const endpoint = source('api/endpoints/vehicle-catalog.php');
-  const templates = source('src/lib/itemCompatibilityTemplates.ts');
   for (const generation of ['GD3', 'GE8', 'GK5']) assert.match(endpoint, new RegExp(generation));
-  for (const name of ['MOTOR BLOWER HONDA JAZZ GD3', 'MOTOR BLOWER HONDA JAZZ GE8', 'MOTOR BLOWER HONDA JAZZ GK5']) assert.match(templates, new RegExp(name));
-  assert.match(templates, /79310-SAA-003/);
-  assert.match(templates, /79310-TF0-G01/);
-  assert.match(templates, /79310-T5R-A01/);
-  assert.match(templates, /fitmentStatus: 'Pending'/);
 });

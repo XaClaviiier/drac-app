@@ -18,7 +18,6 @@ import { useAccurateDocumentCanvas } from '../lib/useAccurateDocumentCanvas';
 import { InventoryColumnHeader, InventoryListToolbar, useInventoryPage } from '../components/InventoryList';
 import SearchableMultiSelect from '../components/SearchableMultiSelect';
 import VehicleCompatibilityPicker, { type VehicleCatalogBrandOption } from '../components/VehicleCompatibilityPicker';
-import { ITEM_COMPATIBILITY_TEMPLATES } from '../lib/itemCompatibilityTemplates';
 import { stockMovementSource } from '../lib/stockMovementSource';
 import { itemMinimumStock, itemStockForBranch } from '../lib/itemStock';
 import { effectiveMinimum, isBelowBranchMinimum } from '../lib/reorderRules';
@@ -362,6 +361,9 @@ export default function ItemsAndServices() {
   const nextCategoryCode = () => `KAT-${String(data.itemCategories.length + 1).padStart(3, '0')}`;
 
   const memberSubtotal = (members: GroupMember[]) => members.reduce((sum, m) => sum + m.unitPrice * m.qty, 0);
+
+  // Barang lain dengan kecocokan mobil, untuk tombol Salin dari barang lain.
+  const compatibilityCopySources = useMemo(() => data.items.filter(item => item.id !== editingItem?.id && item.type !== 'Jasa' && item.type !== 'Group' && item.vehicleCompatibilities?.length), [data.items, editingItem]);
 
   const itemTypeLocked = editingItem ? (
     Object.values(editingItem.branchStocks || {}).some(stock => Number(stock.stock) !== 0)
@@ -1599,7 +1601,6 @@ export default function ItemsAndServices() {
               {itemFormTab === 'compatibility' && <div className="min-h-[520px] rounded border border-slate-300 bg-white p-5 shadow-sm">
                 <div className="mb-5 flex flex-wrap items-start justify-between gap-3 border-b border-slate-300 pb-4">
                   <div><h4 className="text-lg font-medium text-blue-600">Kompatibilitas Kendaraan</h4><p className="text-sm text-slate-600">Satu barang dapat digunakan oleh banyak kendaraan. Status Pending tidak dianggap cocok final sebelum diverifikasi.</p></div>
-                  <select value="" onChange={event=>{const template=ITEM_COMPATIBILITY_TEMPLATES.find(row=>row.id===event.target.value);if(!template)return;setItemForm(current=>({...current,name:template.name,categoryId:data.itemCategories.find(row=>row.name.toUpperCase()==='SPAREPART AC')?.id||current.categoryId,productTypeId:'IPT-MOTOR-BLOWER',oemPartNumber:template.oemPartNumber,alternatePartNumbers:template.alternatePartNumbers,technicalNotes:template.technicalNotes,vehicleBrandId:template.vehicleBrandId,vehicleBrandIds:[template.vehicleBrandId],vehicleCompatibilities:template.vehicleCompatibilities}));}} className="h-10 rounded border border-blue-300 bg-blue-50 px-3 text-sm font-medium text-blue-800"><option value="">Gunakan template barang…</option>{ITEM_COMPATIBILITY_TEMPLATES.map(template=><option key={template.id} value={template.id}>{template.name}</option>)}</select>
                 </div>
                 <div className="mb-6 grid gap-x-8 gap-y-3 lg:grid-cols-2">
                   <div className="space-y-3">
@@ -1611,7 +1612,7 @@ export default function ItemsAndServices() {
                     <label className="grid grid-cols-[155px_minmax(0,1fr)] items-start gap-3 text-sm text-slate-700"><span className="pt-2">Catatan Teknis</span><textarea rows={2} value={itemForm.technicalNotes} onChange={event=>setItemForm({...itemForm,technicalNotes:event.target.value})} placeholder="Soket, dudukan, ukuran kipas…" className="w-full rounded border border-slate-300 px-3 py-2"/></label>
                   </div>
                 </div>
-                <VehicleCompatibilityPicker canVerifyFitment={canVerifyItems} catalog={vehicleCatalog} value={itemForm.vehicleCompatibilities} onChange={vehicleCompatibilities=>setItemForm({...itemForm,vehicleCompatibilities})}/>
+                <VehicleCompatibilityPicker canVerifyFitment={canVerifyItems} catalog={vehicleCatalog} itemName={itemForm.name} copySources={compatibilityCopySources} value={itemForm.vehicleCompatibilities} onChange={vehicleCompatibilities=>setItemForm({...itemForm,vehicleCompatibilities})}/>
               </div>}
               {itemFormTab === 'movement' && <div className="min-h-[560px] rounded border border-slate-300 bg-white shadow-sm">
                 <div className="flex flex-wrap items-end gap-x-4 gap-y-3 border-b border-slate-200 bg-slate-50 px-3 py-3">
