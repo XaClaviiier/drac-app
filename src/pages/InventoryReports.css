@@ -93,6 +93,8 @@
 .inventory-report-header.reorder-print-header { display:none; }
 @media print { .inventory-report-header.reorder-print-header { display:flex; } }
 
-.stock-card-primary-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.stock-card-primary-filters > * { min-width: 260px; }
-.stock-card-subtitle { margin: 0; color: #64748b; font-size: 12px; }
+.stock-card-report .stock-movement-action-left { display: flex; flex: 1 1 auto; align-items: center; gap: 8px; min-width: 0; }
+.stock-card-item-picker { flex: 1 1 auto; max-width: 560px; min-width: 0; }
+@media (max-width: 640px) {
+  .stock-card-report .stock-movement-action-left { width: 100%; }
+}
