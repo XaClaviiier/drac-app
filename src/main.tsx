@@ -4,6 +4,9 @@ import "./index.css";
 import "./styles/workspace.css";
 import App from "./App";
 import { shouldReloadAfterChunkError } from "./lib/chunkReload";
+import { installKeepCaretOnTransform } from "./lib/keepCaretOnTransform";
+
+installKeepCaretOnTransform();
 
 // Halaman dimuat per chunk. Bila tab lama meminta chunk dari versi sebelum
 // deploy (sudah dihapus di server), muat ulang sekali untuk mengambil versi baru.
