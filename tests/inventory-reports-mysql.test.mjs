@@ -56,6 +56,28 @@ run('stock card shows a real opening, sequential balances, and periods with no m
   assert.equal(f.report('stock-card', { ...query, dateFrom: '2026-02-30' }).status, 422);
   assert.equal(f.report('stock-card', { ...query, dateFrom: '2026-01-16' }).status, 422);
 });
+run('stock card without a warehouse totals every accessible warehouse and labels each line', t => {
+  const f = fixture(t);
+  f.sql("UPDATE stock_movements SET occurred_at='2026-01-01 12:00:00'");
+  f.movement('SALE', 'I1', 'W1', null, 3, 150000, 'sale', '2026-01-10 12:00:00');
+  f.movement('RECV', 'I1', null, 'W2', 2, 150000, 'receipt', '2026-01-12 12:00:00');
+  f.sql("UPDATE warehouse_stocks SET quantity=10 WHERE warehouse_id='W1' AND item_id='I1'");
+  f.sql("UPDATE warehouse_stocks SET quantity=11 WHERE warehouse_id='W2' AND item_id='I1'");
+  const query = { itemId: 'I1', dateFrom: '2026-01-05', dateTo: '2026-01-15' };
+  const all = ok(f.report('stock-card', query));
+  assert.equal(all.warehouse, null);
+  assert.equal(all.allWarehouses, true);
+  assert.deepEqual([all.opening, all.incoming, all.outgoing, all.closing], [26, 2, 3, 25]);
+  assert.deepEqual(all.rows.map(row => [row.warehouseId, row.balance]), [['W1', 23], ['W2', 25]]);
+  assert.ok(all.rows.every(row => row.warehouseName));
+  const one = ok(f.report('stock-card', { ...query, warehouseId: 'W1' }));
+  assert.deepEqual([one.incoming, one.outgoing, one.closing], [0, 3, 10]);
+  assert.equal(one.allWarehouses, false);
+  f.sql("UPDATE roles SET permissions='[\"report:view\"]' WHERE id='STAFF'");
+  const staff = ok(f.report('stock-card', query, { user: 'staff' }));
+  assert.equal(staff.closing, 10);
+  assert.ok(staff.rows.every(row => row.warehouseId === 'W1'));
+});
 run('stock card does not count revaluation pairs as physical incoming or outgoing', t => {
   const f = fixture(t);
   f.movement('HPP-OUT', 'I1', 'W1', null, 13, 150000, 'cost_adjustment', f.today+' 10:00:00');
