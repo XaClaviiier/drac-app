@@ -8,7 +8,8 @@ $reportPermission = match ($id) {
     default => 'report:inventory',
 };
 if ($id === 'options') requireAnyReportPermission($pdo, $actor, ['report:inventory', 'report:stock_card', 'report:stock_movements', 'report:stock_opname']);
-else requireReportPermission($pdo, $actor, $reportPermission);
+// Saldo dan pemakaian juga dipakai Daftar Barang (Stok Kurang) oleh pembuat Order Barang; biaya tetap khusus Administrator.
+elseif (!(in_array($id, ['balances', 'usage'], true) && authenticatedUserHasPermission($pdo, $actor, 'request:create'))) requireReportPermission($pdo, $actor, $reportPermission);
 // Keep older production databases compatible when this endpoint is deployed
 // before the shared API bootstrap has run again.
 ensureTableColumn($pdo, 'stock_movements', 'verified_at', 'DATETIME NULL AFTER void_reason');

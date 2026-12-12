@@ -93,7 +93,7 @@ test('list: a Stok Kurang button sits beside + for people who may open the repor
   const list = read('src/pages/OrderBarangList.tsx');
   assert.match(list, /title="Dari Stok Kurang"/);
   assert.match(list, /navigate\('\/reports\/stock-reorder'\)/);
-  assert.match(list, /hasPermission\('report:view'\) \|\| hasPermission\('report:inventory'\)/);
+  assert.match(list, /hasPermission\('request:create'\) && <button[^\n]*\n[^\n]*stock-reorder/);
   assert.ok(list.indexOf('title="Order Barang Baru"') < list.indexOf('title="Dari Stok Kurang"'), 'tombol Stok Kurang tepat setelah +');
 });
 

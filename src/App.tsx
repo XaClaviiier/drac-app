@@ -120,7 +120,7 @@ function AppRoutes() {
         <Route path="reports/sales" element={protectedAnyPage(['report:view', 'report:sales'], <SalesReport />)} />
         <Route path="reports/purchases" element={protectedAnyPage(['report:view', 'report:purchases'], <PurchaseReport />)} />
         <Route path="reports/inventory" element={protectedAnyPage(['report:view', 'report:inventory'], <InventoryReport />)} />
-        <Route path="reports/stock-reorder" element={protectedAnyPage(['report:view', 'report:inventory'], <StockReorderReport />)} />
+        <Route path="reports/stock-reorder" element={protectedAnyPage(['report:view', 'report:inventory', 'request:create'], <StockReorderReport />)} />
         <Route path="reports/stock-card" element={protectedAnyPage(['report:view', 'report:stock_card'], <StockCardReport />)} />
         <Route path="reports/stock-movements" element={protectedAnyPage(['report:view', 'report:stock_movements'], <StockMovementReport />)} />
         <Route path="reports/stock-count-sheet" element={protectedPage('stock_opname:view', <StockCountSheetReport />)} />

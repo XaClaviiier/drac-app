@@ -94,7 +94,7 @@ export default function OrderBarangList({ visible, tabs, refreshKey }: { visible
         actions={<>
           {hasPermission('request:create') && <button type="button" className="stock-movement-tool-button" onClick={openNew} title="Order Barang Baru" aria-label="Order Barang Baru"><Plus size={20}/></button>}
           <button type="button" className="stock-movement-tool-button" onClick={() => setRefresh(value => value + 1)} disabled={loading} title="Perbarui daftar" aria-label="Perbarui daftar"><RefreshCw size={18}/></button>
-          {hasPermission('request:create') && (hasPermission('report:view') || hasPermission('report:inventory')) && <button type="button" className="stock-movement-tool-button order-barang-tool-label"
+          {hasPermission('request:create') && <button type="button" className="stock-movement-tool-button order-barang-tool-label"
             onClick={() => navigate('/reports/stock-reorder')} title="Dari Stok Kurang" aria-label="Daftar Barang kurang: buat Order Barang dari Stok Kurang"><ShoppingCart size={18}/><span>Daftar Barang</span></button>}
         </>}
         tools={<>

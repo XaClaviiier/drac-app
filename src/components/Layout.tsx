@@ -176,6 +176,24 @@ const navItems = [
     color: "from-teal-500 to-emerald-700",
   },
   {
+    path: "/reports/stock-reorder",
+    group: "Persediaan",
+    label: "Stok Kurang / Perlu Dipesan",
+    short: "Stok Kurang",
+    icon: ShoppingCart,
+    perm: "request:create" as const,
+    color: "from-teal-500 to-emerald-700",
+  },
+  {
+    path: "/requests",
+    group: "Persediaan",
+    label: "Order Barang",
+    short: "Order",
+    icon: FilePlus2,
+    perm: "request:view" as const,
+    color: "from-teal-500 to-emerald-700",
+  },
+  {
     path: "/categories",
     group: "Persediaan",
     label: "Kategori",
@@ -546,7 +564,7 @@ const desktopGroups = [
         tone: "green",
       },
       { label: "Stok Opname", path: "/reports/stock-count-sheet", icon: ClipboardCheck, perm: "stock_opname:view", tone: "green" },
-      { label: "Stok Kurang / Perlu Dipesan", path: "/reports/stock-reorder", icon: ShoppingCart, perm: "report:inventory", tone: "green" },
+      { label: "Stok Kurang / Perlu Dipesan", path: "/reports/stock-reorder", icon: ShoppingCart, perm: "report:inventory", perms: ["report:view", "request:create"], tone: "green" },
       { label: "Mutasi Barang", path: "/reports/stock-movements", icon: ArrowLeftRight, perm: "report:stock_movements", tone: "green" },
       { label: "Order Barang", path: "/requests", icon: FilePlus2, perm: "request:view", tone: "green" },
       {
