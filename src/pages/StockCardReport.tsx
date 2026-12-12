@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, Download, List, Printer, RefreshCw } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Download, List, Printer, RefreshCw, Warehouse } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import DocumentTabBar from '../components/DocumentTabBar';
 import { InventoryListToolbar } from '../components/InventoryList';
@@ -92,6 +92,8 @@ export default function StockCardReport() {
   const clearFilters = () => setParams(previous => {
     const next = new URLSearchParams(previous); ['warehouseId', 'direction', 'search'].forEach(key => next.delete(key)); return next;
   }, { replace: true });
+  const selectedWarehouse = options?.warehouses.find(warehouse => warehouse.id === warehouseId);
+  const warehouseLabel = selectedWarehouse ? selectedWarehouse.name : 'Semua Gudang';
   const busy = loading || (!options && !optionsError);
 
   return <div className="app-module-page inventory-list-page inventory-report stock-movement-report stock-card-report">
@@ -99,6 +101,7 @@ export default function StockCardReport() {
     <div className="app-fill-stack">
       <InventoryListToolbar name="Kartu Stok" from={dateFrom} to={dateTo} onFrom={value => { setDateFrom(value); if (!value) setDateTo(''); }} onTo={setDateTo}
         search={search} onSearch={value => changeFilter('search', value)} placeholder="Cari nomor, keterangan, gudang…" count={busy ? '—' : rows.length}
+        primaryFilters={<span className="reorder-branch-label" title="Gudang aktif"><Warehouse size={14} aria-hidden="true"/><b>{warehouseLabel}</b></span>}
         filterCount={[Boolean(warehouseParam), direction !== 'ALL'].filter(Boolean).length} clearFilters={clearFilters} applyLabel="Tutup" onApply={() => undefined}
         filters={<>{!singleWarehouse && <label>Gudang<select aria-label="Gudang kartu stok" value={warehouseParam} onChange={event => changeFilter('warehouseId', event.target.value)}>
             <option value="">Semua Gudang</option>{options?.warehouses.map(warehouse => <option key={warehouse.id} value={warehouse.id}>{warehouse.branchName} · {warehouse.name}</option>)}
