@@ -15,13 +15,14 @@ type QuickAddItemDialogProps = {
   categories: Array<{ id: string; name: string }>;
   onClose: () => void;
   onSubmit: () => void;
+  uppercaseName?: boolean;
 };
 
 const ITEM_TYPES = ['Jasa', 'Persediaan', 'Non Persediaan'] as const;
 const UNITS = ['PCS', 'SET', 'CAN', 'BOTOL', 'LITER', 'JASA', 'UNIT'];
 
 /** Tambah cepat barang/jasa ke master dari dalam WO. */
-export default function QuickAddItemDialog({ form, onChange, categories, onClose, onSubmit }: QuickAddItemDialogProps) {
+export default function QuickAddItemDialog({ form, onChange, categories, onClose, onSubmit, uppercaseName = true }: QuickAddItemDialogProps) {
   return (
     <Modal
       title="Tambah Barang/Jasa Baru"
@@ -67,7 +68,7 @@ export default function QuickAddItemDialog({ form, onChange, categories, onClose
             value={form.name}
             onChange={event => onChange({ ...form, name: event.target.value })}
             placeholder="Mis: ISI FREON R134A"
-            className="w-full rounded-lg border border-gray-300 px-3 py-2 uppercase outline-none focus:border-green-500 focus:ring-2 focus:ring-green-500"
+            className={`w-full rounded-lg border border-gray-300 px-3 py-2 ${uppercaseName ? "uppercase" : ""} outline-none focus:border-green-500 focus:ring-2 focus:ring-green-500`}
           />
         </div>
         <div className="grid grid-cols-2 gap-3">

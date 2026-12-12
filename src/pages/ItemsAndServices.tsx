@@ -1,3 +1,4 @@
+import { formatItemName, isItemNameUpper } from '../lib/itemNameFormat';
 import { alignRailTable } from '../lib/alignRailTable';
 import DocumentTabBar from '../components/DocumentTabBar';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
@@ -517,7 +518,7 @@ export default function ItemsAndServices() {
     e.preventDefault();
 
     const code = editingItem?.code || nextItemCode();
-    const name = itemForm.name.trim().toUpperCase();
+    const name = formatItemName(itemForm.name, data.settings);
 
     if (!code || !name) {
       window.alert('Kode dan Nama barang/jasa wajib diisi.');
@@ -535,7 +536,7 @@ export default function ItemsAndServices() {
 
     // Nama wajib unik
     const dupName = data.items.find(
-      i => i.name.trim().toUpperCase() === name && i.id !== editingItem?.id
+      i => i.name.trim().toUpperCase() === name.toUpperCase() && i.id !== editingItem?.id
     );
     if (dupName) {
       window.alert(`Nama "${name}" sudah ada (kode ${dupName.code}). Gunakan nama lain.`);
@@ -961,7 +962,7 @@ export default function ItemsAndServices() {
       const ketRaw = idxKet >= 0 ? getByIdx(idxKet) : '';
 
       const code = codeRaw.toUpperCase().trim();
-      const name = nameRaw.toUpperCase().trim();
+      const name = formatItemName(nameRaw, data.settings);
       const kategori = kategoriRaw.trim();
       const merek = merekRaw.trim();
       const satuan = satuanRaw.toUpperCase() || 'PCS';
@@ -996,8 +997,8 @@ export default function ItemsAndServices() {
       }
 
       // Nama barang/jasa wajib unik
-      if (name && data.items.some(x => x.name.trim().toUpperCase() === name)) {
-        const existing = data.items.find(x => x.name.trim().toUpperCase() === name);
+      if (name && data.items.some(x => x.name.trim().toUpperCase() === name.toUpperCase())) {
+        const existing = data.items.find(x => x.name.trim().toUpperCase() === name.toUpperCase());
         rowErrs.push(`Baris ${rowIdx + 2}: nama "${name}" sudah ada di sistem (kode ${existing?.code})`);
       }
       if (name && preview.some(x => x.name === name)) {
@@ -1514,7 +1515,7 @@ export default function ItemsAndServices() {
                     <h4 className="mb-3 border-b border-slate-300 pb-2 text-lg font-medium text-blue-600">Informasi Barang &amp; Jasa</h4>
                     <div className="grid grid-cols-[150px_minmax(0,1fr)] items-center gap-x-4 gap-y-3 text-sm">
                       <label>Nama Barang <span className="text-red-600">*</span></label>
-                      <input autoFocus required value={itemForm.name} onChange={(e) => setItemForm({ ...itemForm, name: e.target.value })} className="h-9 rounded border border-slate-300 bg-white px-3  outline-none focus:border-blue-500 focus:shadow-[0_0_5px_rgba(59,130,246,.45)]" />
+                      <input autoFocus required value={itemForm.name} onChange={(e) => setItemForm({ ...itemForm, name: e.target.value })} className={`h-9 rounded border border-slate-300 bg-white px-3 ${isItemNameUpper(data.settings) ? "uppercase" : ""} outline-none focus:border-blue-500 focus:shadow-[0_0_5px_rgba(59,130,246,.45)]`} />
                       <label>Kategori Barang <span className="text-red-600">*</span></label>
                       <select required value={itemForm.categoryId} onChange={(e) => setItemForm({ ...itemForm, categoryId: e.target.value })} className="h-9 rounded border border-slate-300 bg-white px-2 outline-none focus:border-blue-500">
                         <option value="">Pilih kategori</option>
@@ -1680,7 +1681,7 @@ export default function ItemsAndServices() {
                 </div>
                 <div className="md:col-span-2">
                   <label className="mb-1 block text-sm font-medium text-gray-700">Nama Barang/Jasa *</label>
-                  <input required value={itemForm.name} onChange={(e) => setItemForm({ ...itemForm, name: e.target.value })} className="w-full rounded-lg border border-gray-300 px-4 py-2.5  outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500" />
+                  <input required value={itemForm.name} onChange={(e) => setItemForm({ ...itemForm, name: e.target.value })} className={`w-full rounded-lg border border-gray-300 px-4 py-2.5 ${isItemNameUpper(data.settings) ? "uppercase" : ""} outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500`} />
                 </div>
                 <div className="md:col-span-2">
                   <label className="mb-1 block text-sm font-medium text-gray-700">Deskripsi Nota</label>
