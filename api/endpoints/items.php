@@ -606,16 +606,25 @@ switch ($method) {
                 throw new DomainException('Item dengan keputusan kecocokan terverifikasi hanya dapat dihapus oleh Owner atau Administrator',403);
             }
 
+            // Sebutkan dokumen yang memakai barang ini. Baris tanpa dokumen induk tidak menghalangi penghapusan.
+            // COLLATE menjaga JOIN pada database lama yang kolasi tabelnya berbeda.
             $references = [
-                'work_order_services' => 'item_id', 'sales_invoice_items' => 'item_id',
-                'goods_receipt_items' => 'item_id', 'purchase_invoice_items' => 'item_id',
-                'item_group_members' => 'member_item_id',
+                'Order Kerja' => ['work_order_services', 'item_id', 'work_orders', 'wo_id', 'wo_number'],
+                'Faktur Penjualan' => ['sales_invoice_items', 'item_id', 'sales_invoices', 'invoice_id', 'invoice_number'],
+                'Penerimaan Barang' => ['goods_receipt_items', 'item_id', 'goods_receipts', 'receipt_id', 'receipt_number'],
+                'Faktur Pembelian' => ['purchase_invoice_items', 'item_id', 'purchase_invoices', 'invoice_id', 'invoice_number'],
+                'Paket' => ['item_group_members', 'member_item_id', 'items', 'group_item_id', 'code'],
             ];
-            foreach ($references as $table => $column) {
-                $check = $pdo->prepare("SELECT COUNT(*) FROM {$table} WHERE {$column}=?");
+            $usedIn = [];
+            foreach ($references as $label => [$table, $column, $parent, $parentKey, $numberColumn]) {
+                $check = $pdo->prepare("SELECT DISTINCT p.{$numberColumn} FROM {$table} c JOIN {$parent} p ON p.id COLLATE utf8mb4_unicode_ci=c.{$parentKey} COLLATE utf8mb4_unicode_ci WHERE c.{$column}=? ORDER BY p.{$numberColumn}");
                 $check->execute([$id]);
-                if ((int)$check->fetchColumn() > 0) throw new DomainException('Barang/jasa sudah dipakai. Nonaktifkan agar histori transaksi tetap utuh.',409);
+                $numbers = $check->fetchAll(PDO::FETCH_COLUMN);
+                if (!$numbers) continue;
+                $more = count($numbers) - 5;
+                $usedIn[] = $label . ' ' . implode(', ', array_slice($numbers, 0, 5)) . ($more > 0 ? " (+{$more} lainnya)" : '');
             }
+            if ($usedIn) throw new DomainException('Barang/jasa sudah dipakai di: ' . implode('; ', $usedIn) . '. Nonaktifkan agar histori transaksi tetap utuh.',409);
             $pdo->prepare("DELETE FROM item_vehicle_compatibilities WHERE item_id=?")->execute([$id]);
             $pdo->prepare("DELETE FROM item_vehicle_brands WHERE item_id=?")->execute([$id]);
             $pdo->prepare("DELETE FROM items WHERE id=?")->execute([$id]);

@@ -54,7 +54,7 @@ test('DELETE barang mengunci item dan memeriksa keputusan tepercaya dalam satu t
   const begin = deleteBlock.indexOf('$pdo->beginTransaction()');
   const lock = deleteBlock.indexOf('SELECT id FROM items WHERE id=? FOR UPDATE');
   const protectedCheck = deleteBlock.indexOf('$deleteProtectedFitmentCount');
-  const referenceCheck = deleteBlock.indexOf("'work_order_services' => 'item_id'");
+  const referenceCheck = deleteBlock.indexOf("['work_order_services', 'item_id'");
   const deletion = deleteBlock.indexOf('DELETE FROM item_vehicle_compatibilities WHERE item_id=?');
   const commit = deleteBlock.indexOf('$pdo->commit()');
   assert.ok(begin >= 0 && begin < lock);
