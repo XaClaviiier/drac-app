@@ -746,7 +746,7 @@ export default function VehicleRegister() {
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">Varian <span className="text-xs font-normal text-gray-400">(opsional)</span></label>
-                    <input value={formData.variant} maxLength={100} onChange={event=>setFormData({...formData,variant:event.target.value.toUpperCase()})} placeholder="Contoh: RS" className="w-full rounded-lg border border-gray-300 px-4 py-2.5 uppercase" />
+                    <input value={formData.variant} maxLength={100} onChange={event=>setFormData({...formData,variant:event.target.value})} placeholder="Contoh: RS" className="w-full rounded-lg border border-gray-300 px-4 py-2.5 " />
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">Transmisi <span className="text-xs font-normal text-gray-400">(opsional)</span></label>

@@ -65,7 +65,7 @@ export default function QuickAddItemDialog({ form, onChange, categories, onClose
             autoFocus
             type="text"
             value={form.name}
-            onChange={event => onChange({ ...form, name: event.target.value.toUpperCase() })}
+            onChange={event => onChange({ ...form, name: event.target.value })}
             placeholder="Mis: ISI FREON R134A"
             className="w-full rounded-lg border border-gray-300 px-3 py-2 uppercase outline-none focus:border-green-500 focus:ring-2 focus:ring-green-500"
           />

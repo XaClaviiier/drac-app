@@ -1514,7 +1514,7 @@ export default function ItemsAndServices() {
                     <h4 className="mb-3 border-b border-slate-300 pb-2 text-lg font-medium text-blue-600">Informasi Barang &amp; Jasa</h4>
                     <div className="grid grid-cols-[150px_minmax(0,1fr)] items-center gap-x-4 gap-y-3 text-sm">
                       <label>Nama Barang <span className="text-red-600">*</span></label>
-                      <input autoFocus required value={itemForm.name} onChange={(e) => setItemForm({ ...itemForm, name: e.target.value.toUpperCase() })} className="h-9 rounded border border-slate-300 bg-white px-3 uppercase outline-none focus:border-blue-500 focus:shadow-[0_0_5px_rgba(59,130,246,.45)]" />
+                      <input autoFocus required value={itemForm.name} onChange={(e) => setItemForm({ ...itemForm, name: e.target.value })} className="h-9 rounded border border-slate-300 bg-white px-3  outline-none focus:border-blue-500 focus:shadow-[0_0_5px_rgba(59,130,246,.45)]" />
                       <label>Kategori Barang <span className="text-red-600">*</span></label>
                       <select required value={itemForm.categoryId} onChange={(e) => setItemForm({ ...itemForm, categoryId: e.target.value })} className="h-9 rounded border border-slate-300 bg-white px-2 outline-none focus:border-blue-500">
                         <option value="">Pilih kategori</option>
@@ -1680,7 +1680,7 @@ export default function ItemsAndServices() {
                 </div>
                 <div className="md:col-span-2">
                   <label className="mb-1 block text-sm font-medium text-gray-700">Nama Barang/Jasa *</label>
-                  <input required value={itemForm.name} onChange={(e) => setItemForm({ ...itemForm, name: e.target.value.toUpperCase() })} className="w-full rounded-lg border border-gray-300 px-4 py-2.5 uppercase outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500" />
+                  <input required value={itemForm.name} onChange={(e) => setItemForm({ ...itemForm, name: e.target.value })} className="w-full rounded-lg border border-gray-300 px-4 py-2.5  outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500" />
                 </div>
                 <div className="md:col-span-2">
                   <label className="mb-1 block text-sm font-medium text-gray-700">Deskripsi Nota</label>
@@ -1706,7 +1706,7 @@ export default function ItemsAndServices() {
                 </div>
                 {itemForm.type !== 'Jasa' && itemForm.type !== 'Group' && <div>
                   <label className="mb-1 block text-sm font-medium text-gray-700">Merek Produk (opsional)</label>
-                  <input value={itemForm.brand} onChange={(e) => setItemForm({ ...itemForm, brand: e.target.value.toUpperCase() })} className="w-full rounded-lg border border-gray-300 px-4 py-2.5 uppercase outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500" />
+                  <input value={itemForm.brand} onChange={(e) => setItemForm({ ...itemForm, brand: e.target.value })} className="w-full rounded-lg border border-gray-300 px-4 py-2.5  outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500" />
                 </div>}
                 <div>
                   <label className="mb-1 block text-sm font-medium text-gray-700">Satuan *</label>
