@@ -100,7 +100,7 @@ export default function StockCardReport() {
       <InventoryListToolbar name="Kartu Stok" from={dateFrom} to={dateTo} onFrom={value => { setDateFrom(value); if (!value) setDateTo(''); }} onTo={setDateTo}
         search={search} onSearch={value => changeFilter('search', value)} placeholder="Cari nomor, keterangan, gudang…" count={busy ? '—' : rows.length}
         primaryFilters={<div className="stock-card-primary-filters">
-          <SearchableMultiSelect label="Barang" allLabel="Pilih barang…" values={itemId ? [itemId] : []} options={options?.items.map(item => item.id) || []}
+          <SearchableMultiSelect key={itemId} label="Barang" allLabel="Pilih barang…" values={itemId ? [itemId] : []} options={options?.items.map(item => item.id) || []}
             optionLabel={itemLabel} onChange={values => changeFilter('itemId', values[values.length - 1] || '')}/>
           {!singleWarehouse && <label className="stock-card-warehouse-filter"><span className="sr-only">Gudang</span>
             <select aria-label="Gudang kartu stok" value={warehouseParam} onChange={event => changeFilter('warehouseId', event.target.value)}>
