@@ -20,3 +20,7 @@
 .searchable-multi-box.is-checked { border-color:#2563eb; background:#2563eb; }
 .searchable-multi-empty { padding:8px 10px; font-size:12px; color:#64748b; }
 @media (max-width:640px) { .searchable-multi { flex-basis:auto; width:100%; min-width:0; } }
+
+/* Satu baris di toolbar: chip menyusut, kotak cari tetap sejajar. */
+.searchable-multi-inline .searchable-multi-field { flex-wrap:nowrap; }
+.searchable-multi-inline .searchable-multi-chip { flex:0 1 auto; min-width:0; }

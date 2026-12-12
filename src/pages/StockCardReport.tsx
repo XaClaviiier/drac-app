@@ -94,23 +94,19 @@ export default function StockCardReport() {
   }, { replace: true });
   const busy = loading || (!options && !optionsError);
 
-  return <div className="app-module-page inventory-list-page inventory-report stock-movement-report">
+  return <div className="app-module-page inventory-list-page inventory-report stock-movement-report stock-card-report">
     <DocumentTabBar label="Tab Kartu Stok" activeKey="list"><button type="button" aria-current="page" className="app-child-list-tab" aria-label="Kartu stok" title="Kartu stok"><List size={19}/></button></DocumentTabBar>
     <div className="app-fill-stack">
       <InventoryListToolbar name="Kartu Stok" from={dateFrom} to={dateTo} onFrom={value => { setDateFrom(value); if (!value) setDateTo(''); }} onTo={setDateTo}
         search={search} onSearch={value => changeFilter('search', value)} placeholder="Cari nomor, keterangan, gudang…" count={busy ? '—' : rows.length}
-        primaryFilters={<div className="stock-card-primary-filters">
-          <SearchableMultiSelect key={itemId} label="Barang" allLabel="Pilih barang…" values={itemId ? [itemId] : []} options={options?.items.map(item => item.id) || []}
-            optionLabel={itemLabel} onChange={values => changeFilter('itemId', values[values.length - 1] || '')}/>
-          {!singleWarehouse && <label className="stock-card-warehouse-filter"><span className="sr-only">Gudang</span>
-            <select aria-label="Gudang kartu stok" value={warehouseParam} onChange={event => changeFilter('warehouseId', event.target.value)}>
-              <option value="">Semua Gudang</option>{options?.warehouses.map(warehouse => <option key={warehouse.id} value={warehouse.id}>{warehouse.branchName} · {warehouse.name}</option>)}
-            </select></label>}
-        </div>}
-        filterCount={[direction !== 'ALL', Boolean(search.trim())].filter(Boolean).length} clearFilters={clearFilters} applyLabel="Tutup" onApply={() => undefined}
-        filters={<label>Arah<select aria-label="Arah kartu stok" value={direction} onChange={event => changeFilter('direction', event.target.value)}>{stockCardDirections.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>}
-        actions={<><Link className="stock-movement-tool-button" to="/reports" title="Daftar laporan" aria-label="Daftar laporan"><List size={18}/></Link>
-          <button type="button" className="stock-movement-tool-button" aria-label="Perbarui kartu stok" title="Perbarui kartu stok" onClick={() => setRefresh(value => value + 1)} disabled={loading}><RefreshCw size={18}/></button></>}
+        filterCount={[Boolean(warehouseParam), direction !== 'ALL'].filter(Boolean).length} clearFilters={clearFilters} applyLabel="Tutup" onApply={() => undefined}
+        filters={<>{!singleWarehouse && <label>Gudang<select aria-label="Gudang kartu stok" value={warehouseParam} onChange={event => changeFilter('warehouseId', event.target.value)}>
+            <option value="">Semua Gudang</option>{options?.warehouses.map(warehouse => <option key={warehouse.id} value={warehouse.id}>{warehouse.branchName} · {warehouse.name}</option>)}
+          </select></label>}
+          <label>Arah<select aria-label="Arah kartu stok" value={direction} onChange={event => changeFilter('direction', event.target.value)}>{stockCardDirections.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label></>}
+        actions={<><button type="button" className="stock-movement-tool-button" aria-label="Perbarui kartu stok" title="Perbarui kartu stok" onClick={() => setRefresh(value => value + 1)} disabled={loading}><RefreshCw size={18}/></button>
+          <div className="stock-card-item-picker searchable-multi-inline"><SearchableMultiSelect key={itemId} label="Barang" allLabel="Pilih barang…" values={itemId ? [itemId] : []} options={options?.items.map(item => item.id) || []}
+            optionLabel={itemLabel} onChange={values => changeFilter('itemId', values[values.length - 1] || '')}/></div></>}
         tools={<><button type="button" className="stock-movement-tool-button" aria-label="Cetak kartu stok" title="Cetak kartu stok" onClick={printReport} disabled={!report}><Printer size={18}/></button>
           <button type="button" className="stock-movement-tool-button" aria-label="Unduh CSV kartu stok" title="Unduh CSV kartu stok" onClick={() => report && downloadReportCsv(`kartu-stok-${report.item.code}.csv`, stockCardCsv(report, rows))} disabled={!report}><Download size={18}/></button></>}/>
       {report && <p className="stock-card-subtitle">{report.item.code} · {report.item.name} · {stockCardWarehouseLabel(report)} · Satuan: {report.item.unit}</p>}
