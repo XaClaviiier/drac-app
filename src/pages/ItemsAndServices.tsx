@@ -17,6 +17,7 @@ import IndonesianDateInput from '../components/IndonesianDateInput';
 import { useAccurateDocumentCanvas } from '../lib/useAccurateDocumentCanvas';
 import { InventoryColumnHeader, InventoryListToolbar, useInventoryPage } from '../components/InventoryList';
 import SearchableMultiSelect from '../components/SearchableMultiSelect';
+import { itemVehicleBrandIds } from '../lib/itemVehicleBrands';
 import ItemFitmentSummary from '../components/ItemFitmentSummary';
 import VehicleCompatibilityPicker, { type VehicleCatalogBrandOption } from '../components/VehicleCompatibilityPicker';
 import ItemSubstituteTable from '../components/ItemSubstituteTable';
@@ -152,8 +153,6 @@ export default function ItemsAndServices() {
   const [movementError, setMovementError] = useState('');
   const [showCategoryModal, setShowCategoryModal] = useState(false);
   const [showBrandModal, setShowBrandModal] = useState(false);
-  const [showVehicleBrandModal, setShowVehicleBrandModal] = useState(false);
-  const [newVehicleBrand,setNewVehicleBrand]=useState('');
   const [showImportModal, setShowImportModal] = useState(false);
   const [importPreview, setImportPreview] = useState<any[]>([]);
   const [importErrors, setImportErrors] = useState<string[]>([]);
@@ -166,8 +165,6 @@ export default function ItemsAndServices() {
   const [usageRows, setUsageRows] = useState<UsageRow[]>([]);
   const [vehicleBrands,setVehicleBrands]=useState<Array<{id:string;name:string;itemCode?:string;isActive:boolean}>>([]);
   const [vehicleCatalog,setVehicleCatalog]=useState<VehicleCatalogBrandOption[]>([]);
-  const [vehicleBrandPickerOpen,setVehicleBrandPickerOpen]=useState(false);
-  const [vehicleBrandQuery,setVehicleBrandQuery]=useState('');
   useEffect(()=>{api.get<any>('vehicle-catalog').then(res=>{const brands=res.data?.brands||[];setVehicleBrands(brands);setVehicleCatalog(brands);}).catch(()=>{setVehicleBrands([]);setVehicleCatalog([]);});},[]);
   type ItemBrandMaster={id:string;code:string;name:string;description:string;isActive:boolean;sortOrder?:number;usageCount?:number};
   const [itemBrands,setItemBrands]=useState<ItemBrandMaster[]>([]);
@@ -351,10 +348,11 @@ export default function ItemsAndServices() {
     });
   }, [data.items, editingItem, memberSearch]);
 
+  const derivedVehicleBrandIds = itemVehicleBrandIds(itemForm.vehicleCompatibilities, vehicleBrands, itemForm.vehicleBrandIds);
   const nextItemCode = (categoryId = itemForm.categoryId) => {
     const category = data.itemCategories.find(item => item.id === categoryId);
     const categoryCode = twoDigitSegment(category?.code || category?.name || '', '00');
-    const selectedBrand=vehicleBrands.find(brand=>brand.id===itemForm.vehicleBrandId)||vehicleBrands.find(brand=>brand.name.toLowerCase()==='universal');
+    const selectedBrand=vehicleBrands.find(brand=>brand.id===derivedVehicleBrandIds[0])||vehicleBrands.find(brand=>brand.name.toLowerCase()==='universal');
     const prefix = `${categoryCode}${(selectedBrand?.itemCode||'01').padStart(2,'0')}`;
     const maxSequence = data.items.reduce((max, item) => {
       const match = item.code.toUpperCase().match(new RegExp(`^${prefix}-(\\d{4})$`));
@@ -584,8 +582,9 @@ export default function ItemsAndServices() {
       return;
     }
     const universalVehicleBrandId = vehicleBrands.find(brand => brand.name.trim().toLowerCase() === 'universal')?.id || '';
-    const effectiveVehicleBrandIds = itemForm.vehicleBrandIds.length
-      ? itemForm.vehicleBrandIds
+    const ownVehicleBrandIds = itemForm.type === 'Jasa' || isGroup ? itemForm.vehicleBrandIds : derivedVehicleBrandIds;
+    const effectiveVehicleBrandIds = ownVehicleBrandIds.length
+      ? ownVehicleBrandIds
       : (itemForm.type !== 'Jasa' && !isGroup && universalVehicleBrandId ? [universalVehicleBrandId] : []);
     const payload: Item = {
       id: editingItem?.id || Date.now().toString(),
@@ -1271,10 +1270,6 @@ export default function ItemsAndServices() {
 
   const saveItemBrand=async(e:React.FormEvent)=>{e.preventDefault();const payload={...brandForm,code:brandForm.code.trim().toUpperCase(),name:brandForm.name.trim().toUpperCase()};if(!payload.name)return window.alert('Nama merek wajib diisi');if(payload.id&&!hasPermission('item:edit'))return window.alert('Anda tidak memiliki izin mengubah merek barang');if(!payload.id&&!hasPermission('item:create'))return window.alert('Anda tidak memiliki izin menambah merek barang');const result=payload.id?await api.update('item-brands',payload.id,payload):await api.create('item-brands',{...payload,id:`IB-${Date.now()}`});if(!result.success)return window.alert(result.message||'Merek gagal disimpan');setBrandForm({id:'',code:'',name:'',description:'',isActive:true});await loadItemBrands();};
   const removeItemBrand=async(brand:ItemBrandMaster)=>{if(!hasPermission('item:delete'))return window.alert('Anda tidak memiliki izin menghapus merek barang');if(!await askAccurateConfirmation({title:'Konfirmasi Penghapusan',message:`Hapus merek ${brand.name}?`,confirmLabel:'Hapus',destructive:true}))return;const result=await api.remove('item-brands',brand.id);if(!result.success)return window.alert(result.message||'Merek gagal dihapus');await loadItemBrands();};
-  const reloadVehicleBrands=async()=>{const result=await api.get<any>('vehicle-catalog');setVehicleBrands(result.data?.brands||[]);};
-  const addVehicleBrand=async(e:React.FormEvent)=>{e.preventDefault();if(!newVehicleBrand.trim())return;const result=await api.create('vehicle-catalog',{entity:'brand',name:newVehicleBrand.trim()});if(!result.success)return window.alert(result.message||'Merek kendaraan gagal ditambahkan');setNewVehicleBrand('');await reloadVehicleBrands();};
-  const editVehicleBrand=async(brand:{id:string;name:string;isActive:boolean})=>{const name=window.prompt('Ubah nama merek kendaraan:',brand.name)?.trim();if(!name||name===brand.name)return;const result=await api.update('vehicle-catalog',brand.id,{entity:'brand',name,isActive:brand.isActive});if(!result.success)return window.alert(result.message||'Merek kendaraan gagal diperbarui');await reloadVehicleBrands();await refreshData();};
-  const toggleVehicleBrand=async(brand:{id:string;name:string;isActive:boolean})=>{const result=await api.update('vehicle-catalog',brand.id,{entity:'brand',name:brand.name,isActive:!brand.isActive});if(!result.success)return window.alert(result.message||'Status merek gagal diperbarui');await reloadVehicleBrands();};
 
   useEffect(() => {
     if (showItemModal && itemFormTab === 'movement' && editingItem) void loadItemMovements();
@@ -1546,8 +1541,6 @@ export default function ItemsAndServices() {
                       <select disabled={itemTypeLocked} value={itemForm.type} onChange={(e) => handleItemTypeChange(e.target.value as ItemType)} className="h-9 rounded border border-slate-300 bg-white px-2 disabled:bg-slate-100">
                         {allItemTypes.map((type) => <option key={type} value={type}>{type}</option>)}
                       </select>
-                      <label>Merek Kendaraan <small className="block font-normal text-slate-500">Opsional, bisa pilih lebih dari satu</small></label>
-                      <div className="flex gap-2"><div className="relative min-w-0 flex-1"><div className="flex min-h-9 flex-wrap items-center gap-1 rounded border border-slate-300 bg-white px-2 py-1 pr-10">{itemForm.vehicleBrandIds.map((brandId,index)=>{const selected=vehicleBrands.find(row=>row.id===brandId);return selected?<span key={brandId} title={index===0?'Merek utama untuk kode barang':'Merek kendaraan tambahan'} className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-xs ${index===0?'border-blue-300 bg-blue-50 text-blue-800':'border-slate-300 bg-slate-50 text-slate-700'}`}><span>{selected.name}</span><button type="button" aria-label={`Hapus ${selected.name}`} onClick={()=>setItemForm(current=>{const ids=current.vehicleBrandIds.filter(id=>id!==brandId);return {...current,vehicleBrandIds:ids,vehicleBrandId:ids[0]||''};})} className="font-bold text-slate-500 hover:text-red-600">×</button></span>:null;})}{!itemForm.vehicleBrandIds.length&&<span className="text-xs text-slate-400">Cari/Pilih Merek Kendaraan...</span>}<button type="button" onClick={()=>setVehicleBrandPickerOpen(open=>!open)} title="Cari merek kendaraan" className="absolute right-1 top-1 flex h-7 w-8 items-center justify-center text-slate-700"><Search className="h-4 w-4"/></button></div>{vehicleBrandPickerOpen&&<div className="absolute left-0 right-0 top-full z-40 mt-1 rounded border border-slate-300 bg-white p-2 shadow-xl"><input autoFocus value={vehicleBrandQuery} onChange={event=>setVehicleBrandQuery(event.target.value)} placeholder="Ketik nama merek..." className="mb-2 h-8 w-full rounded border border-slate-300 px-2 text-sm"/><div className="max-h-44 overflow-y-auto">{vehicleBrands.filter(row=>row.isActive&&!itemForm.vehicleBrandIds.includes(row.id)&&row.name.toLowerCase().includes(vehicleBrandQuery.trim().toLowerCase())).map(row=><button key={row.id} type="button" onClick={()=>{setItemForm(current=>{const ids=[...current.vehicleBrandIds,row.id];return {...current,vehicleBrandIds:ids,vehicleBrandId:ids[0]||''};});setVehicleBrandQuery('');}} className="block w-full rounded px-3 py-2 text-left text-sm hover:bg-blue-50">{row.name}</button>)}{!vehicleBrands.some(row=>row.isActive&&!itemForm.vehicleBrandIds.includes(row.id)&&row.name.toLowerCase().includes(vehicleBrandQuery.trim().toLowerCase()))&&<p className="px-3 py-4 text-center text-xs text-slate-400">Tidak ada merek lain.</p>}</div><button type="button" onClick={()=>{setVehicleBrandPickerOpen(false);setVehicleBrandQuery('');}} className="mt-2 w-full border-t pt-2 text-xs text-slate-600">Tutup</button></div>}</div><button type="button" onClick={()=>setShowVehicleBrandModal(true)} title="Kelola merek kendaraan" aria-label="Kelola merek kendaraan" className="flex h-9 w-10 items-center justify-center rounded border border-blue-500 text-blue-700"><Edit className="h-4 w-4"/></button></div>
                       <label>Merek Barang</label>
                       <div className="flex gap-2"><select disabled={itemForm.type==='Jasa'||itemForm.type==='Group'} value={itemForm.itemBrandId} onChange={e=>{const selected=itemBrands.find(row=>row.id===e.target.value);setItemForm({...itemForm,itemBrandId:e.target.value,brand:selected?.name||''});}} className="h-9 min-w-0 flex-1 rounded border border-slate-300 bg-white px-2 disabled:bg-slate-100"><option value="">Tanpa merek</option>{itemBrands.filter(row=>row.isActive||row.id===itemForm.itemBrandId).map(row=><option key={row.id} value={row.id}>{row.code} - {row.name} ({row.usageCount||0})</option>)}</select><button type="button" onClick={()=>setShowBrandModal(true)} title="Kelola merek barang" aria-label="Kelola merek barang" className="flex h-9 w-10 items-center justify-center rounded border border-blue-500 text-blue-700"><Edit className="h-4 w-4"/></button></div>
                       <label>Kode Barang <span className="text-red-600">*</span></label>
@@ -1914,7 +1907,6 @@ export default function ItemsAndServices() {
         </div>
       )}
 
-      {showVehicleBrandModal&&<div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 p-4"><div className="w-full max-w-2xl overflow-hidden rounded-xl bg-white shadow-2xl"><header className="flex items-center justify-between border-b px-5 py-4"><div><h3 className="text-lg font-bold">Master Merek Kendaraan</h3><p className="text-sm text-slate-500">Kode digunakan sebagai bagian kode barang otomatis.</p></div><button type="button" onClick={()=>setShowVehicleBrandModal(false)}><X/></button></header><form onSubmit={addVehicleBrand} className="flex gap-2 border-b bg-slate-50 p-4"><input value={newVehicleBrand} onChange={e=>setNewVehicleBrand(e.target.value)} placeholder="Nama merek kendaraan baru" className="min-w-0 flex-1 rounded border px-3 py-2 uppercase"/><button className="rounded bg-blue-600 px-5 py-2 font-semibold text-white">Tambah</button></form><div className="app-table-scroll max-h-[52vh] overflow-y-auto"><table className="w-full text-sm"><thead className="sticky top-0 bg-slate-600 text-white"><tr><th className="p-3 text-left">Kode</th><th className="text-left">Merek Kendaraan</th><th>Status</th><th>Aksi</th></tr></thead><tbody>{vehicleBrands.map(row=><tr key={row.id} className="border-b"><td className="p-3 font-mono">{row.itemCode||'--'}</td><td>{row.name}</td><td className="text-center"><button type="button" onClick={()=>void toggleVehicleBrand(row)} className={`rounded-full px-2 py-0.5 text-xs ${row.isActive?'bg-emerald-100 text-emerald-700':'bg-slate-200 text-slate-600'}`}>{row.isActive?'Aktif':'Nonaktif'}</button></td><td className="text-center"><button type="button" onClick={()=>void editVehicleBrand(row)} title="Edit merek kendaraan" className="p-2 text-blue-600"><Edit className="h-4 w-4"/></button></td></tr>)}</tbody></table></div><footer className="flex justify-end border-t p-4"><button type="button" onClick={()=>setShowVehicleBrandModal(false)} className="rounded border px-5 py-2">Tutup</button></footer></div></div>}
 
       {showBrandModal && (
         <div data-item-brand-master-modal className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="item-brand-master-title">
