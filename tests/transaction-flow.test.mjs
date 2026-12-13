@@ -135,7 +135,7 @@ test('pencarian barang mendukung filter stok cabang dan mengecualikan jasa', () 
   const rules = source('src/lib/itemSearchRules.ts');
   assert.match(page, /parseItemStockSearch\(search\)/);
   assert.match(page, /item\.type === 'Persediaan'/);
-  assert.match(page, /matchesStockSearch\(displayStock\(item\)/);
+  assert.match(page, /matchesStockSearch\(warehouseId \? quantityAt\(item, warehouseId\) : displayStock\(item\)/);
   assert.match(rules, /stok\\s\*/);
   assert.match(rules, /normalized\.match/);
   assert.match(rules, /operator === '!='/);

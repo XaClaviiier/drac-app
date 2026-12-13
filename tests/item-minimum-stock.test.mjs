@@ -35,7 +35,7 @@ test('services, groups and noninventory items never receive a low stock warning'
 
 test('new and existing users see barcode and minimum next to their related columns', () => {
   assert.deepEqual(restoreItemColumns(null), defaultItemColumns);
-  const legacy = ['code', 'name', 'stock', 'unit', 'category', 'brand', 'warehouse'];
+  const legacy = ['code', 'name', 'stock', 'unit', 'category', 'brand'];
   assert.deepEqual(restoreItemColumns(legacy, true), defaultItemColumns);
   const custom = ['name', 'stock', 'code', 'price', 'actions'];
   assert.deepEqual(restoreItemColumns(custom, true), ['name', 'stock', 'minimumStock', 'code', 'barcode', 'price', 'actions']);

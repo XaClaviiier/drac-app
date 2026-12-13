@@ -72,9 +72,10 @@
   .inventory-list-toolbar,.inventory-list-pagination { display:none!important; }
 }
 @media (max-width:640px) { .inventory-list-toolbar .stock-movement-action-left { flex-wrap:wrap; } }
-/* Kotak cari di kiri mengisi sisa baris; jumlah record tetap di ujung kanan. */
+/* Kotak cari di kiri: sedikit lebih lebar dari kotak cari daftar lain. */
 .inventory-list-toolbar .stock-movement-action-left.has-inline-search { flex:1; min-width:0; }
-.inventory-list-toolbar .has-inline-search .stock-movement-quick-search { flex:1 1 160px; width:auto; max-width:none; min-width:0; }
+.inventory-list-toolbar .has-inline-search .stock-movement-quick-search { flex:0 1 clamp(200px,21vw,360px); width:auto; max-width:none; min-width:0; }
+@media (max-width:640px) { .inventory-list-toolbar .has-inline-search .stock-movement-quick-search { flex:1; } }
 /* Jumlah record menyatu di ujung kanan kotak cari, seperti imbuhan "Rp" abu-abu. */
 .inventory-list-toolbar .has-inline-search .stock-movement-quick-search input { padding-right:76px; }
 .inventory-list-toolbar .has-inline-search .stock-movement-record-count { position:absolute; top:1px; right:1px; bottom:1px; height:auto; min-width:64px; margin:0; padding:0 10px; border:0; border-left:1px solid #cbd5e1; border-radius:0 3px 3px 0; background:#f1f5f9; }

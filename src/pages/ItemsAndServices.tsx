@@ -190,9 +190,9 @@ export default function ItemsAndServices() {
       // Sejak v4 kolom Aksi tersembunyi secara default; pilihan lama dibawa tanpa kolom itu.
       const userKey = currentUser?.id || currentUser?.username || 'default';
       const previous = localStorage.getItem(`dokterac_item_columns_accurate_v3_${userKey}`);
-      if (previous) return restoreItemColumns(JSON.parse(previous)).filter(column => column !== 'actions').concat('warehouse');
+      if (previous) return restoreItemColumns(JSON.parse(previous)).filter(column => column !== 'actions');
       const legacy = localStorage.getItem(`dokterac_item_columns_accurate_v2_${userKey}`);
-      if (legacy) return restoreItemColumns(JSON.parse(legacy), true).filter(column => column !== 'actions').concat('warehouse');
+      if (legacy) return restoreItemColumns(JSON.parse(legacy), true).filter(column => column !== 'actions');
     } catch { /* gunakan default */ }
     return defaultItemColumns;
   });
@@ -207,14 +207,30 @@ export default function ItemsAndServices() {
     return defaultItemColumnWidths;
   });
 
+  // Kolom KTS per gudang tampil secara default; yang disimpan hanya yang disembunyikan.
+  const stockWarehouses = data.warehouses.filter(warehouse => warehouse.isActive && !warehouse.isSystem);
+  const hiddenWarehouseKey = `${columnStorageKey}:hidden-warehouses`;
+  const [hiddenWarehouseColumns, setHiddenWarehouseColumns] = useState<string[]>(() => {
+    try { const saved: unknown = JSON.parse(localStorage.getItem(hiddenWarehouseKey) || '[]'); return Array.isArray(saved) ? saved.map(String) : []; } catch { return []; }
+  });
+  const warehouseColumns = stockWarehouses.map(warehouse => `stock@${warehouse.id}` as ItemColumn);
+  const columnLabel = (column: ItemColumn) => {
+    if (!column.startsWith('stock@')) return itemColumnLabels[column];
+    const warehouse = stockWarehouses.find(entry => `stock@${entry.id}` === column);
+    return `KTS/${warehouse?.code || warehouse?.name || ''}`;
+  };
+
   const itemTableColumns = useMemo<ItemColumn[]>(() => {
     const columns = visibleColumns.filter((column, index, all) => all.indexOf(column) === index);
     if (!columns.includes('name')) columns.push('name');
+    const perWarehouse = warehouseColumns.filter(column => !hiddenWarehouseColumns.includes(column));
+    const anchor = columns.indexOf('stock');
+    columns.splice(anchor >= 0 ? anchor + 1 : columns.length, 0, ...perWarehouse);
     return columns;
-  }, [visibleColumns]);
+  }, [visibleColumns, hiddenWarehouseColumns, data.warehouses]);
 
   const tableMinWidth = useMemo(
-    () => 40 + itemTableColumns.reduce((total, column) => total + columnWidths[column], 0),
+    () => 40 + itemTableColumns.reduce((total, column) => total + (columnWidths[column] ?? 100), 0),
     [itemTableColumns, columnWidths]
   );
 
@@ -222,7 +238,7 @@ export default function ItemsAndServices() {
     event.preventDefault();
     event.stopPropagation();
     const startX = event.clientX;
-    const startWidth = columnWidths[column];
+    const startWidth = columnWidths[column] ?? 100;
     document.body.style.cursor = 'col-resize';
     document.body.style.userSelect = 'none';
     const onMove = (moveEvent: MouseEvent) => {
@@ -245,6 +261,14 @@ export default function ItemsAndServices() {
 
   const setColumnVisible = (column: ItemColumn, visible: boolean) => {
     if (column === 'name') return;
+    if (column.startsWith('stock@')) {
+      setHiddenWarehouseColumns(current => {
+        const next = visible ? current.filter(item => item !== column) : [...current, column];
+        localStorage.setItem(hiddenWarehouseKey, JSON.stringify(next));
+        return next;
+      });
+      return;
+    }
     setVisibleColumns((current) => {
       const next = visible ? [...new Set([...current, column])] : current.filter((item) => item !== column);
       localStorage.setItem(columnStorageKey, JSON.stringify(next));
@@ -253,7 +277,7 @@ export default function ItemsAndServices() {
   };
 
   const resetColumnWidth = (column: ItemColumn) => {
-    const next = { ...columnWidths, [column]: defaultItemColumnWidths[column] };
+    const next = { ...columnWidths, [column]: defaultItemColumnWidths[column] ?? 100 };
     setColumnWidths(next);
     localStorage.setItem(columnWidthStorageKey, JSON.stringify(next));
   };
@@ -261,6 +285,8 @@ export default function ItemsAndServices() {
   const resetColumns = () => {
     setSortConfig({key: 'code', direction: 'asc'});
     setVisibleColumns(defaultItemColumns);
+    setHiddenWarehouseColumns([]);
+    localStorage.removeItem(hiddenWarehouseKey);
     setColumnWidths(defaultItemColumnWidths);
     localStorage.setItem(columnStorageKey, JSON.stringify(defaultItemColumns));
     localStorage.setItem(columnWidthStorageKey, JSON.stringify(defaultItemColumnWidths));
@@ -290,17 +316,10 @@ export default function ItemsAndServices() {
   );
 
   // Master barang bersifat global. Hanya saldo stok yang mengikuti cabang aktif.
-  // Gudang yang bisa dipilih: aktif dan bukan gudang sistem. Server sudah membatasi sesuai akses cabang.
-  const stockWarehouses = data.warehouses.filter(warehouse => warehouse.isActive && !warehouse.isSystem);
   const warehouseQuantity = useMemo(() => new Map(data.warehouseStocks.map(row => [`${row.warehouseId}|${row.itemId}`, row.quantity])), [data.warehouseStocks]);
   const quantityAt = (item: Item, id: string) => warehouseQuantity.get(`${id}|${item.id}`) ?? 0;
-  const displayStock = (item: Item) => warehouseId ? quantityAt(item, warehouseId) : itemStockForBranch(item, currentBranchId);
-  const warehouseLabel = (item: Item) => {
-    if (item.type !== 'Persediaan') return '—';
-    const stocked = stockWarehouses.filter(warehouse => quantityAt(item, warehouse.id) !== 0);
-    if (!stocked.length) return '—';
-    return stocked.length > 1 && stocked.length === stockWarehouses.length ? 'Semua' : stocked.map(warehouse => warehouse.name).join(', ');
-  };
+  // KTS/Stok = semua gudang; kolom stock@<id> = satu gudang.
+  const displayStock = (item: Item) => itemStockForBranch(item, currentBranchId);
   const usagePeriodSuffix = Number(usagePeriod) >= 1 ? ` (${Number(usagePeriod)}h)` : ' (total)';
   const usageByItem = useMemo(() => usageForBranch(usageRows, currentBranchId), [usageRows, currentBranchId]);
   const branchMinimum = (item: Item) => effectiveMinimum(item, currentBranchId).minimum;
@@ -308,6 +327,7 @@ export default function ItemsAndServices() {
 
   const filteredItems = useMemo(() => {
     const sortValue = (item: Item): string | number => {
+      if (sortConfig.key.startsWith('stock@')) return item.type === 'Persediaan' ? quantityAt(item, sortConfig.key.slice(6)) : -Infinity;
       switch (sortConfig.key) {
         case 'category': return item.categoryName;
         case 'stock': return item.type === 'Persediaan' ? displayStock(item) : -Infinity;
@@ -317,9 +337,8 @@ export default function ItemsAndServices() {
         case 'purchasePrice': return item.purchasePrice;
         case 'status': return item.isActive ? 'Aktif' : 'Nonaktif';
         case 'receiptDescription': return item.receiptDescription || item.name;
-        case 'warehouse': return warehouseLabel(item);
         case 'actions': return '';
-        default: return item[sortConfig.key] || '';
+        default: return item[sortConfig.key as keyof Item] as string || '';
       }
     };
     const parsedSearch = parseItemStockSearch(search);
@@ -334,7 +353,7 @@ export default function ItemsAndServices() {
       const warehouseMatch = !warehouseId || (item.type === 'Persediaan' && (selectedStocks.length > 0 || quantityAt(item, warehouseId) !== 0));
       const stockMatch = selectedStocks.length === 0 || (
         item.type === 'Persediaan'
-        && selectedStocks.some(condition => matchesStockSearch(displayStock(item), condition.operator, condition.value))
+        && selectedStocks.some(condition => matchesStockSearch(warehouseId ? quantityAt(item, warehouseId) : displayStock(item), condition.operator, condition.value))
       );
       const searchMatch =
         item.code.toLowerCase().includes(q) ||
@@ -811,7 +830,7 @@ export default function ItemsAndServices() {
       if (column === 'minimumStock') return item.type === 'Persediaan' ? branchMinimum(item) : '—';
       if (column === 'used90d') return item.type === 'Persediaan' ? (usageByItem.get(item.id)?.usedQty ?? 0) : '—';
       if (column === 'unit') return item.unit;
-      if (column === 'warehouse') return warehouseLabel(item);
+      if (column.startsWith('stock@')) return item.type === 'Persediaan' ? quantityAt(item, column.slice(6)) : '—';
       if (column === 'brand') return item.brand || '—';
       if (column === 'purchasePrice') return formatCurrency(item.purchasePrice);
       if (column === 'status') return item.isActive ? 'Aktif' : 'Nonaktif';
@@ -819,10 +838,10 @@ export default function ItemsAndServices() {
     };
     const numericColumns = new Set<ItemColumn>(['stock', 'minimumStock', 'used90d', 'purchasePrice', 'price']);
     const headers = printableColumns.map(column => (
-      `<th class="${numericColumns.has(column) ? 'numeric' : ''}">${escapeHtml(column === 'code' ? 'Kode Barang' : column === 'used90d' ? `Terjual/Terpakai${usagePeriodSuffix}` : itemColumnLabels[column])}</th>`
+      `<th class="${numericColumns.has(column) || column.startsWith('stock@') ? 'numeric' : ''}">${escapeHtml(column === 'code' ? 'Kode Barang' : column === 'used90d' ? `Terjual/Terpakai${usagePeriodSuffix}` : columnLabel(column))}</th>`
     )).join('');
     const itemRow = (item: Item) => `<tr>${printableColumns.map(column => (
-      `<td class="${numericColumns.has(column) ? 'numeric' : ''}${column === 'stock' ? isBelowBranchMinimum(item, currentBranchId, itemStockForBranch(item, currentBranchId)) ? ' stock-low' : ' stock-normal' : ''}">${escapeHtml(columnValue(item, column))}</td>`
+      `<td class="${numericColumns.has(column) || column.startsWith('stock@') ? 'numeric' : ''}${column === 'stock' ? isBelowBranchMinimum(item, currentBranchId, itemStockForBranch(item, currentBranchId)) ? ' stock-low' : ' stock-normal' : ''}">${escapeHtml(columnValue(item, column))}</td>`
     )).join('')}</tr>`;
     let rows = `<tr><td colspan="${printableColumns.length}" class="empty">Tidak ada barang/jasa yang sesuai dengan filter.</td></tr>`;
     if (filteredItems.length > 0 && printGroupByCategory) {
@@ -1435,8 +1454,8 @@ export default function ItemsAndServices() {
         </>}
         columns={<>
           <div className="lg:hidden"><label><input type="checkbox" checked={compactMobile} onChange={event => setCompactMobile(event.target.checked)}/>Tampilan ringkas di ponsel</label></div>
-          {(Object.keys(itemColumnLabels) as ItemColumn[]).map(column => <label key={column}>
-            <input type="checkbox" checked={itemTableColumns.includes(column)} disabled={column === 'name'} onChange={event => setColumnVisible(column, event.target.checked)}/>{itemColumnLabels[column]}
+          {[...(Object.keys(itemColumnLabels) as ItemColumn[]), ...warehouseColumns].map(column => <label key={column}>
+            <input type="checkbox" checked={itemTableColumns.includes(column)} disabled={column === 'name'} onChange={event => setColumnVisible(column, event.target.checked)}/>{columnLabel(column)}
           </label>)}
           <button type="button" onClick={resetColumns}>Kembalikan default</button>
         </>}/>
@@ -1461,8 +1480,8 @@ export default function ItemsAndServices() {
         <table style={{minWidth: tableMinWidth}}>
           <colgroup><col style={{width: 40}}/>{itemTableColumns.map(column => <col key={column} style={{width: columnWidths[column]}}/>)}</colgroup>
           <thead><tr><th scope="col" aria-label="Isi paket"/>
-            {itemTableColumns.map(column => <InventoryColumnHeader key={column} column={column} label={column === 'code' ? 'Kode Barang' : column === 'used90d' ? `Terjual/Terpakai${usagePeriodSuffix}` : itemColumnLabels[column]}
-              className={['price', 'purchasePrice', 'stock', 'minimumStock', 'used90d'].includes(column) ? 'numeric' : undefined}
+            {itemTableColumns.map(column => <InventoryColumnHeader key={column} column={column} label={column === 'code' ? 'Kode Barang' : column === 'used90d' ? `Terjual/Terpakai${usagePeriodSuffix}` : columnLabel(column)}
+              className={['price', 'purchasePrice', 'stock', 'minimumStock', 'used90d'].includes(column) || column.startsWith('stock@') ? 'numeric' : undefined}
               sort={sortConfig} onMove={moveColumn} onResize={beginColumnResize} onResetWidth={resetColumnWidth}
               onSort={column === 'actions' ? undefined : key => setSortConfig(current => ({key, direction: current.key === key && current.direction === 'asc' ? 'desc' : 'asc'}))}/>)}
           </tr></thead>
@@ -1487,7 +1506,7 @@ export default function ItemsAndServices() {
                       </button>}</td>
                         {itemTableColumns.map(column => {
                           const base = 'text-[13px] leading-5 text-slate-800';
-                          if (column === 'warehouse') return <td key={column} className={`${base} truncate`} title={warehouseLabel(item)}>{warehouseLabel(item)}</td>;
+                          if (column.startsWith('stock@')) return <td key={column} className={`${base} text-right tabular-nums`}>{item.type === 'Persediaan' ? quantityAt(item, column.slice(6)) : '—'}</td>;
                           if (column === 'code') return <td key={column} className={`${base} truncate font-medium`} title={item.code}>{item.code}</td>;
                           if (column === 'name') return <td key={column} className={`${base} overflow-hidden`}><div className="flex items-center gap-2"><p className="truncate font-medium text-slate-900">{item.name}</p>{!item.isActive && <span className="rounded-full bg-red-100 px-2 text-[10px] font-bold text-red-700">NONAKTIF</span>}{item.verificationStatus === 'Pending' && <span className="rounded-full bg-amber-100 px-2 text-[10px] font-bold text-amber-800">MENUNGGU VERIFIKASI</span>}{isGroup && <span className="rounded bg-purple-100 px-1.5 text-[10px] text-purple-700">{item.groupMembers!.length} item</span>}</div></td>;
                           if (column === 'receiptDescription') return <td key={column} className={`${base} truncate`} title={item.receiptDescription || item.name}>{item.receiptDescription || item.name}</td>;

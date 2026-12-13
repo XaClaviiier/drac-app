@@ -1,6 +1,6 @@
-export type ItemColumn = 'code' | 'name' | 'receiptDescription' | 'type' | 'category' | 'barcode' | 'price' | 'stock' | 'minimumStock' | 'used90d' | 'unit' | 'brand' | 'purchasePrice' | 'status' | 'warehouse' | 'actions';
+export type ItemColumn = 'code' | 'name' | 'receiptDescription' | 'type' | 'category' | 'barcode' | 'price' | 'stock' | 'minimumStock' | 'used90d' | 'unit' | 'brand' | 'purchasePrice' | 'status' | 'actions' | `stock@${string}`;
 
-export const defaultItemColumns: ItemColumn[] = ['code', 'barcode', 'name', 'stock', 'minimumStock', 'unit', 'category', 'brand', 'warehouse'];
+export const defaultItemColumns: ItemColumn[] = ['code', 'barcode', 'name', 'stock', 'minimumStock', 'unit', 'category', 'brand'];
 
 export const itemColumnLabels: Record<ItemColumn, string> = {
   code: 'Kode',
@@ -17,7 +17,6 @@ export const itemColumnLabels: Record<ItemColumn, string> = {
   brand: 'Merek',
   purchasePrice: 'Harga Beli',
   status: 'Status Aktif',
-  warehouse: 'Gudang',
   actions: 'Aksi',
 };
 
@@ -36,7 +35,6 @@ export const defaultItemColumnWidths: Record<ItemColumn, number> = {
   brand: 150,
   purchasePrice: 150,
   status: 120,
-  warehouse: 160,
   actions: 100,
 };
 
