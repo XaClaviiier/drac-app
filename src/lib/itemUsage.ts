@@ -11,9 +11,9 @@ export type UsageRow = {
 
 export type UsageSummary = { usedQty: number; avgPerWeek: number; lastUsedAt: string | null };
 
-/** Query rentang untuk inventory-reports/usage: 'all' = total keseluruhan, selain itu N hari terakhir termasuk hari ini. */
-export function usageRangeQuery(period: 'all' | '30' | '90' | '365', today = new Date()): string {
-  if (period === 'all') return 'all=1';
+/** Query rentang untuk inventory-reports/usage: N hari terakhir termasuk hari ini; kosong, 0, atau 'all' = total keseluruhan. */
+export function usageRangeQuery(period: string, today = new Date()): string {
+  if (!(Number(period) >= 1)) return 'all=1';
   const pad = (value: number) => String(value).padStart(2, '0');
   const format = (date: Date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
   const from = new Date(today);

@@ -118,20 +118,18 @@ export default function ItemsAndServices() {
   const [categoryIds, setCategoryIds] = useState<string[]>([]);
   const [filterType, setFilterType] = useState(stockCardMode ? 'Persediaan' : '');
   const [filterBrands, setFilterBrands] = useState<string[]>([]);
-  const [filterStock, setFilterStock] = useState('');
-  const [usagePeriod, setUsagePeriod] = useState<'all' | '30' | '90' | '365'>('all');
+  const [usagePeriod, setUsagePeriod] = useState('90');
   const [compactMobile, setCompactMobile] = useState(true);
   const [showPrintOptions, setShowPrintOptions] = useState(false);
   const [printOrientation, setPrintOrientation] = useState<'portrait' | 'landscape'>('landscape');
   const [printGroupByCategory, setPrintGroupByCategory] = useState(false);
-  const activeFilterCount = [filterActive !== 'all', categoryIds.length > 0, filterType, filterBrands.length > 0, filterStock, search.trim()].filter(Boolean).length;
+  const activeFilterCount = [filterActive !== 'all', categoryIds.length > 0, filterType, filterBrands.length > 0, search.trim()].filter(Boolean).length;
   const resetItemFilters = () => {
     setSearch('');
     setFilterActive('all');
     setFilterType('');
     setCategoryIds([]);
     setFilterBrands([]);
-    setFilterStock('');
   };
   const [itemListTab, setItemListTab] = useState<'list' | 'verification'>('list');
   const [mergeTargets, setMergeTargets] = useState<Record<string, string>>({});
@@ -281,7 +279,7 @@ export default function ItemsAndServices() {
 
   // Master barang bersifat global. Hanya saldo stok yang mengikuti cabang aktif.
   const displayStock = (item: Item) => itemStockForBranch(item, currentBranchId);
-  const usagePeriodSuffix = usagePeriod === 'all' ? ' (total)' : ` (${usagePeriod}h)`;
+  const usagePeriodSuffix = Number(usagePeriod) >= 1 ? ` (${Number(usagePeriod)}h)` : ' (total)';
   const usageByItem = useMemo(() => usageForBranch(usageRows, currentBranchId), [usageRows, currentBranchId]);
   const branchMinimum = (item: Item) => effectiveMinimum(item, currentBranchId).minimum;
   const stockColor = (item: Item) => isBelowBranchMinimum(item, currentBranchId, displayStock(item)) ? 'text-red-600' : 'text-black';
@@ -302,8 +300,7 @@ export default function ItemsAndServices() {
       }
     };
     const parsedSearch = parseItemStockSearch(search);
-    const parsedStockFilter = filterStock ? parseItemStockSearch(filterStock) : parsedSearch;
-    const selectedStocks = parsedStockFilter.stocks || (parsedStockFilter.stock ? [parsedStockFilter.stock] : []);
+    const selectedStocks = parsedSearch.stocks || (parsedSearch.stock ? [parsedSearch.stock] : []);
     const q = parsedSearch.text;
     return data.items.filter((item) => {
       const activeMatch = filterActive === 'all' || (filterActive === 'active' ? item.isActive : !item.isActive);
@@ -331,9 +328,9 @@ export default function ItemsAndServices() {
         : String(left).localeCompare(String(right), 'id', {numeric: true, sensitivity: 'base'});
       return sortConfig.direction === 'asc' ? result : -result;
     });
-  }, [data.items, search, filterActive, categoryIds, filterType, filterBrands, filterStock, sortConfig, currentBranchId]);
+  }, [data.items, search, filterActive, categoryIds, filterType, filterBrands, sortConfig, currentBranchId]);
 
-  const itemPage = useInventoryPage(filteredItems, JSON.stringify([currentBranchId, search, filterActive, categoryIds, filterType, filterBrands, filterStock, sortConfig]));
+  const itemPage = useInventoryPage(filteredItems, JSON.stringify([currentBranchId, search, filterActive, categoryIds, filterType, filterBrands, sortConfig]));
 
   // Items available for group picking (exclude Groups and current item)
   const pickableItems = useMemo(() => {
@@ -791,7 +788,6 @@ export default function ItemsAndServices() {
       filterBrands.length ? `Merek: ${filterBrands.join(', ')}` : '',
       categoryIds.length ? `Kategori: ${data.itemCategories.filter(category => categoryIds.includes(category.id)).map(category => category.name).join(', ')}` : '',
       filterType ? `Jenis: ${filterType}` : '',
-      filterStock ? `Stok: ${filterStock.replace(/^stok\s*/i, '')}` : '',
       search.trim() ? `Pencarian: ${search.trim()}` : '',
       printGroupByCategory ? 'Tampilan: Group per Kategori' : '',
     ].filter(Boolean);
@@ -1345,8 +1341,8 @@ export default function ItemsAndServices() {
         </div>
       </section>}
       <div className={"app-fill-stack item-master-list " + (itemListTab === 'list' ? '' : 'hidden')}>
-      <InventoryListToolbar name="Barang & Jasa" search={search} onSearch={setSearch} placeholder="Cari nama, kode, barcode, no. part, stok…"
-        searchHint="Contoh pencarian stok: stok=0, stok!=0, stok>=1. Pisahkan dengan koma untuk mencari beberapa kondisi."
+      <InventoryListToolbar name="Barang & Jasa" search={search} onSearch={setSearch} placeholder="Cari nama, kode, part… atau stok =0, <0, >1"
+        searchHint="Contoh pencarian stok: =0, <0, >1, !=0. Pisahkan dengan koma untuk mencari beberapa kondisi."
         count={filteredItems.length} filterCount={activeFilterCount} clearFilters={resetItemFilters}
         primaryFilters={<div className="item-master-primary-filters">
           <SearchableMultiSelect label="Merek" allLabel="Semua merek" values={filterBrands} options={brands} onChange={setFilterBrands}/>
@@ -1356,8 +1352,7 @@ export default function ItemsAndServices() {
         filters={<>
             <label className="item-filter-row">Status<select aria-label="Status" value={filterActive} onChange={(e) => setFilterActive(e.target.value)}><option value="all">Semua status</option><option value="active">Aktif</option><option value="inactive">Nonaktif</option></select></label>
             <label className="item-filter-row">Jenis<select aria-label="Jenis" value={filterType} onChange={event => setFilterType(event.target.value)}><option value="">Semua jenis</option>{allItemTypes.map(type => <option key={type} value={type}>{type}</option>)}</select></label>
-            <label className="item-filter-row">Periode terjual<select aria-label="Periode terjual" value={usagePeriod} onChange={(e) => setUsagePeriod(e.target.value as typeof usagePeriod)}><option value="all">Semua waktu</option><option value="30">30 hari terakhir</option><option value="90">90 hari terakhir</option><option value="365">1 tahun terakhir</option></select></label>
-            <label className="item-filter-row">Stok<select aria-label="Stok" value={filterStock} onChange={(e) => setFilterStock(e.target.value)}><option value="">Semua stok</option><option value="stok=0">Stok = 0</option><option value="stok!=0">Stok ≠ 0</option><option value="stok=1">Stok = 1</option><option value="stok>0">Stok &gt; 0</option><option value="stok<0">Stok &lt; 0</option><option value="stok<=1">Stok ≤ 1</option></select></label>
+            <label className="item-filter-row">Periode terjual<input type="text" inputMode="numeric" maxLength={4} aria-label="Periode terjual (hari)" placeholder="Jumlah hari, kosong = semua" value={usagePeriod} onChange={(e) => setUsagePeriod(e.target.value.replace(/\D/g, ''))}/></label>
         </>}
         actions={<>
           {hasPermission('item:create') && <button type="button" className="stock-movement-tool-button" title="Barang Baru" onClick={() => openItemModal()}><Plus size={20}/></button>}
