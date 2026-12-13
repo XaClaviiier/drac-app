@@ -71,3 +71,4 @@
 @media print {
   .inventory-list-toolbar,.inventory-list-pagination { display:none!important; }
 }
+@media (max-width:640px) { .inventory-list-toolbar .stock-movement-action-left { flex-wrap:wrap; } }

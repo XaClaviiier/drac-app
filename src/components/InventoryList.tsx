@@ -35,6 +35,8 @@ type ToolbarProps = (DateFields | { [K in keyof DateFields]?: never }) & {
   filterCount: number;
   clearFilters: () => void;
   actions: ReactNode;
+  /** Bila diisi, kotak cari pindah ke kiri: setelah `actions`, sebelum tombol-tombol ini. */
+  actionsAfterSearch?: ReactNode;
   tools?: ReactNode;
   /** Isi menu kolom. Kosongkan bila daftar tidak punya kolom yang bisa diatur. */
   columns?: ReactNode;
@@ -62,6 +64,10 @@ export function InventoryListToolbar(props: ToolbarProps) {
     return () => document.removeEventListener('keydown', escape);
   }, [menu]);
   const clear = () => { props.clearFilters(); setMenu(null); };
+  const searchTools = <div className="inventory-list-search-tools">
+          <label className="stock-movement-quick-search"><Search size={17}/><input aria-label={`Cari ${props.name}`} title={props.searchHint} placeholder={props.placeholder} value={props.search} onChange={event => props.onSearch(event.target.value)}/></label>
+        <output className="stock-movement-record-count" aria-label="Jumlah hasil">{props.count.toLocaleString('id-ID')}</output>
+        </div>;
   return <div className="inventory-list-toolbar stock-movement-header-shell">
     <div className="stock-movement-parameter-row">
       {props.from !== undefined && <div className="stock-movement-date-range">
@@ -85,17 +91,14 @@ export function InventoryListToolbar(props: ToolbarProps) {
       </div>
     </div>
     <div className="stock-movement-action-row">
-      <div className="stock-movement-action-left">{props.actions}</div>
+      <div className="stock-movement-action-left">{props.actions}{props.actionsAfterSearch != null && <>{searchTools}{props.actionsAfterSearch}</>}</div>
       <div className="stock-movement-table-tools">
         {props.tools}
         {props.columns != null && <div ref={columnsRef} className="stock-movement-column-settings">
           <button type="button" className="stock-movement-tool-button" aria-label={`Atur kolom ${props.name}`} title="Atur kolom yang ditampilkan" aria-expanded={menu === 'columns'} onClick={() => setMenu(menu === 'columns' ? null : 'columns')}><SlidersHorizontal size={18}/></button>
           {menu === 'columns' && <div className="stock-movement-column-menu">{props.columns}</div>}
         </div>}
-        <div className="inventory-list-search-tools">
-          <label className="stock-movement-quick-search"><Search size={17}/><input aria-label={`Cari ${props.name}`} title={props.searchHint} placeholder={props.placeholder} value={props.search} onChange={event => props.onSearch(event.target.value)}/></label>
-        <output className="stock-movement-record-count" aria-label="Jumlah hasil">{props.count.toLocaleString('id-ID')}</output>
-        </div>
+        {props.actionsAfterSearch == null && searchTools}
       </div>
     </div>
   </div>;

@@ -3,9 +3,11 @@ require_once __DIR__ . '/../customer-document-identity.php';
 require_once __DIR__.'/../auto-close-diagnosis.php';
 require_once __DIR__ . '/../item-branch-minimum.php';
 require_once __DIR__ . '/../item-substitutes.php';
+require_once __DIR__ . '/../item-category-order.php';
 ensureItemMinimumStockSchema($pdo);
 ensureItemBranchMinimumSchema($pdo);
 ensureItemSubstituteSchema($pdo);
+ensureItemCategoryOrderSchema($pdo);
 runVersionedApiBootstrap($pdo, 'all_data_inventory_schema_20260902_v3', static function(PDO $pdo): void {
 foreach ([
     ['vehicles','generation_id','VARCHAR(64) NULL AFTER model_id'],
@@ -296,8 +298,7 @@ try {
     $data['suppliers'] = $canSeeSuppliers ? $rows : [];
 
     // Item Categories
-    $rows = $pdo->query("SELECT * FROM item_categories ORDER BY code")->fetchAll();
-    foreach ($rows as &$r) $r['isActive'] = (bool)$r['is_active'];
+    $rows = itemCategoryRows($pdo);
     $data['itemCategories'] = $canUseItems ? $rows : [];
     $rows = $pdo->query("SELECT id,code,name,category_id AS categoryId,is_active AS isActive FROM item_product_types ORDER BY name")->fetchAll();
     foreach($rows as &$r)$r['isActive']=(bool)$r['isActive'];

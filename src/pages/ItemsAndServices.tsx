@@ -169,6 +169,7 @@ export default function ItemsAndServices() {
   const [brandSearch,setBrandSearch]=useState('');
   const [showCategoryList,setShowCategoryList]=useState(false);
   const [categorySearch,setCategorySearch]=useState('');
+  const [categoryOrder,setCategoryOrder]=useState('');
   const [brandEditorOpen,setBrandEditorOpen]=useState(false);
   const [brandOrder,setBrandOrder]=useState('');
   const [itemBrands,setItemBrands]=useState<ItemBrandMaster[]>([]);
@@ -364,7 +365,7 @@ export default function ItemsAndServices() {
     return `${prefix}-${String(maxSequence + 1).padStart(4, '0')}`;
   };
 
-  const nextCategoryCode = () => `KAT-${String(data.itemCategories.length + 1).padStart(3, '0')}`;
+  const nextCategoryCode = () => `KAT-${String(data.itemCategories.reduce((max, category) => Math.max(max, parseInt(category.code.replace(/\D/g, ''), 10) || 0), 0) + 1).padStart(3, '0')}`;
 
   const memberSubtotal = (members: GroupMember[]) => members.reduce((sum, m) => sum + m.unitPrice * m.qty, 0);
 
@@ -469,6 +470,7 @@ export default function ItemsAndServices() {
   }, [searchParams, setSearchParams]);
 
   const openCategoryModal = (category?: ItemCategory) => {
+    setCategoryOrder(category ? String(category.sortOrder || '') : '');
     if (category) {
       setEditingCategory(category);
       setCategoryForm({
@@ -648,7 +650,7 @@ export default function ItemsAndServices() {
     }
   };
 
-  const saveCategory = (e: React.FormEvent) => {
+  const saveCategory = async (e: React.FormEvent) => {
     e.preventDefault();
 
     const code = categoryForm.code.trim().toUpperCase();
@@ -683,13 +685,21 @@ export default function ItemsAndServices() {
       type: 'Semua',
       code,
       name,
+      sortOrder: Number(categoryOrder) || 0,
     };
-    if (editingCategory) updateItemCategory(editingCategory.id, payload);
-    else addItemCategory(payload);
     setShowCategoryModal(false);
+    if (editingCategory) await updateItemCategory(editingCategory.id, payload);
+    else await addItemCategory(payload);
+    await refreshData();
   };
 
   const categoryItemCount = (categoryId: string) => data.items.filter(item => item.categoryId === categoryId).length;
+  const categoryOrderMode = data.itemCategories[0]?.orderMode || 'auto';
+  const changeCategoryOrderMode = async (orderMode: string) => {
+    const result = await api.update('item-categories', 'order-mode', { orderMode });
+    if (!result.success) return window.alert(result.message || 'Urutan gagal diubah');
+    await refreshData();
+  };
   const categoryKeyword = categorySearch.trim().toLowerCase();
   const shownCategories = data.itemCategories.filter(category => `${category.code} ${category.name} ${category.description || ''}`.toLowerCase().includes(categoryKeyword));
   const closeCategoryList = () => { setShowCategoryList(false); setCategorySearch(''); };
@@ -1389,8 +1399,12 @@ export default function ItemsAndServices() {
             <label className="item-filter-row">Periode terjual<span className="item-filter-days"><input type="text" inputMode="numeric" maxLength={3} aria-label="Periode terjual (hari)" value={usagePeriod} onChange={(e) => setUsagePeriod(e.target.value.replace(/\D/g, ''))}/>hari</span></label>
         </>}
         actions={<>
-          {hasPermission('item:create') && <button type="button" className="stock-movement-tool-button" title="Barang Baru" onClick={() => openItemModal()}><Plus size={20}/></button>}
           <button type="button" className="stock-movement-tool-button" title="Muat ulang daftar" onClick={() => void refreshData()}><RefreshCw size={18}/></button>
+        </>}
+        actionsAfterSearch={<>
+          {hasPermission('item:create') && <button type="button" className="stock-movement-tool-button" title="Barang Baru" onClick={() => openItemModal()}><Plus size={20}/></button>}
+          <button type="button" className="stock-movement-tool-button" title="Kelola kategori" aria-label="Kelola kategori" onClick={() => setShowCategoryList(true)}><FolderTree size={18}/></button>
+          <button type="button" className="stock-movement-tool-button" title="Kelola merek" aria-label="Kelola merek" onClick={() => setShowBrandModal(true)}><Tags size={18}/></button>
         </>}
         tools={<>
           <button type="button" className="stock-movement-tool-button" title="Cetak / Simpan PDF sesuai filter" onClick={() => setShowPrintOptions(true)}><Printer size={18}/></button>
@@ -1398,8 +1412,6 @@ export default function ItemsAndServices() {
           {hasPermission('item:create') && <>
             <button type="button" className="stock-movement-tool-button" title="Impor barang dan jasa" onClick={() => { setShowImportModal(true); setImportPreview([]); setImportErrors([]); setImportSuccess(''); }}><Upload size={18}/></button>
           </>}
-          <button type="button" className="stock-movement-tool-button" title="Kelola kategori" aria-label="Kelola kategori" onClick={() => setShowCategoryList(true)}><FolderTree size={18}/></button>
-          <button type="button" className="stock-movement-tool-button" title="Kelola merek" aria-label="Kelola merek" onClick={() => setShowBrandModal(true)}><Tags size={18}/></button>
         </>}
         columns={<>
           <div className="lg:hidden"><label><input type="checkbox" checked={compactMobile} onChange={event => setCompactMobile(event.target.checked)}/>Tampilan ringkas di ponsel</label></div>
@@ -1898,16 +1910,17 @@ export default function ItemsAndServices() {
         <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="category-master-title">
           <div className="w-full max-w-2xl overflow-hidden rounded-xl bg-white shadow-2xl">
             <header className="flex items-center justify-between border-b px-5 py-4">
-              <div><h3 id="category-master-title" className="text-lg font-bold">Master Kategori Barang</h3><p className="text-sm text-slate-500">Klik kategori untuk mengubah atau menghapus.</p></div>
+              <div><h3 id="category-master-title" className="text-lg font-bold">Master Kategori Barang</h3><p className="text-sm text-slate-500">{categoryOrderMode === 'manual' ? 'Urutan diatur sendiri. Klik kategori untuk mengubah nomornya.' : 'Urutan otomatis dari kategori yang paling banyak digunakan.'}</p></div>
               <button type="button" onClick={closeCategoryList} aria-label="Tutup Master Kategori Barang"><X /></button>
             </header>
             <div className="flex items-center gap-2 border-b bg-slate-50 p-4">
-              <label className="relative min-w-0 flex-1"><Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" /><input value={categorySearch} onChange={e => setCategorySearch(e.target.value)} aria-label="Cari kategori" placeholder="Cari kode, nama, atau keterangan…" className="h-9 w-full rounded border bg-white pl-9 pr-3" /></label>
+              <label className="relative min-w-0 flex-1"><Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" /><input value={categorySearch} onChange={e => setCategorySearch(e.target.value)} aria-label="Cari kategori" placeholder="Cari nama atau kode kategori…" className="h-9 w-full rounded border bg-white pl-9 pr-3" /></label>
               {hasPermission('item:create') && <button type="button" onClick={() => openCategoryModal()} title="Kategori Baru" aria-label="Kategori Baru" className="grid h-9 w-9 place-items-center rounded bg-blue-600 text-white hover:bg-blue-700"><Plus className="h-5 w-5" /></button>}
+              <select value={categoryOrderMode} disabled={!hasPermission('item:edit')} onChange={e => void changeCategoryOrderMode(e.target.value)} aria-label="Cara mengurutkan kategori" className="h-9 rounded border bg-white px-2 text-sm"><option value="auto">Urutan otomatis</option><option value="manual">Urutan manual</option></select>
             </div>
             <div className="app-table-scroll max-h-[50vh] overflow-y-auto">
               <table className="w-full text-sm">
-                <thead className="sticky top-0 bg-slate-600 text-white"><tr><th className="p-3 text-left">Kode</th><th className="text-left">Kategori</th><th>Barang</th><th>Status</th></tr></thead>
+                <thead className="sticky top-0 bg-slate-600 text-white"><tr><th className="p-3 text-left">Kode</th><th className="text-left">Nama Kategori</th><th>Barang</th><th>Status</th></tr></thead>
                 <tbody>{shownCategories.map(row => <tr key={row.id} onClick={() => openCategoryModal(row)} className="cursor-pointer border-b hover:bg-blue-50"><td className="p-3 font-mono">{row.code}</td><td><button type="button" className="text-left" aria-label={`Ubah kategori ${row.name}`}>{row.name}</button></td><td className="text-center font-semibold">{categoryItemCount(row.id)}</td><td className="text-center">{row.isActive ? 'Aktif' : 'Nonaktif'}</td></tr>)}
                   {!shownCategories.length && <tr><td colSpan={4} className="p-6 text-center text-slate-500">Kategori tidak ditemukan.</td></tr>}</tbody>
               </table>
@@ -1920,41 +1933,19 @@ export default function ItemsAndServices() {
       )}
 
       {showCategoryModal && (
-        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-lg rounded-xl bg-white shadow-2xl">
-            <div className="flex items-center justify-between border-b border-gray-200 px-6 py-4">
-              <div>
-                <h3 className="text-lg font-semibold text-gray-900">{editingCategory ? 'Edit Kategori' : 'Kategori Baru'}</h3>
-                <p className="text-sm text-gray-500">Kategori untuk mengelompokkan barang dan jasa.</p>
-              </div>
-              <button onClick={() => setShowCategoryModal(false)} className="rounded-lg p-2 hover:bg-gray-100"><X className="h-5 w-5 text-gray-500" /></button>
+        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-label={editingCategory ? 'Ubah Kategori' : 'Kategori Baru'}>
+          <form onSubmit={saveCategory} className="w-full max-w-sm space-y-3 rounded-xl bg-white p-5 shadow-2xl">
+            <h4 className="text-base font-bold">{editingCategory ? `Ubah Kategori ${editingCategory.code}` : 'Kategori Baru'}</h4>
+            <label className="block text-sm">Nama Kategori<input required autoFocus value={categoryForm.name} onChange={e => setCategoryForm({ ...categoryForm, name: e.target.value })} className="mt-1 h-9 w-full rounded border px-3" /></label>
+            <label className="block text-sm">Urutan<input type="text" inputMode="numeric" maxLength={4} value={categoryOrder} disabled={categoryOrderMode !== 'manual'} onChange={e => setCategoryOrder(e.target.value.replace(/\D/g, ''))} placeholder={categoryOrderMode === 'manual' ? 'Paling bawah' : 'Otomatis'} className="mt-1 h-9 w-24 rounded border px-3 disabled:bg-slate-100 disabled:text-slate-500" />
+              {categoryOrderMode !== 'manual' && <span className="mt-1 block text-xs text-slate-500">Pilih “Urutan manual” untuk mengubah nomor.</span>}</label>
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={categoryForm.isActive} onChange={e => setCategoryForm({ ...categoryForm, isActive: e.target.checked })} />Aktif</label>
+            <div className="flex items-center gap-2 pt-1">
+              {editingCategory && hasPermission('item:delete') && <button type="button" onClick={() => void removeCategory(editingCategory)} className="flex items-center gap-1 rounded border border-red-300 px-3 py-2 text-red-600"><Trash2 className="h-4 w-4" />Hapus</button>}
+              <button type="button" onClick={() => setShowCategoryModal(false)} className="ml-auto rounded border px-4 py-2">Batal</button>
+              {hasPermission(editingCategory ? 'item:edit' : 'item:create') && <button type="submit" className="rounded bg-blue-600 px-4 py-2 font-semibold text-white hover:bg-blue-700">Simpan</button>}
             </div>
-            <form onSubmit={saveCategory} className="space-y-4 p-6">
-              <div className="grid gap-4 md:grid-cols-2">
-                <div>
-                  <label className="mb-1 block text-sm font-medium text-gray-700">Kode *</label>
-                  <input required value={categoryForm.code} onChange={(e) => setCategoryForm({ ...categoryForm, code: e.target.value.toUpperCase() })} className="w-full rounded-lg border border-gray-300 px-4 py-2.5 font-mono uppercase outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500" />
-                </div>
-              </div>
-              <div>
-                <label className="mb-1 block text-sm font-medium text-gray-700">Nama Kategori *</label>
-                <input required value={categoryForm.name} onChange={(e) => setCategoryForm({ ...categoryForm, name: e.target.value })} className="w-full rounded-lg border border-gray-300 px-4 py-2.5 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500" />
-              </div>
-              <div>
-                <label className="mb-1 block text-sm font-medium text-gray-700">Keterangan</label>
-                <textarea value={categoryForm.description} onChange={(e) => setCategoryForm({ ...categoryForm, description: e.target.value })} rows={3} className="w-full resize-none rounded-lg border border-gray-300 px-4 py-2.5 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500" />
-              </div>
-              <label className="flex items-center gap-2 text-sm text-gray-700">
-                <input type="checkbox" checked={categoryForm.isActive} onChange={(e) => setCategoryForm({ ...categoryForm, isActive: e.target.checked })} className="h-4 w-4 rounded text-blue-600" />
-                Aktif
-              </label>
-              <div className="flex justify-end gap-3 border-t border-gray-200 pt-4">
-                {editingCategory && hasPermission('item:delete') && <button type="button" onClick={() => void removeCategory(editingCategory)} className="mr-auto inline-flex items-center gap-2 rounded-lg border border-red-300 px-4 py-2.5 font-medium text-red-600"><Trash2 className="h-4 w-4" /> Hapus</button>}
-                <button type="button" onClick={() => setShowCategoryModal(false)} className="rounded-lg border border-gray-300 px-5 py-2.5 font-medium text-gray-700 hover:bg-gray-50">Batal</button>
-                {hasPermission(editingCategory ? 'item:edit' : 'item:create') && <button type="submit" className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-5 py-2.5 font-medium text-white hover:bg-blue-700"><Save className="h-4 w-4" /> Simpan</button>}
-              </div>
-            </form>
-          </div>
+          </form>
         </div>
       )}
 
