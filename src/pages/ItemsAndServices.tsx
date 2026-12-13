@@ -207,12 +207,20 @@ export default function ItemsAndServices() {
     return defaultItemColumnWidths;
   });
 
-  // Kolom KTS per gudang tampil secara default; yang disimpan hanya yang disembunyikan.
+  // Kolom KTS per gudang tersembunyi sampai dicentang. Cabang atau gudang yang dipilih ikut
+  // tercentang sementara; pilihan "Semua" tidak memunculkan apa pun.
   const stockWarehouses = data.warehouses.filter(warehouse => warehouse.isActive && !warehouse.isSystem);
-  const hiddenWarehouseKey = `${columnStorageKey}:hidden-warehouses`;
-  const [hiddenWarehouseColumns, setHiddenWarehouseColumns] = useState<string[]>(() => {
-    try { const saved: unknown = JSON.parse(localStorage.getItem(hiddenWarehouseKey) || '[]'); return Array.isArray(saved) ? saved.map(String) : []; } catch { return []; }
+  const shownWarehouseKey = `${columnStorageKey}:shown-warehouses`;
+  const [checkedWarehouseColumns, setCheckedWarehouseColumns] = useState<string[]>(() => {
+    try { const saved: unknown = JSON.parse(localStorage.getItem(shownWarehouseKey) || '[]'); return Array.isArray(saved) ? saved.map(String) : []; } catch { return []; }
   });
+  const [dismissedWarehouseColumns, setDismissedWarehouseColumns] = useState<string[]>([]);
+  useEffect(() => { setDismissedWarehouseColumns([]); }, [currentBranchId, warehouseId]);
+  const isWarehouseColumnShown = (column: ItemColumn) => {
+    if (checkedWarehouseColumns.includes(column)) return true;
+    if (dismissedWarehouseColumns.includes(column)) return false;
+    return stockWarehouses.some(warehouse => `stock@${warehouse.id}` === column && (warehouse.id === warehouseId || warehouse.branchId === currentBranchId));
+  };
   const warehouseColumns = stockWarehouses.map(warehouse => `stock@${warehouse.id}` as ItemColumn);
   const columnLabel = (column: ItemColumn) => {
     if (!column.startsWith('stock@')) return itemColumnLabels[column];
@@ -223,11 +231,11 @@ export default function ItemsAndServices() {
   const itemTableColumns = useMemo<ItemColumn[]>(() => {
     const columns = visibleColumns.filter((column, index, all) => all.indexOf(column) === index);
     if (!columns.includes('name')) columns.push('name');
-    const perWarehouse = warehouseColumns.filter(column => !hiddenWarehouseColumns.includes(column));
+    const perWarehouse = warehouseColumns.filter(isWarehouseColumnShown);
     const anchor = columns.indexOf('stock');
     columns.splice(anchor >= 0 ? anchor + 1 : columns.length, 0, ...perWarehouse);
     return columns;
-  }, [visibleColumns, hiddenWarehouseColumns, data.warehouses]);
+  }, [visibleColumns, checkedWarehouseColumns, dismissedWarehouseColumns, data.warehouses, currentBranchId, warehouseId]);
 
   const tableMinWidth = useMemo(
     () => 40 + itemTableColumns.reduce((total, column) => total + (columnWidths[column] ?? 100), 0),
@@ -262,9 +270,10 @@ export default function ItemsAndServices() {
   const setColumnVisible = (column: ItemColumn, visible: boolean) => {
     if (column === 'name') return;
     if (column.startsWith('stock@')) {
-      setHiddenWarehouseColumns(current => {
-        const next = visible ? current.filter(item => item !== column) : [...current, column];
-        localStorage.setItem(hiddenWarehouseKey, JSON.stringify(next));
+      setDismissedWarehouseColumns(current => visible ? current.filter(item => item !== column) : [...current, column]);
+      setCheckedWarehouseColumns(current => {
+        const next = visible ? [...new Set([...current, column])] : current.filter(item => item !== column);
+        localStorage.setItem(shownWarehouseKey, JSON.stringify(next));
         return next;
       });
       return;
@@ -285,8 +294,9 @@ export default function ItemsAndServices() {
   const resetColumns = () => {
     setSortConfig({key: 'code', direction: 'asc'});
     setVisibleColumns(defaultItemColumns);
-    setHiddenWarehouseColumns([]);
-    localStorage.removeItem(hiddenWarehouseKey);
+    setCheckedWarehouseColumns([]);
+    setDismissedWarehouseColumns([]);
+    localStorage.removeItem(shownWarehouseKey);
     setColumnWidths(defaultItemColumnWidths);
     localStorage.setItem(columnStorageKey, JSON.stringify(defaultItemColumns));
     localStorage.setItem(columnWidthStorageKey, JSON.stringify(defaultItemColumnWidths));
@@ -1399,6 +1409,12 @@ export default function ItemsAndServices() {
         <button type="button" onClick={() => { setShowItemModal(false); setItemListTab('list'); }} aria-current={!showItemModal && itemListTab === 'list' ? 'page' : undefined} title="Daftar Barang & Jasa" className={ui.childListTab}>
           <List className="h-5 w-5" />
         </button>
+        {!showItemModal && itemListTab === 'verification' && (
+          <div className={`${childTabClass(true)} gap-2 px-4 text-sm`}>
+            <span aria-current="page">Menunggu Verifikasi ({pendingItems.length})</span>
+            <button type="button" onClick={() => setItemListTab('list')} aria-label="Tutup Menunggu Verifikasi" className="ml-1 text-slate-500 hover:text-red-600"><X className="h-4 w-4" /></button>
+          </div>
+        )}
         {showItemModal && (
           <div className={`${childTabClass(true)} gap-2 px-4 text-sm`}>
             <span aria-current="page" className="max-w-[340px] truncate" title={editingItem?.name}>{editingItem ? editingItem.name : 'Data Baru'}</span>
