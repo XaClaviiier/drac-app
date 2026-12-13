@@ -92,3 +92,26 @@ test('aturan tidak cocok menang hanya bila setidaknya sama spesifik dengan atura
   const broadRejected = { brandId: 'HONDA', fitmentStatus: 'Rejected' };
   assert.equal(rankItemVehicleCompatibility(vehicle, [broadRejected, exactVerified]).level, 'exact');
 });
+
+const verified = extra => [{ brandId: 'HONDA', modelId: 'JAZZ', fitmentStatus: 'Verified', ...extra }];
+const car = extra => ({ brandId: 'HONDA', modelId: 'JAZZ', ...extra });
+
+test('tahun kosong di kendaraan berarti belum diketahui, bukan tidak cocok', () => {
+  const rules = verified({ yearFrom: 2008, yearTo: 2014 });
+  for (const year of [0, '0', null, undefined]) {
+    assert.equal(rankItemVehicleCompatibility(car({ year }), rules).level, 'needs-verification', String(year));
+  }
+  assert.equal(rankItemVehicleCompatibility(car({ year: 2007 }), rules).level, 'incompatible');
+  assert.equal(rankItemVehicleCompatibility(car({ year: 2015 }), rules).level, 'incompatible');
+  assert.equal(rankItemVehicleCompatibility(car({ year: 2012 }), rules).level, 'model');
+});
+
+test('CC dibandingkan sebagai kelas mesin yang dibulatkan ke 100', () => {
+  for (const [ruleCc, vehicleCc] of [[1000, 998], [1200, 1197], [1500, 1496], [1500, 1462], [1998, 2000]]) {
+    assert.equal(rankItemVehicleCompatibility(car({ engineCc: vehicleCc }), verified({ engineCc: ruleCc })).level, 'model', `${ruleCc} vs ${vehicleCc}`);
+  }
+  for (const [ruleCc, vehicleCc] of [[1000, 1197], [1300, 1496], [2400, 2494]]) {
+    assert.equal(rankItemVehicleCompatibility(car({ engineCc: vehicleCc }), verified({ engineCc: ruleCc })).level, 'incompatible', `${ruleCc} vs ${vehicleCc}`);
+  }
+  assert.equal(rankItemVehicleCompatibility(car({ engineCc: 0 }), verified({ engineCc: 1000 })).level, 'needs-verification');
+});

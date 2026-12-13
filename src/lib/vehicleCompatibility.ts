@@ -33,18 +33,24 @@ export interface CompatibilityRank { level: CompatibilityLevel; score: number; r
 const normalized = (value?: string | null) => (value || '').trim().toLocaleUpperCase('id-ID');
 const differs = (expected?: string | null, actual?: string | null) => Boolean(expected && actual && normalized(expected) !== normalized(actual));
 const unknownConstraint = (expected?: string | number | null, actual?: string | number | null) => expected !== null && expected !== undefined && expected !== '' && (actual === null || actual === undefined || actual === '');
+// Tahun atau CC bernilai 0 di data kendaraan berarti belum diisi.
+const filled = (value?: number | null) => Number(value) || null;
+// CC dibandingkan sebagai kelas mesin: 998 sama dengan 1000, 1496 sama dengan 1500.
+const engineClass = (cc: number) => Math.round(cc / 100);
 
 const scoreRule = (vehicle: VehicleFitmentProfile, rule: VehicleFitmentRule): CompatibilityRank => {
   const status = rule.fitmentStatus || 'Pending';
   const universal = normalized(rule.brandId) === 'UNIVERSAL' || normalized(rule.brandName) === 'UNIVERSAL';
+  const engineCc = filled(vehicle.engineCc);
+  const year = filled(vehicle.year);
   if (!universal && differs(rule.brandId, vehicle.brandId)) return { level: 'incompatible', score: -1, rule };
   if (differs(rule.modelId, vehicle.modelId) || differs(rule.generationId, vehicle.generationId)) return { level: 'incompatible', score: -1, rule };
-  if (rule.engineCc && vehicle.engineCc != null && rule.engineCc !== vehicle.engineCc) return { level: 'incompatible', score: -1, rule };
+  if (rule.engineCc && engineCc && engineClass(rule.engineCc) !== engineClass(engineCc)) return { level: 'incompatible', score: -1, rule };
   if (differs(rule.engineType, vehicle.engineType) || differs(rule.engineCode, vehicle.engineCode)
     || differs(rule.variant, vehicle.variant) || differs(rule.transmission, vehicle.transmission)
     || differs(rule.hvacType, vehicle.hvacType)) return { level: 'incompatible', score: -1, rule };
-  if (rule.yearFrom && vehicle.year != null && vehicle.year < rule.yearFrom) return { level: 'incompatible', score: -1, rule };
-  if (rule.yearTo && vehicle.year != null && vehicle.year > rule.yearTo) return { level: 'incompatible', score: -1, rule };
+  if (rule.yearFrom && year && year < rule.yearFrom) return { level: 'incompatible', score: -1, rule };
+  if (rule.yearTo && year && year > rule.yearTo) return { level: 'incompatible', score: -1, rule };
   let score = universal ? 10 : 30;
   if (rule.modelId) score += 30;
   if (rule.generationId) score += 40;
@@ -58,8 +64,8 @@ const scoreRule = (vehicle: VehicleFitmentProfile, rule: VehicleFitmentRule): Co
 
   const hasUnknownConstraint = unknownConstraint(rule.modelId, vehicle.modelId)
     || unknownConstraint(rule.generationId, vehicle.generationId)
-    || unknownConstraint(rule.engineCc, vehicle.engineCc)
-    || unknownConstraint(rule.yearFrom || rule.yearTo, vehicle.year)
+    || unknownConstraint(rule.engineCc, engineCc)
+    || unknownConstraint(rule.yearFrom || rule.yearTo, year)
     || unknownConstraint(rule.engineType, vehicle.engineType)
     || unknownConstraint(rule.engineCode, vehicle.engineCode)
     || unknownConstraint(rule.variant, vehicle.variant)
