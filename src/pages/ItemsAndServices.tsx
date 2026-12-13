@@ -117,20 +117,20 @@ export default function ItemsAndServices() {
   const [filterActive, setFilterActive] = useState('all');
   const [categoryIds, setCategoryIds] = useState<string[]>([]);
   const [filterType, setFilterType] = useState(stockCardMode ? 'Persediaan' : '');
-  const [filterBrand, setFilterBrand] = useState('');
+  const [filterBrands, setFilterBrands] = useState<string[]>([]);
   const [filterStock, setFilterStock] = useState('');
   const [usagePeriod, setUsagePeriod] = useState<'all' | '30' | '90' | '365'>('all');
   const [compactMobile, setCompactMobile] = useState(true);
   const [showPrintOptions, setShowPrintOptions] = useState(false);
   const [printOrientation, setPrintOrientation] = useState<'portrait' | 'landscape'>('landscape');
   const [printGroupByCategory, setPrintGroupByCategory] = useState(false);
-  const activeFilterCount = [filterActive !== 'all', categoryIds.length > 0, filterType, filterBrand, filterStock, search.trim()].filter(Boolean).length;
+  const activeFilterCount = [filterActive !== 'all', categoryIds.length > 0, filterType, filterBrands.length > 0, filterStock, search.trim()].filter(Boolean).length;
   const resetItemFilters = () => {
     setSearch('');
     setFilterActive('all');
     setFilterType('');
     setCategoryIds([]);
-    setFilterBrand('');
+    setFilterBrands([]);
     setFilterStock('');
   };
   const [itemListTab, setItemListTab] = useState<'list' | 'verification'>('list');
@@ -309,7 +309,7 @@ export default function ItemsAndServices() {
       const activeMatch = filterActive === 'all' || (filterActive === 'active' ? item.isActive : !item.isActive);
       const categoryMatch = categoryIds.length === 0 || categoryIds.includes(item.categoryId);
       const typeMatch = !filterType || item.type === filterType;
-      const brandMatch = !filterBrand || item.brand === filterBrand;
+      const brandMatch = filterBrands.length === 0 || filterBrands.includes(item.brand);
       const stockMatch = selectedStocks.length === 0 || (
         item.type === 'Persediaan'
         && selectedStocks.some(condition => matchesStockSearch(displayStock(item), condition.operator, condition.value))
@@ -331,9 +331,9 @@ export default function ItemsAndServices() {
         : String(left).localeCompare(String(right), 'id', {numeric: true, sensitivity: 'base'});
       return sortConfig.direction === 'asc' ? result : -result;
     });
-  }, [data.items, search, filterActive, categoryIds, filterType, filterBrand, filterStock, sortConfig, currentBranchId]);
+  }, [data.items, search, filterActive, categoryIds, filterType, filterBrands, filterStock, sortConfig, currentBranchId]);
 
-  const itemPage = useInventoryPage(filteredItems, JSON.stringify([currentBranchId, search, filterActive, categoryIds, filterType, filterBrand, filterStock, sortConfig]));
+  const itemPage = useInventoryPage(filteredItems, JSON.stringify([currentBranchId, search, filterActive, categoryIds, filterType, filterBrands, filterStock, sortConfig]));
 
   // Items available for group picking (exclude Groups and current item)
   const pickableItems = useMemo(() => {
@@ -788,7 +788,7 @@ export default function ItemsAndServices() {
 
     const activeFilters = [
       filterActive === 'active' ? 'Status: Aktif' : filterActive === 'inactive' ? 'Status: Nonaktif' : '',
-      filterBrand ? `Merek: ${filterBrand}` : '',
+      filterBrands.length ? `Merek: ${filterBrands.join(', ')}` : '',
       categoryIds.length ? `Kategori: ${data.itemCategories.filter(category => categoryIds.includes(category.id)).map(category => category.name).join(', ')}` : '',
       filterType ? `Jenis: ${filterType}` : '',
       filterStock ? `Stok: ${filterStock.replace(/^stok\s*/i, '')}` : '',
@@ -1359,10 +1359,10 @@ export default function ItemsAndServices() {
             optionLabel={id => data.itemCategories.find(category => category.id === id)?.name || id} onChange={setCategoryIds}/>
         </div>}
         filters={<>
-            <label>Status<select aria-label="Status" value={filterActive} onChange={(e) => setFilterActive(e.target.value)}><option value="all">Semua status</option><option value="active">Aktif</option><option value="inactive">Nonaktif</option></select></label>
-            <label>Merek<select aria-label="Merek" value={filterBrand} onChange={(e) => setFilterBrand(e.target.value)}><option value="">Semua merek</option>{brands.map((brand) => <option key={brand} value={brand}>{brand}</option>)}</select></label>
-            <label>Periode terjual<select aria-label="Periode terjual" value={usagePeriod} onChange={(e) => setUsagePeriod(e.target.value as typeof usagePeriod)}><option value="all">Semua (total)</option><option value="30">30 hari terakhir</option><option value="90">90 hari terakhir</option><option value="365">1 tahun terakhir</option></select></label>
-            <label>Stok<select aria-label="Stok" value={filterStock} onChange={(e) => setFilterStock(e.target.value)}><option value="">Semua stok</option><option value="stok=0">Stok = 0</option><option value="stok!=0">Stok ≠ 0</option><option value="stok=1">Stok = 1</option><option value="stok>0">Stok &gt; 0</option><option value="stok<0">Stok &lt; 0</option><option value="stok<=1">Stok ≤ 1</option></select></label>
+            <label className="item-filter-row">Status<select aria-label="Status" value={filterActive} onChange={(e) => setFilterActive(e.target.value)}><option value="all">Semua status</option><option value="active">Aktif</option><option value="inactive">Nonaktif</option></select></label>
+            <div className="item-filter-row"><span>Merek</span><SearchableMultiSelect label="Merek" allLabel="Semua merek" values={filterBrands} options={brands} onChange={setFilterBrands}/></div>
+            <label className="item-filter-row">Periode terjual<select aria-label="Periode terjual" value={usagePeriod} onChange={(e) => setUsagePeriod(e.target.value as typeof usagePeriod)}><option value="all">Semua waktu</option><option value="30">30 hari terakhir</option><option value="90">90 hari terakhir</option><option value="365">1 tahun terakhir</option></select></label>
+            <label className="item-filter-row">Stok<select aria-label="Stok" value={filterStock} onChange={(e) => setFilterStock(e.target.value)}><option value="">Semua stok</option><option value="stok=0">Stok = 0</option><option value="stok!=0">Stok ≠ 0</option><option value="stok=1">Stok = 1</option><option value="stok>0">Stok &gt; 0</option><option value="stok<0">Stok &lt; 0</option><option value="stok<=1">Stok ≤ 1</option></select></label>
         </>}
         actions={<>
           {hasPermission('item:create') && <button type="button" className="stock-movement-tool-button" title="Barang Baru" onClick={() => openItemModal()}><Plus size={20}/></button>}
