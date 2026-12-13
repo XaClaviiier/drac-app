@@ -339,6 +339,19 @@ CREATE TABLE IF NOT EXISTS `item_vehicle_brands` (
   KEY `idx_ivb_brand` (`vehicle_brand_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS `item_substitutes` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `item_id` VARCHAR(64) NOT NULL,
+  `substitute_item_id` VARCHAR(64),
+  `part_number` VARCHAR(100) NOT NULL,
+  `fit_type` VARCHAR(20) NOT NULL DEFAULT 'Exact',
+  `notes` VARCHAR(500),
+  `sort_order` INT NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  KEY `idx_isub_item` (`item_id`),
+  KEY `idx_isub_substitute` (`substitute_item_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS `item_vehicle_compatibilities` (
   `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   `item_id` VARCHAR(64) NOT NULL,

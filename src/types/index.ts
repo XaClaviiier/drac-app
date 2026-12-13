@@ -251,6 +251,14 @@ export interface ItemVehicleCompatibility {
   notes?: string | null;
 }
 
+export interface ItemSubstitute {
+  substituteItemId?: string | null;
+  partNumber: string;
+  /** Unchecked: pasangan balik otomatis yang belum diverifikasi. */
+  fitType: 'Exact' | 'Modify' | 'Unchecked';
+  notes?: string | null;
+}
+
 export interface ItemProductType {
   id: string;
   code: string;
@@ -326,6 +334,7 @@ export interface Item {
   vehicleBrandIds?: string[];
   vehicleBrandNames?: string[];
   vehicleCompatibilities?: ItemVehicleCompatibility[];
+  substitutes?: ItemSubstitute[];
   oemPartNumber?: string;
   alternatePartNumbers?: string;
   technicalNotes?: string;

@@ -1,7 +1,9 @@
 <?php
 require_once __DIR__ . '/../item-branch-minimum.php';
+require_once __DIR__ . '/../item-substitutes.php';
 ensureItemMinimumStockSchema($pdo);
 ensureItemBranchMinimumSchema($pdo);
+ensureItemSubstituteSchema($pdo);
 function safeItemSchemaExec(PDO $pdo, string $sql, string $label): void {
     // Required schema must fail closed, not leave item writes partially bootstrapped.
     $pdo->exec($sql);
@@ -188,7 +190,9 @@ switch ($method) {
             ];
         }
         $compatibilityRows = $pdo->prepare("SELECT c.brand_id AS brandId,b.name AS brandName,c.model_id AS modelId,m.name AS modelName,c.generation_id AS generationId,g.name AS generationName,c.year_from AS yearFrom,c.year_to AS yearTo,c.engine_cc AS engineCc,c.engine_type AS engineType,c.engine_code AS engineCode,c.variant,c.transmission,c.hvac_type AS hvacType,c.fitment_status AS fitmentStatus,c.source,c.notes FROM item_vehicle_compatibilities c JOIN vehicle_brands b ON b.id=c.brand_id LEFT JOIN vehicle_models m ON m.id=c.model_id LEFT JOIN vehicle_generations g ON g.id=c.generation_id WHERE c.item_id=? ORDER BY c.sort_order,c.id");
+        $substitutesByItem = loadItemSubstitutes($pdo);
         foreach ($rows as &$r) {
+            $r['substitutes'] = $substitutesByItem[$r['id']] ?? [];
             $r['categoryId'] = $r['category_id'];
             $r['categoryName'] = $r['category_name'];
             $r['productTypeId'] = $r['product_type_id'] ?? null;
@@ -335,6 +339,7 @@ switch ($method) {
                 replaceItemBranchMinimums($pdo,(string)$itemId,parseItemBranchMinimums($d['branchMinimums'],$minimumBranchIds),$minimumBranchIds);
             }
             if($primaryVehicleBrand)replaceItemVehicleCompatibilities($pdo,$itemId,(array)($d['vehicleCompatibilities']??[]),(string)$primaryVehicleBrand['id'],authenticatedUserIsOwnerOrAdministrator($pdo,$actor));
+            if(!in_array($type,['Jasa','Group'],true))replaceItemSubstitutes($pdo,(string)$itemId,(array)($d['substitutes']??[]));
 
             $stockStmt = $pdo->prepare("
                 INSERT INTO branch_item_stocks (branch_id, item_id, stock, sellable_stock)
@@ -450,6 +455,7 @@ switch ($method) {
                 }
                 $pdo->prepare("DELETE FROM item_vehicle_compatibilities WHERE item_id=?")->execute([$id]);
                 $pdo->prepare("DELETE FROM item_vehicle_brands WHERE item_id=?")->execute([$id]);
+                mergeItemSubstitutes($pdo,(string)$id,$targetId);
                 $mergedOem=trim((string)($target['oem_part_number']??''))?:trim((string)($source['oem_part_number']??''));
                 $partNumberCandidates=preg_split('/\s*,\s*/',implode(',',[(string)($target['alternate_part_numbers']??''),(string)($source['oem_part_number']??''),(string)($source['alternate_part_numbers']??'')]))?:[];
                 $mergedPartNumbers=[];$seenPartNumbers=[];foreach($partNumberCandidates as $partNumber){$partNumber=trim($partNumber);$key=strtoupper($partNumber);if($partNumber===''||$key===strtoupper($mergedOem)||isset($seenPartNumbers[$key]))continue;$seenPartNumbers[$key]=true;$mergedPartNumbers[]=$partNumber;}
@@ -559,6 +565,9 @@ switch ($method) {
             if($primaryBrandRow&&array_key_exists('vehicleCompatibilities',$d))replaceItemVehicleCompatibilities($pdo,$id,(array)$d['vehicleCompatibilities'],(string)$primaryBrandRow['id'],$canVerifyFitment);
             elseif(!$primaryBrandRow)$pdo->prepare("DELETE FROM item_vehicle_compatibilities WHERE item_id=?")->execute([$id]);
 
+            if(in_array($type,['Jasa','Group'],true))replaceItemSubstitutes($pdo,(string)$id,[]);
+            elseif(array_key_exists('substitutes',$d))replaceItemSubstitutes($pdo,(string)$id,(array)$d['substitutes']);
+
             // Refresh group members
             $pdo->prepare("DELETE FROM item_group_members WHERE group_item_id = ?")->execute([$id]);
             if (($d['type'] ?? '') === 'Group' && !empty($d['groupMembers'])) {
@@ -627,6 +636,7 @@ switch ($method) {
             if ($usedIn) throw new DomainException('Barang/jasa sudah dipakai di: ' . implode('; ', $usedIn) . '. Nonaktifkan agar histori transaksi tetap utuh.',409);
             $pdo->prepare("DELETE FROM item_vehicle_compatibilities WHERE item_id=?")->execute([$id]);
             $pdo->prepare("DELETE FROM item_vehicle_brands WHERE item_id=?")->execute([$id]);
+            deleteItemSubstitutes($pdo,(string)$id);
             $pdo->prepare("DELETE FROM items WHERE id=?")->execute([$id]);
             $pdo->commit();
         } catch (DomainException $e) {

@@ -6,7 +6,7 @@ import type { MouseEvent as ReactMouseEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Boxes, ChevronDown, ChevronUp, Download, Edit, FolderTree, Layers, Plus, Save, Search, Trash2, Upload, X, AlertCircle, CheckCircle2, FileText, RefreshCw, Printer, List } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import type { Item, ItemCategory, ItemType, GroupMember, StockMovement, ItemVehicleCompatibility } from '../types';
+import type { Item, ItemCategory, ItemType, GroupMember, StockMovement, ItemVehicleCompatibility, ItemSubstitute } from '../types';
 import { failSystemProcess, finishSystemProcess, startSystemProcess, updateSystemProcess } from '../lib/processQueue';
 import { localDateKey } from '../lib/date';
 import { api } from '../lib/apiClient';
@@ -18,6 +18,8 @@ import { useAccurateDocumentCanvas } from '../lib/useAccurateDocumentCanvas';
 import { InventoryColumnHeader, InventoryListToolbar, useInventoryPage } from '../components/InventoryList';
 import SearchableMultiSelect from '../components/SearchableMultiSelect';
 import VehicleCompatibilityPicker, { type VehicleCatalogBrandOption } from '../components/VehicleCompatibilityPicker';
+import ItemSubstituteTable from '../components/ItemSubstituteTable';
+import { substituteError } from '../lib/itemSubstitutes';
 import { stockMovementSource } from '../lib/stockMovementSource';
 import { itemMinimumStock, itemStockForBranch } from '../lib/itemStock';
 import { effectiveMinimum, isBelowBranchMinimum } from '../lib/reorderRules';
@@ -57,6 +59,7 @@ const emptyItem = {
   vehicleBrandId: '',
   vehicleBrandIds: [] as string[],
   vehicleCompatibilities: [] as ItemVehicleCompatibility[],
+  substitutes: [] as ItemSubstitute[],
   oemPartNumber: '',
   alternatePartNumbers: '',
   technicalNotes: '',
@@ -400,6 +403,7 @@ export default function ItemsAndServices() {
         vehicleBrandId: item.vehicleBrandId || '',
         vehicleBrandIds: item.vehicleBrandIds?.length ? [...item.vehicleBrandIds] : (item.vehicleBrandId ? [item.vehicleBrandId] : []),
         vehicleCompatibilities: item.vehicleCompatibilities ? [...item.vehicleCompatibilities] : [],
+        substitutes: item.substitutes ? [...item.substitutes] : [],
         oemPartNumber: item.oemPartNumber || '',
         alternatePartNumbers: item.alternatePartNumbers || '',
         technicalNotes: item.technicalNotes || '',
@@ -567,6 +571,12 @@ export default function ItemsAndServices() {
       setItemFormTab('general');
       return;
     }
+    const substituteMessage = substituteError(itemForm.substitutes);
+    if (substituteMessage) {
+      window.alert(substituteMessage);
+      setItemFormTab('compatibility');
+      return;
+    }
     const isGroup = itemForm.type === 'Group';
     if (isGroup && itemForm.groupMembers.length === 0) {
       window.alert('Group/Paket wajib memiliki minimal satu barang atau jasa.');
@@ -588,6 +598,7 @@ export default function ItemsAndServices() {
       vehicleBrandId: effectiveVehicleBrandIds[0] || undefined,
       vehicleBrandIds: effectiveVehicleBrandIds,
       vehicleCompatibilities: itemForm.vehicleCompatibilities,
+      substitutes: itemForm.substitutes,
       oemPartNumber: itemForm.oemPartNumber.trim(),
       alternatePartNumbers: itemForm.alternatePartNumbers.trim(),
       technicalNotes: itemForm.technicalNotes.trim(),
@@ -1613,6 +1624,7 @@ export default function ItemsAndServices() {
                     <label className="grid grid-cols-[155px_minmax(0,1fr)] items-start gap-3 text-sm text-slate-700"><span className="pt-2">Catatan Teknis</span><textarea rows={2} value={itemForm.technicalNotes} onChange={event=>setItemForm({...itemForm,technicalNotes:event.target.value})} placeholder="Soket, dudukan, ukuran kipas…" className="w-full rounded border border-slate-300 px-3 py-2"/></label>
                   </div>
                 </div>
+                <ItemSubstituteTable items={data.items} itemId={editingItem?.id} value={itemForm.substitutes} onChange={substitutes=>setItemForm({...itemForm,substitutes})}/>
                 <VehicleCompatibilityPicker canVerifyFitment={canVerifyItems} catalog={vehicleCatalog} itemName={itemForm.name} copySources={compatibilityCopySources} value={itemForm.vehicleCompatibilities} onChange={vehicleCompatibilities=>setItemForm({...itemForm,vehicleCompatibilities})}/>
               </div>}
               {itemFormTab === 'movement' && <div className="min-h-[560px] rounded border border-slate-300 bg-white shadow-sm">

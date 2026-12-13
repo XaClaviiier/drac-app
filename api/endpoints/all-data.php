@@ -36,6 +36,8 @@ foreach ([
     ['items','technical_notes','TEXT NULL AFTER alternate_part_numbers'],
 ] as [$table,$column,$definition]) ensureTableColumn($pdo,$table,$column,$definition);
 $pdo->exec("CREATE TABLE IF NOT EXISTS item_product_types(id VARCHAR(64) NOT NULL PRIMARY KEY,code VARCHAR(20) NOT NULL UNIQUE,name VARCHAR(100) NOT NULL UNIQUE,category_id VARCHAR(64) NULL,is_active TINYINT(1) NOT NULL DEFAULT 1,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+require_once __DIR__ . '/../item-substitutes.php';
+ensureItemSubstituteSchema($pdo);
 $inventoryColumns = [
     ['items','product_type_id','VARCHAR(64) NULL AFTER category_name'],
     ['items','product_type_name','VARCHAR(100) NULL AFTER product_type_id'],
@@ -320,6 +322,7 @@ try {
     $vehicleBrandLinks=$pdo->query("SELECT ivb.item_id,ivb.vehicle_brand_id,b.name FROM item_vehicle_brands ivb JOIN vehicle_brands b ON b.id=ivb.vehicle_brand_id ORDER BY ivb.sort_order,b.name")->fetchAll();$vehicleBrandsByItem=[];foreach($vehicleBrandLinks as $link)$vehicleBrandsByItem[$link['item_id']][]=$link;
     $compatibilityLinks=$pdo->query("SELECT c.item_id,c.brand_id AS brandId,b.name AS brandName,c.model_id AS modelId,m.name AS modelName,c.generation_id AS generationId,g.name AS generationName,c.year_from AS yearFrom,c.year_to AS yearTo,c.engine_cc AS engineCc,c.engine_type AS engineType,c.engine_code AS engineCode,c.variant,c.transmission,c.hvac_type AS hvacType,c.fitment_status AS fitmentStatus,c.source,c.notes FROM item_vehicle_compatibilities c JOIN vehicle_brands b ON b.id=c.brand_id LEFT JOIN vehicle_models m ON m.id=c.model_id LEFT JOIN vehicle_generations g ON g.id=c.generation_id ORDER BY c.item_id,c.sort_order,c.id")->fetchAll();$compatibilitiesByItem=[];foreach($compatibilityLinks as $link){$link['yearFrom']=$link['yearFrom']!==null?(int)$link['yearFrom']:null;$link['yearTo']=$link['yearTo']!==null?(int)$link['yearTo']:null;$link['engineCc']=$link['engineCc']!==null?(int)$link['engineCc']:null;$compatibilitiesByItem[$link['item_id']][]=$link;}
     $branchMinimumsByItem = loadItemBranchMinimums($pdo, array_column($rows, 'id'), $allowedBranchIds);
+    $substitutesByItem = loadItemSubstitutes($pdo);
     $membersByGroup = [];
     foreach ($groupMembersAll as $m) {
         $membersByGroup[$m['group_item_id']][] = [
@@ -350,6 +353,7 @@ try {
         $r['vehicleBrandIds']=array_values(array_column($linkedBrands,'vehicle_brand_id'));
         $r['vehicleBrandNames']=array_values(array_column($linkedBrands,'name'));
         $r['vehicleCompatibilities']=$compatibilitiesByItem[$r['id']]??[];
+        $r['substitutes']=$substitutesByItem[$r['id']]??[];
         $r['oemPartNumber']=$r['oem_part_number']??'';
         $r['alternatePartNumbers']=$r['alternate_part_numbers']??'';
         $r['technicalNotes']=$r['technical_notes']??'';
