@@ -4,7 +4,7 @@ import DocumentTabBar from '../components/DocumentTabBar';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import type { MouseEvent as ReactMouseEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Boxes, ChevronDown, ChevronUp, Download, Edit, FolderTree, Layers, Plus, Save, Search, Trash2, Upload, X, AlertCircle, CheckCircle2, FileText, RefreshCw, Printer, List } from 'lucide-react';
+import { Boxes, ChevronDown, ChevronUp, Download, Edit, FolderTree, Layers, Plus, Save, Search, Trash2, Upload, X, Tags, AlertCircle, CheckCircle2, FileText, RefreshCw, Printer, List } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import type { Item, ItemCategory, ItemType, GroupMember, StockMovement, ItemVehicleCompatibility, ItemSubstitute } from '../types';
 import { failSystemProcess, finishSystemProcess, startSystemProcess, updateSystemProcess } from '../lib/processQueue';
@@ -105,6 +105,7 @@ export default function ItemsAndServices() {
     deleteItem,
     addItemCategory,
     updateItemCategory,
+    deleteItemCategory,
     currentBranchId,
     resolveBranchId,
     hasPermission,
@@ -166,6 +167,8 @@ export default function ItemsAndServices() {
   useEffect(()=>{api.get<any>('vehicle-catalog').then(res=>{const brands=res.data?.brands||[];setVehicleBrands(brands);setVehicleCatalog(brands);}).catch(()=>{setVehicleBrands([]);setVehicleCatalog([]);});},[]);
   type ItemBrandMaster={id:string;code:string;name:string;description:string;isActive:boolean;sortOrder?:number;usageCount?:number;orderMode?:'auto'|'manual'};
   const [brandSearch,setBrandSearch]=useState('');
+  const [showCategoryList,setShowCategoryList]=useState(false);
+  const [categorySearch,setCategorySearch]=useState('');
   const [brandEditorOpen,setBrandEditorOpen]=useState(false);
   const [brandOrder,setBrandOrder]=useState('');
   const [itemBrands,setItemBrands]=useState<ItemBrandMaster[]>([]);
@@ -445,6 +448,16 @@ export default function ItemsAndServices() {
   }, [data.items, searchParams, setSearchParams]);
 
   useEffect(() => {
+    if (searchParams.get('master') !== 'item-categories') return;
+    setShowItemModal(false);
+    setItemListTab('list');
+    setShowCategoryList(true);
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.delete('master');
+    setSearchParams(nextParams, { replace: true });
+  }, [searchParams, setSearchParams]);
+
+  useEffect(() => {
     if (searchParams.get('master') !== 'item-brands') return;
     setShowItemModal(false);
     setItemListTab('list');
@@ -673,6 +686,18 @@ export default function ItemsAndServices() {
     };
     if (editingCategory) updateItemCategory(editingCategory.id, payload);
     else addItemCategory(payload);
+    setShowCategoryModal(false);
+  };
+
+  const categoryItemCount = (categoryId: string) => data.items.filter(item => item.categoryId === categoryId).length;
+  const categoryKeyword = categorySearch.trim().toLowerCase();
+  const shownCategories = data.itemCategories.filter(category => `${category.code} ${category.name} ${category.description || ''}`.toLowerCase().includes(categoryKeyword));
+  const closeCategoryList = () => { setShowCategoryList(false); setCategorySearch(''); };
+  const removeCategory = async (category: ItemCategory) => {
+    const used = categoryItemCount(category.id);
+    if (used > 0) return window.alert(`Kategori "${category.name}" tidak bisa dihapus. Masih dipakai oleh ${used} barang/jasa. Pindahkan ke kategori lain terlebih dahulu.`);
+    if (!await askAccurateConfirmation({ title: 'Konfirmasi Penghapusan', message: `Hapus kategori "${category.name}" (${category.code})?`, confirmLabel: 'Hapus', destructive: true })) return;
+    await deleteItemCategory(category.id);
     setShowCategoryModal(false);
   };
 
@@ -1372,8 +1397,9 @@ export default function ItemsAndServices() {
           <button type="button" className="stock-movement-tool-button" title="Ekspor seluruh master barang dan jasa (CSV, tanpa paket)" onClick={exportCurrentData}><Download size={18}/></button>
           {hasPermission('item:create') && <>
             <button type="button" className="stock-movement-tool-button" title="Impor barang dan jasa" onClick={() => { setShowImportModal(true); setImportPreview([]); setImportErrors([]); setImportSuccess(''); }}><Upload size={18}/></button>
-            <button type="button" className="stock-movement-tool-button" title="Kelola kategori" onClick={() => openCategoryModal()}><FolderTree size={18}/></button>
           </>}
+          <button type="button" className="stock-movement-tool-button" title="Kelola kategori" aria-label="Kelola kategori" onClick={() => setShowCategoryList(true)}><FolderTree size={18}/></button>
+          <button type="button" className="stock-movement-tool-button" title="Kelola merek" aria-label="Kelola merek" onClick={() => setShowBrandModal(true)}><Tags size={18}/></button>
         </>}
         columns={<>
           <div className="lg:hidden"><label><input type="checkbox" checked={compactMobile} onChange={event => setCompactMobile(event.target.checked)}/>Tampilan ringkas di ponsel</label></div>
@@ -1868,8 +1894,33 @@ export default function ItemsAndServices() {
       )}
 
       {/* ========== Category Modal ========== */}
+      {showCategoryList && (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="category-master-title">
+          <div className="w-full max-w-2xl overflow-hidden rounded-xl bg-white shadow-2xl">
+            <header className="flex items-center justify-between border-b px-5 py-4">
+              <div><h3 id="category-master-title" className="text-lg font-bold">Master Kategori Barang</h3><p className="text-sm text-slate-500">Klik kategori untuk mengubah atau menghapus.</p></div>
+              <button type="button" onClick={closeCategoryList} aria-label="Tutup Master Kategori Barang"><X /></button>
+            </header>
+            <div className="flex items-center gap-2 border-b bg-slate-50 p-4">
+              <label className="relative min-w-0 flex-1"><Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" /><input value={categorySearch} onChange={e => setCategorySearch(e.target.value)} aria-label="Cari kategori" placeholder="Cari kode, nama, atau keterangan…" className="h-9 w-full rounded border bg-white pl-9 pr-3" /></label>
+              {hasPermission('item:create') && <button type="button" onClick={() => openCategoryModal()} title="Kategori Baru" aria-label="Kategori Baru" className="grid h-9 w-9 place-items-center rounded bg-blue-600 text-white hover:bg-blue-700"><Plus className="h-5 w-5" /></button>}
+            </div>
+            <div className="app-table-scroll max-h-[50vh] overflow-y-auto">
+              <table className="w-full text-sm">
+                <thead className="sticky top-0 bg-slate-600 text-white"><tr><th className="p-3 text-left">Kode</th><th className="text-left">Kategori</th><th>Barang</th><th>Status</th></tr></thead>
+                <tbody>{shownCategories.map(row => <tr key={row.id} onClick={() => openCategoryModal(row)} className="cursor-pointer border-b hover:bg-blue-50"><td className="p-3 font-mono">{row.code}</td><td><button type="button" className="text-left" aria-label={`Ubah kategori ${row.name}`}>{row.name}</button></td><td className="text-center font-semibold">{categoryItemCount(row.id)}</td><td className="text-center">{row.isActive ? 'Aktif' : 'Nonaktif'}</td></tr>)}
+                  {!shownCategories.length && <tr><td colSpan={4} className="p-6 text-center text-slate-500">Kategori tidak ditemukan.</td></tr>}</tbody>
+              </table>
+            </div>
+            <footer className="flex justify-end border-t p-4">
+              <button type="button" onClick={closeCategoryList} className="rounded border px-5 py-2">Tutup</button>
+            </footer>
+          </div>
+        </div>
+      )}
+
       {showCategoryModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/50 p-4">
           <div className="w-full max-w-lg rounded-xl bg-white shadow-2xl">
             <div className="flex items-center justify-between border-b border-gray-200 px-6 py-4">
               <div>
@@ -1898,8 +1949,9 @@ export default function ItemsAndServices() {
                 Aktif
               </label>
               <div className="flex justify-end gap-3 border-t border-gray-200 pt-4">
+                {editingCategory && hasPermission('item:delete') && <button type="button" onClick={() => void removeCategory(editingCategory)} className="mr-auto inline-flex items-center gap-2 rounded-lg border border-red-300 px-4 py-2.5 font-medium text-red-600"><Trash2 className="h-4 w-4" /> Hapus</button>}
                 <button type="button" onClick={() => setShowCategoryModal(false)} className="rounded-lg border border-gray-300 px-5 py-2.5 font-medium text-gray-700 hover:bg-gray-50">Batal</button>
-                <button type="submit" className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-5 py-2.5 font-medium text-white hover:bg-blue-700"><Save className="h-4 w-4" /> Simpan</button>
+                {hasPermission(editingCategory ? 'item:edit' : 'item:create') && <button type="submit" className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-5 py-2.5 font-medium text-white hover:bg-blue-700"><Save className="h-4 w-4" /> Simpan</button>}
               </div>
             </form>
           </div>

@@ -21,7 +21,6 @@ const GoodsReceiptWorkspace = lazy(() => import('./pages/GoodsReceiptWorkspace')
 const Suppliers = lazy(() => import('./pages/Suppliers'));
 const PurchaseInvoicesPage = lazy(() => import('./pages/PurchaseInvoices'));
 const AIAssistant = lazy(() => import('./pages/AIAssistant'));
-const Categories = lazy(() => import('./pages/Categories'));
 const SettingsPage = lazy(() => import('./pages/SettingsPage'));
 const Warehouses = lazy(() => import('./pages/Warehouses'));
 const WarehouseTransfers = lazy(() => import('./pages/WarehouseTransfersWorkspace'));
@@ -137,7 +136,7 @@ function AppRoutes() {
         </Route>
         <Route path="receipt-supplier-mapping" element={protectedPage('receipt:supplier', <GoodsReceiptPage key="supplier-mapping" mode="supplier-mapping" />)} />
         <Route path="purchase-invoices" element={protectedPage('purchase:view', <PurchaseInvoicesPage />)} />
-        <Route path="categories" element={protectedPage('item:view', <Categories />)} />
+        <Route path="categories" element={<Navigate to="/items?master=item-categories" replace />} />
         <Route path="ai" element={protectedPage('ai:view', <AIAssistant />)} />
         <Route path="users" element={protectedPage('user:view', <UsersAndRoles />)} />
         <Route path="settings" element={protectedPage('settings:view', <SettingsPage />)} />

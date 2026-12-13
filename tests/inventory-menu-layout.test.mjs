@@ -56,7 +56,7 @@ test('ikon Persediaan profesional tetap mengikuti route dan permission yang ada'
     ['Stok Opname', '/reports/stock-count-sheet', 'stock_opname:view'],
     ['Barang & Jasa', '/items', 'item:view'],
     ['Gudang', '/warehouses', 'item:view'],
-    ['Kategori Barang', '/categories', 'item:view'],
+    ['Kategori Barang', '/items?master=item-categories', 'item:view'],
     ['Merek Barang', '/items?master=item-brands', 'item:view'],
   ];
   for (const [label, path, permission] of routesAndPermissions) {

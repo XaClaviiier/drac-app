@@ -583,7 +583,7 @@ const desktopGroups = [
       },
       {
         label: "Kategori Barang",
-        path: "/categories",
+        path: "/items?master=item-categories",
         icon: Tags,
         perm: "item:view",
         tone: "blue",
