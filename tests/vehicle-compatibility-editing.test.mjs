@@ -135,3 +135,19 @@ test('mobil kembar ikut ditambah dan tampil satu baris', async () => {
   assert.equal(JSON.stringify(groupTwinRows([rows[0], { ...rows[1], notes: 'beda' }], catalog)), '[[0],[1]]');
   assert.equal(twinCompatibility({ brandId: 'T', modelId: 'x', modelName: 'Jazz' }, catalog), null);
 });
+
+test('entri model kembar di merek yang salah diabaikan', async () => {
+  const { build } = await import('esbuild');
+  const out = await build({ entryPoints: ['src/lib/vehicleCompatibilityEditing.ts'], bundle: true, write: false, format: 'esm', platform: 'node' });
+  const { suggestModelsFromItemName, twinCompatibility, buildVehicleSearchOptions } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString('base64')}`);
+  const model = (id, name) => ({ id, name, isActive: true, generations: [{ id: id + 'g', name: 'G', isActive: true, engineCcs: [] }] });
+  const catalog = [
+    { id: 'A', name: 'Agya', isActive: true, models: [model('aa', 'Agya')] },
+    { id: 'T', name: 'Toyota', isActive: true, models: [model('ta', 'Agya'), model('tt', 'Terios'), model('tr', 'Rush')] },
+    { id: 'D', name: 'Daihatsu', isActive: true, models: [model('dt', 'Terios')] },
+  ];
+  const names = suggestModelsFromItemName('MGC AGYA RUSH TERIOS', catalog, []).map(row => row.brand.name + ' ' + row.model.name).sort();
+  assert.equal(names.join(', '), 'Daihatsu Terios, Toyota Agya, Toyota Rush');
+  assert.equal(twinCompatibility({ brandId: 'T', modelId: 'tr', modelName: 'Rush' }, catalog).modelId, 'dt');
+  assert.equal(buildVehicleSearchOptions(catalog).some(option => option.model.id === 'aa' || option.model.id === 'tt'), false);
+});

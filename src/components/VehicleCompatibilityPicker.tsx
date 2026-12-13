@@ -144,34 +144,26 @@ export default function VehicleCompatibilityPicker({catalog,value,onChange,canVe
  const closeOnBlur=(close:()=>void)=>(event:FocusEvent<HTMLDivElement>)=>{if(!event.currentTarget.contains(event.relatedTarget as Node|null))close()};
  const showSearchResults=searchOpen&&vehicleSearch.trim()!=='';
 
- return <div className="space-y-4">
+ return <div className="space-y-3">
   {accurateDialogs}
-  <section className="rounded border border-slate-300 bg-white">
-   <div className="border-b border-slate-200 px-3 py-2"><h5 id="vehicle-compatibility-mode-label" className="text-sm font-semibold text-slate-800">Cocok untuk</h5></div>
-   <div role="radiogroup" aria-labelledby="vehicle-compatibility-mode-label" className="grid gap-2 p-3 sm:grid-cols-3">{MODE_OPTIONS.map(([option,label,description])=>{const disabledReason=modeDisabledReason(option);const checked=mode===option;
-    return <label key={option} title={disabledReason||undefined} className={`flex cursor-pointer items-start gap-2.5 rounded border px-3 py-2.5 transition-colors ${checked?'border-blue-600 bg-blue-50':'border-slate-300 bg-white hover:border-blue-300'} ${disabledReason&&!checked?'cursor-not-allowed opacity-60 hover:border-slate-300':''}`}>
-     <input type="radio" name="vehicle-compatibility-mode" value={option} checked={checked} disabled={Boolean(disabledReason)&&!checked} onChange={()=>void chooseMode(option)} className="mt-0.5 h-4 w-4 shrink-0 accent-blue-600"/>
-     <span><span className={`block text-sm font-semibold ${checked?'text-blue-800':'text-slate-800'}`}>{label}</span><span className="mt-0.5 block text-xs leading-4 text-slate-600">{description}</span></span>
-    </label>})}</div>
-  </section>
-
   {hasConflict&&<div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
    <span className="flex items-start gap-2"><TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true"/>Baris Universal masih ada, jadi barang ini tetap ditawarkan untuk semua mobil.</span>
    {universalRows.some(removable)&&<button type="button" onClick={removeUniversalRows} className="h-8 rounded border border-amber-400 bg-white px-3 text-xs font-semibold text-amber-900 hover:bg-amber-100">Hapus Universal</button>}
   </div>}
+  <section className="rounded border border-slate-300 bg-white">
+   <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+    <h5 id="vehicle-compatibility-mode-label" className="text-sm font-semibold text-slate-800">Mobil yang cocok</h5>
+    <div role="radiogroup" aria-labelledby="vehicle-compatibility-mode-label" className="inline-flex overflow-hidden rounded border border-slate-300 text-sm">{MODE_OPTIONS.map(([option,label,description])=>{const disabledReason=modeDisabledReason(option);const checked=mode===option;
+     return <label key={option} title={disabledReason||description} className={`cursor-pointer border-l border-slate-300 px-3 py-1.5 font-semibold first:border-l-0 focus-within:ring-2 focus-within:ring-inset focus-within:ring-blue-400 ${checked?'bg-blue-600 text-white':'bg-white text-slate-700 hover:bg-blue-50'} ${disabledReason&&!checked?'cursor-not-allowed opacity-50':''}`}>
+      <input type="radio" name="vehicle-compatibility-mode" value={option} checked={checked} disabled={Boolean(disabledReason)&&!checked} onChange={()=>void chooseMode(option)} className="sr-only"/>{label}
+     </label>})}</div>
+   </div>
+   {mode!=='specific'&&<p className="border-t border-slate-200 px-3 py-2 text-xs text-slate-600">{MODE_OPTIONS.find(([option])=>option===mode)?.[2]}</p>}
 
-  {suggestions.length>0&&<div className="flex flex-wrap items-center gap-2 rounded border border-blue-200 bg-blue-50 px-3 py-2">
-   <span className="text-xs font-semibold text-blue-900">Terbaca dari nama barang:</span>
-   {suggestions.map(({brand,model})=><button key={model.id} type="button" onClick={()=>addRows([compatibilityFromSearchOption({brand,model,generation:null,engineCc:null})])} className="h-7 rounded-full border border-blue-300 bg-white px-3 text-xs font-semibold text-blue-800 hover:bg-blue-100">+ {brand.name} {model.name}</button>)}
-   {suggestions.length>1&&<button type="button" onClick={()=>addRows(suggestions.map(({brand,model})=>compatibilityFromSearchOption({brand,model,generation:null,engineCc:null})))} className="h-7 rounded-full bg-blue-600 px-3 text-xs font-semibold text-white hover:bg-blue-700">Tambah semua ({suggestions.length})</button>}
-  </div>}
-
-  {mode==='specific'&&<section className="overflow-visible rounded border border-slate-300 bg-slate-50">
-   <div className="border-b border-slate-200 bg-white px-3 py-2"><h5 className="text-sm font-semibold text-slate-800">Pilih tipe mobil</h5><p className="mt-0.5 text-xs text-slate-500">Ketik merek, tipe, generasi, tahun, atau CC. Pilih beberapa mobil sekaligus; daftar tetap terbuka.</p></div>
-   <div className="flex flex-col gap-2 p-3 sm:flex-row">
+   {mode==='specific'&&<div className="flex flex-col gap-2 border-t border-slate-200 p-3 sm:flex-row sm:items-start">
     <div className="relative flex-1" onBlur={closeOnBlur(()=>setSearchOpen(false))}>
      <input ref={searchInputRef} value={vehicleSearch} onChange={e=>{setVehicleSearch(e.target.value);setSearchOpen(true)}} onFocus={()=>setSearchOpen(true)} onKeyDown={e=>{if(e.key==='Escape')setSearchOpen(false)}}
-      placeholder="Cari tipe mobil, contoh: Agya 1.2" aria-label="Cari tipe mobil" aria-expanded={showSearchResults} aria-controls="vehicle-compatibility-results" className={`${fieldClass} mt-0 h-10`}/>
+      placeholder="Cari tipe mobil, contoh: Agya 1.2" aria-label="Cari tipe mobil" aria-expanded={showSearchResults} aria-controls="vehicle-compatibility-results" className={`${fieldClass} mt-0`}/>
      {showSearchResults&&<div id="vehicle-compatibility-results" className="absolute left-0 right-0 top-full z-30 mt-1 max-h-80 overflow-y-auto rounded border border-slate-300 bg-white shadow-xl">
       {filteredSearchOptions.map(option=>{const added=addedKeys.has(compatibilityVehicleKey(compatibilityFromSearchOption(option)));
        return <button type="button" key={option.key} aria-pressed={added} onMouseDown={e=>e.preventDefault()} onClick={()=>toggleSearchOption(option)} className={`flex w-full items-center justify-between gap-3 border-b border-slate-100 px-3 py-2.5 text-left text-sm ${added?'bg-blue-50':'hover:bg-blue-50'}`}>
@@ -184,7 +176,7 @@ export default function VehicleCompatibilityPicker({catalog,value,onChange,canVe
      </div>}
     </div>
     <div className="relative" onBlur={closeOnBlur(()=>setCopyOpen(false))}>
-     <button type="button" aria-expanded={copyOpen} onClick={()=>{setCopyOpen(open=>!open);setCopySearch('')}} className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-700 hover:bg-slate-100 sm:w-auto"><Copy className="h-4 w-4" aria-hidden="true"/>Salin dari barang lain</button>
+     <button type="button" aria-expanded={copyOpen} onClick={()=>{setCopyOpen(open=>!open);setCopySearch('')}} className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded px-3 text-sm font-semibold text-blue-700 hover:bg-blue-50 sm:w-auto"><Copy className="h-4 w-4" aria-hidden="true"/>Salin dari barang lain</button>
      {copyOpen&&<div className="absolute right-0 top-full z-30 mt-1 w-[min(26rem,calc(100vw-3rem))] overflow-hidden rounded border border-slate-300 bg-white shadow-xl">
       <div className="border-b border-slate-200 p-2"><input autoFocus value={copySearch} onChange={e=>setCopySearch(e.target.value)} onKeyDown={e=>{if(e.key==='Escape')setCopyOpen(false)}} placeholder="Cari kode atau nama barang" aria-label="Cari barang sumber kecocokan" className={`${fieldClass} mt-0`}/></div>
       <div className="max-h-72 overflow-y-auto">{copyResults.map(({source,rows})=><button type="button" key={source.id} onClick={()=>{addRows(rows);setCopyOpen(false)}} className="block w-full border-b border-slate-100 px-3 py-2 text-left text-sm hover:bg-blue-50">
@@ -194,14 +186,13 @@ export default function VehicleCompatibilityPicker({catalog,value,onChange,canVe
       {!copyResults.length&&<p className="px-3 py-4 text-center text-xs text-slate-500">Tidak ada barang lain dengan kecocokan mobil tertentu{copySearch.trim()?' yang cocok dengan pencarian':''}.</p>}</div>
      </div>}
     </div>
-    <button type="button" onClick={openCreateModal} className="h-10 shrink-0 rounded border border-blue-600 bg-white px-3 text-sm font-semibold text-blue-700 hover:bg-blue-50">+ Detail (kode mesin, varian, AC)</button>
-   </div>
-  </section>}
+    <button type="button" onClick={openCreateModal} title="Isi mobil beserta generasi, kode mesin, varian, atau AC" className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded px-3 text-sm font-semibold text-blue-700 hover:bg-blue-50 sm:w-auto shrink-0">+ Isi manual</button>
+   </div>}
 
-  <section className="overflow-hidden rounded border border-slate-300 bg-white">
-   <div className="border-b border-slate-200 bg-slate-50 px-3 py-2"><h5 className="text-sm font-semibold text-slate-800">Daftar kecocokan</h5><p className="text-xs text-slate-500">{value.length} kecocokan tersimpan di form ini</p></div>
-   {value.length>0&&<div className="overflow-x-auto"><table className="block w-full text-left sm:table">
-    <thead className="hidden bg-slate-100 text-slate-600 sm:table-header-group"><tr>{['Kecocokan','Status'].map(label=><th key={label} scope="col" className={`px-3 py-2 ${label==='Kecocokan'?'w-full':''}`}>{label}</th>)}<th scope="col" className="px-3 py-2"><span className="sr-only">Ubah dan hapus</span></th></tr></thead>
+   {suggestions.length>0&&<div className="border-t border-slate-200 px-3 py-2"><button type="button" title={suggestions.map(({brand,model})=>`${brand.name} ${model.name}`).join(', ')} onClick={()=>addRows(suggestions.map(({brand,model})=>compatibilityFromSearchOption({brand,model,generation:null,engineCc:null})))} className="rounded text-left text-sm font-semibold text-blue-700 hover:underline">+ Tambah {suggestions.length} mobil dari nama barang</button></div>}
+
+   {value.length>0&&<div className="relative overflow-x-auto border-t border-slate-200"><table className="block w-full text-left sm:table">
+    <thead className="sr-only"><tr><th scope="col">Kecocokan</th><th scope="col">Status</th><th scope="col">Ubah dan hapus</th></tr></thead>
     <tbody className="block divide-y divide-slate-200 sm:table-row-group">{groupTwinRows(value,activeBrands).map(group=>{const index=group[0];const row=value[index];
      const vehicleName=isUniversalCompatibility(row)?'Semua mobil':group.map(i=>`${value[i].brandName||'Semua merek'} ${value[i].modelName||'Semua model'}`).join(' / ');
      const status=(row.fitmentStatus||'Pending') as FitmentStatus;
@@ -210,14 +201,13 @@ export default function VehicleCompatibilityPicker({catalog,value,onChange,canVe
      const details=[row.generationName?[row.generationName,years].filter(Boolean).join(' '):years,row.engineCc?`${row.engineCc.toLocaleString('id-ID')} CC`:null,row.engineType,row.engineCode,row.variant?`Varian ${row.variant}`:null,row.transmission,row.hvacType?`AC ${row.hvacType}`:null,row.source?`Sumber: ${row.source}`:null,row.notes?`Catatan: ${row.notes}`:null].filter(Boolean).join(' · ');
      const cell='min-w-0 sm:px-3 sm:py-2 sm:align-middle';
      return <tr key={`${compatibilityKey(row)}:${index}`} onClick={e=>{if(!(e.target as HTMLElement).closest('button,select'))openEditModal(index)}} title={editable(row)?'Klik untuk mengubah':undefined} className={`grid grid-cols-2 items-center gap-x-3 gap-y-1 px-3 py-3 sm:table-row sm:p-0 ${editable(row)?'cursor-pointer hover:bg-blue-50':''}`}>
-      <td className={`${cell} col-span-2`}><b className="font-semibold text-slate-800">{vehicleName}</b>{details&&<span className="text-slate-600"> · {details}</span>}</td>
+      <td className={`${cell} col-span-2 sm:w-full`}><b className="font-semibold text-slate-800">{vehicleName}</b>{details&&<span className="text-slate-600"> · {details}</span>}</td>
       <td className={cell}>{canVerifyFitment
        ?<select value={status} onChange={e=>changeStatus(group,e.target.value as FitmentStatus)} aria-label={`Status kecocokan ${formatVehicleCompatibility(row)}`} className={`h-9 w-40 cursor-pointer rounded px-2 text-sm font-semibold ${statusFieldTone(status)}`}>{STATUS_OPTIONS.map(([optionValue,label])=><option key={optionValue} value={optionValue}>{label}</option>)}</select>
        :<span className={`inline-block rounded-full px-2 py-1 text-[11px] font-semibold ${statusTone(status)}`}>{STATUS_OPTIONS.find(([optionValue])=>optionValue===status)?.[1]}</span>}</td>
       <td className={`${cell} whitespace-nowrap text-right`}>{editable(row)&&<button type="button" onClick={()=>openEditModal(index)} title="Ubah kecocokan" aria-label={`Ubah kecocokan ${formatVehicleCompatibility(row)}`} className="rounded p-2 text-slate-400 hover:bg-blue-100 hover:text-blue-700"><Pencil className="h-4 w-4"/></button>}{(canVerifyFitment||row.fitmentStatus==='Pending')&&<button type="button" onClick={()=>onChange(value.filter((_,i)=>!group.includes(i)))} title="Hapus kecocokan" aria-label="Hapus kecocokan" className="rounded p-2 text-slate-400 hover:bg-red-50 hover:text-red-600"><X className="h-4 w-4"/></button>}</td>
      </tr>})}</tbody>
    </table></div>}
-   {!value.length&&<p className="px-3 py-8 text-center text-xs text-slate-500">Belum ada kecocokan kendaraan.</p>}
   </section>
   {createOpen&&<div className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/40 p-4" role="dialog" aria-modal="true" aria-label={editing?'Ubah kompatibilitas kendaraan':'Tambah kompatibilitas kendaraan'}><div className="max-h-[calc(100dvh-2rem)] w-full max-w-5xl overflow-y-auto rounded-lg border border-slate-300 bg-white shadow-2xl">
    <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-5 py-3"><h4 className="text-base font-semibold text-slate-900">{editing?'Ubah':'Tambah'} Kompatibilitas Kendaraan</h4><button type="button" onClick={()=>setCreateOpen(false)} className="rounded p-1 text-slate-500 hover:bg-slate-200" aria-label="Tutup"><X className="h-5 w-5"/></button></div>

@@ -1611,9 +1611,6 @@ export default function ItemsAndServices() {
                 </div>
               </div>}
               {itemFormTab === 'compatibility' && <div className="min-h-[520px] rounded border border-slate-300 bg-white p-5 shadow-sm">
-                <div className="mb-5 flex flex-wrap items-start justify-between gap-3 border-b border-slate-300 pb-4">
-                  <div><h4 className="text-lg font-medium text-blue-600">Kompatibilitas Kendaraan</h4><p className="text-sm text-slate-600">Satu barang dapat digunakan oleh banyak kendaraan. Status Pending tidak dianggap cocok final sebelum diverifikasi.</p></div>
-                </div>
                 <ItemSubstituteTable items={data.items} itemId={editingItem?.id} value={itemForm.substitutes} onChange={substitutes=>setItemForm({...itemForm,substitutes})}/>
                 <VehicleCompatibilityPicker canVerifyFitment={canVerifyItems} catalog={vehicleCatalog} itemName={itemForm.name} copySources={compatibilityCopySources} value={itemForm.vehicleCompatibilities} onChange={vehicleCompatibilities=>setItemForm({...itemForm,vehicleCompatibilities})}/>
               </div>}

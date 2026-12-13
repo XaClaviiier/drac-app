@@ -53,8 +53,17 @@ export const compatibilityFromSearchOption = (option: Pick<VehicleSearchOption, 
   fitmentStatus: 'Pending', source: null, notes: null,
 });
 
+/** Merek resmi model kembar. Entri yang sama di merek lain (mis. "Toyota Terios") diabaikan. */
+const TWIN_BRANDS: Record<string, string> = { AGYA: 'TOYOTA', CALYA: 'TOYOTA', AVANZA: 'TOYOTA', RUSH: 'TOYOTA', AYLA: 'DAIHATSU', SIGRA: 'DAIHATSU', XENIA: 'DAIHATSU', TERIOS: 'DAIHATSU' };
+
+const isStrayModel = (brand: VehicleCatalogBrandOption, model: VehicleCatalogModelOption, catalog: VehicleCatalogBrandOption[]) => {
+  const owner = TWIN_BRANDS[upper(model.name)];
+  return Boolean(owner) && upper(brand.name) !== owner
+    && catalog.some(other => other.isActive && upper(other.name) === owner && other.models.some(item => item.isActive && upper(item.name) === upper(model.name)));
+};
+
 export function buildVehicleSearchOptions(catalog: VehicleCatalogBrandOption[]): VehicleSearchOption[] {
-  return catalog.filter(brand => brand.isActive && !isUniversalBrand(brand)).flatMap(brand => brand.models.filter(model => model.isActive).flatMap(model => {
+  return catalog.filter(brand => brand.isActive && !isUniversalBrand(brand)).flatMap(brand => brand.models.filter(model => model.isActive && !isStrayModel(brand, model, catalog)).flatMap(model => {
     const generations = model.generations.filter(generation => generation.isActive);
     return [
       // Pilihan "semua generasi" hanya berguna bila model punya lebih dari satu generasi.
@@ -92,7 +101,7 @@ export function suggestModelsFromItemName(itemName: string, catalog: VehicleCata
   const containsSequence = (sequence: string[]) => nameWords.some((_, start) => sequence.every((word, offset) => nameWords[start + offset] === word));
   return catalog.filter(brand => brand.isActive && !isUniversalBrand(brand)).flatMap(brand => brand.models
     .filter(model => {
-      if (!model.isActive || usedModels.has(model.id)) return false;
+      if (!model.isActive || usedModels.has(model.id) || isStrayModel(brand, model, catalog)) return false;
       const modelWords = words(model.name);
       // Nama model pendek atau angka saja (misalnya "86") terlalu mudah salah tebak.
       if (!modelWords.length || modelWords.join('').length < 3 || modelWords.every(word => /^\d+$/.test(word))) return false;
@@ -159,7 +168,7 @@ export function twinCompatibility(row: ItemVehicleCompatibility, catalog: Vehicl
   if (!row.modelId || !pair) return null;
   const twinName = pair[0] === name ? pair[1] : pair[0];
   for (const brand of catalog.filter(item => item.isActive)) {
-    const model = brand.models.find(item => item.isActive && upper(item.name) === twinName);
+    const model = brand.models.find(item => item.isActive && upper(item.name) === twinName && !isStrayModel(brand, item, catalog));
     if (model) return { ...row, brandId: brand.id, brandName: brand.name, modelId: model.id, modelName: model.name, generationId: undefined, generationName: undefined };
   }
   return null;
