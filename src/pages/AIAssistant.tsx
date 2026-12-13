@@ -220,7 +220,7 @@ export default function AIAssistant() {
   const {
     data, currentUser, currentBranchId, setCurrentBranchId,
     addWorkOrder, addCustomer, updateCustomer, generateCustomerCode, addVehicle, updateVehicle, generateDocumentNumber,
-    addGoodsReceipt, generateReceiptNumber, hasPermission, refreshData,
+    addGoodsReceipt, generateReceiptNumber, hasPermission, refreshData, findActiveWoByPlate,
   } = useApp();
   const { askAccurateConfirmation, accurateDialogs } = useAccurateDialogs();
 
@@ -2301,6 +2301,10 @@ ${buildSmartContext(userMsgText)}`;
     return receipt ? buildGoodsReceiptShareText(receipt, { warehouseName: data.warehouses.find(row => row.id === receipt.warehouseId)?.name || '-' }) : stored;
   };
 
+  const pendingActiveWO = pendingAction?.action === 'create_wo'
+    ? findActiveWoByPlate(String(pendingAction.plateNumber || ''))
+    : null;
+
   const confirmAction = async () => {
     if (confirmActionLockRef.current || !pendingAction) return;
     if (pendingAction.action !== 'create_goods_receipt' && !pendingBranchId) return;
@@ -2336,6 +2340,7 @@ ${buildSmartContext(userMsgText)}`;
       }
     } catch (e: any) {
       if (pendingAction.action === 'create_goods_receipt') setReceiptError(e.message || 'Gagal menyimpan penerimaan.');
+      if (pendingAction.action === 'create_wo') void refreshData();
       setMessages(h => [...h, { role: 'assistant', content: `⚠️ ${pendingAction.action === 'create_goods_receipt' ? 'Gagal menyimpan Penerimaan Barang' : 'Gagal membuat WO'}: ${e.message}`, error: true, time: now() }]);
     } finally {
       if (completed) {
@@ -2881,9 +2886,15 @@ ${buildSmartContext(userMsgText)}`;
                     </div>
                   </div>}
                 </div>
+                {pendingActiveWO && (
+                  <div role="alert" className="mb-3 rounded-lg border border-amber-500/60 bg-amber-950/40 p-3 text-xs text-amber-200">
+                    <p>Kendaraan ini masih punya WO aktif di {cabangName(pendingActiveWO.branchId)}. Selesaikan atau lanjutkan WO itu dulu.</p>
+                    <button type="button" onClick={() => handleMessageAction({ label: pendingActiveWO.woNumber, type: 'open_workorder', value: pendingActiveWO.id })} className="mt-2 w-full rounded-lg bg-amber-500 py-2 font-bold text-slate-950 hover:bg-amber-400">Buka {pendingActiveWO.woNumber}</button>
+                  </div>
+                )}
                 <div className="flex gap-2">
                   <button onClick={() => { setPendingAction(null); setPendingBranchId(''); }} className="flex-1 rounded-lg border border-slate-600 py-2 text-xs font-semibold text-slate-300 hover:bg-slate-800">Batal</button>
-                  <button disabled={busy || !pendingBranchId || (!pendingAction.description?.trim() || pendingAction.vehicleCatalogResolution?.status !== 'ready' || (pendingAction.customerCandidates?.length > 0 && !pendingAction.customerMatchResolved))} onClick={confirmAction} className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-cyan-500 py-2 text-xs font-bold text-slate-900 hover:bg-cyan-400 disabled:cursor-not-allowed disabled:bg-slate-600 disabled:text-slate-400">
+                  <button disabled={busy || !!pendingActiveWO || !pendingBranchId || (!pendingAction.description?.trim() || pendingAction.vehicleCatalogResolution?.status !== 'ready' || (pendingAction.customerCandidates?.length > 0 && !pendingAction.customerMatchResolved))} onClick={confirmAction} className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-cyan-500 py-2 text-xs font-bold text-slate-900 hover:bg-cyan-400 disabled:cursor-not-allowed disabled:bg-slate-600 disabled:text-slate-400">
                     <CheckCircle2 className="h-4 w-4" /> {pendingBranchId ? `Buat WO di ${cabangName(pendingBranchId).replace('CABANG ', '')}` : 'Pilih Cabang'}
                   </button>
                 </div>
