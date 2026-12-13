@@ -116,3 +116,22 @@ test('CC bisa dipilih tanpa generasi: gabungan CC generasi aktif, dan server mem
   assert.ok(endpoint.includes("$engineCc > 10000"));
   assert.ok(!endpoint.includes('Pilih generasi kendaraan sebelum CC'));
 });
+
+test('mobil kembar ikut ditambah dan tampil satu baris', async () => {
+  const { build } = await import('esbuild');
+  const out = await build({ entryPoints: ['src/lib/vehicleCompatibilityEditing.ts'], bundle: true, write: false, format: 'esm', platform: 'node' });
+  const { withTwins, groupTwinRows, twinCompatibility } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString('base64')}`);
+  const catalog = [
+    { id: 'T', name: 'Toyota', isActive: true, models: [{ id: 'agya', name: 'Agya', isActive: true, generations: [] }] },
+    { id: 'D', name: 'Daihatsu', isActive: true, models: [{ id: 'ayla', name: 'Ayla', isActive: true, generations: [] }] },
+  ];
+  const agya = { brandId: 'T', brandName: 'Toyota', modelId: 'agya', modelName: 'Agya', generationId: 'g1', engineCc: 1000, fitmentStatus: 'Pending' };
+  const rows = withTwins([agya], [], catalog);
+  assert.equal(rows.length, 2);
+  assert.equal(rows[1].modelName, 'Ayla');
+  assert.equal(rows[1].generationId, undefined);
+  assert.equal(JSON.stringify(groupTwinRows(rows, catalog)), '[[0,1]]');
+  assert.equal(withTwins([agya], [rows[1]], catalog).length, 1);
+  assert.equal(JSON.stringify(groupTwinRows([rows[0], { ...rows[1], notes: 'beda' }], catalog)), '[[0],[1]]');
+  assert.equal(twinCompatibility({ brandId: 'T', modelId: 'x', modelName: 'Jazz' }, catalog), null);
+});

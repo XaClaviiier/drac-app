@@ -5,7 +5,7 @@ import useAccurateDialogs from '../hooks/useAccurateDialogs';
 import {
   buildVehicleSearchOptions, compatibilityFromSearchOption, compatibilityMode, compatibilityVehicleKey, filterCopySources,
   filterVehicleSearchOptions, isUniversalBrand, isUniversalCompatibility, mergeCompatibilities, suggestModelsFromItemName,
-  universalCompatibilityRow, replaceCompatibility, compatibilityYearError, engineCcOptions, type CompatibilityCopySource, type CompatibilityMode, type VehicleCatalogBrandOption, type VehicleSearchOption,
+  universalCompatibilityRow, replaceCompatibility, compatibilityYearError, engineCcOptions, groupTwinRows, twinCompatibility, twinIndex, withTwins, type CompatibilityCopySource, type CompatibilityMode, type VehicleCatalogBrandOption, type VehicleSearchOption,
 } from '../lib/vehicleCompatibilityEditing';
 
 export type { VehicleCatalogBrandOption, VehicleCatalogGenerationOption, VehicleCatalogModelOption } from '../lib/vehicleCompatibilityEditing';
@@ -73,14 +73,15 @@ export default function VehicleCompatibilityPicker({catalog,value,onChange,canVe
  const suggestions=useMemo(()=>suggestModelsFromItemName(itemName,activeBrands,value),[itemName,activeBrands,value]);
  const copyResults=useMemo(()=>copyOpen?filterCopySources(copySources,copySearch):[],[copyOpen,copySources,copySearch]);
 
- const addRows=(rows:ItemVehicleCompatibility[])=>{if(rows.length)onChange(mergeCompatibilities(value,rows,removable))};
+ const addRows=(rows:ItemVehicleCompatibility[])=>{if(rows.length)onChange(mergeCompatibilities(value,withTwins(rows,value,activeBrands),removable))};
  const toggleSearchOption=(option:VehicleSearchOption)=>{
   const row=compatibilityFromSearchOption(option);const key=compatibilityVehicleKey(row);
   const existing=value.find(current=>compatibilityVehicleKey(current)===key);
   if(!existing){addRows([row]);return}
-  if(removable(existing))onChange(value.filter(current=>current!==existing));
+  const partner=value[twinIndex(value,value.indexOf(existing),activeBrands)];
+  if(removable(existing))onChange(value.filter(current=>current!==existing&&current!==partner));
  };
- const changeStatus=(index:number,fitmentStatus:FitmentStatus)=>onChange(value.map((row,i)=>i===index?{...row,fitmentStatus}:row));
+ const changeStatus=(indices:number[],fitmentStatus:FitmentStatus)=>onChange(value.map((row,i)=>indices.includes(i)?{...row,fitmentStatus}:row));
  const removeUniversalRows=()=>onChange(value.filter(row=>!(isUniversalCompatibility(row)&&removable(row))));
  const chooseMode=async(target:CompatibilityMode)=>{
   if(target===mode)return;
@@ -125,7 +126,11 @@ export default function VehicleCompatibilityPicker({catalog,value,onChange,canVe
   if(yearError){setCreateError(yearError);return}
   const row:ItemVehicleCompatibility={...current,brandId:selectedBrand.id,brandName:selectedBrand.name,modelId:selectedModel?.id,modelName:selectedModel?.name,generationId:selectedGeneration?.id,generationName:selectedGeneration?.name,yearFrom,yearTo,engineCc:createDraft.engineCc?Number(createDraft.engineCc):null,engineType:(createDraft.engineType||null) as ItemVehicleCompatibility['engineType'],engineCode:createDraft.engineCode.trim().toUpperCase()||null,variant:createDraft.variant.trim().toUpperCase()||null,transmission:(createDraft.transmission||null) as ItemVehicleCompatibility['transmission'],hvacType:(createDraft.hvacType||null) as ItemVehicleCompatibility['hvacType'],fitmentStatus:current?.fitmentStatus||'Pending',source:createDraft.source.trim()||null,notes:createDraft.notes.trim()||null};
   if(editIndex===null)addRows([row]);
-  else{const next=replaceCompatibility(value,editIndex,row);if(!next){setCreateError('Kecocokan itu sudah ada di daftar.');return}onChange(next)}
+  else{const next=replaceCompatibility(value,editIndex,row);if(!next){setCreateError('Kecocokan itu sudah ada di daftar.');return}
+   // Kembaran ikut diubah; bila belum ada, ditambahkan.
+   const partner=twinIndex(value,editIndex,activeBrands);const twin=twinCompatibility(row,activeBrands);
+   if(partner>=0&&twin)onChange(next.map((item,i)=>i===partner?twin:item));
+   else onChange(mergeCompatibilities(next,withTwins([row],next,activeBrands),removable))}
   setCreateOpen(false);
  };
  const fieldClass='mt-1 h-9 w-full rounded border border-slate-300 bg-white px-2.5 text-sm text-slate-800 outline-none transition focus:border-blue-500 focus:ring-1 focus:ring-blue-200 disabled:bg-slate-100 disabled:text-slate-400';
@@ -190,17 +195,19 @@ export default function VehicleCompatibilityPicker({catalog,value,onChange,canVe
    <div className="border-b border-slate-200 bg-slate-50 px-3 py-2"><h5 className="text-sm font-semibold text-slate-800">Daftar kecocokan</h5><p className="text-xs text-slate-500">{value.length} kecocokan tersimpan di form ini</p></div>
    {value.length>0&&<div className="overflow-x-auto"><table className="block w-full text-left sm:table">
     <thead className="hidden bg-slate-100 text-slate-600 sm:table-header-group"><tr>{['Kecocokan','Status'].map(label=><th key={label} scope="col" className={`px-3 py-2 ${label==='Kecocokan'?'w-full':''}`}>{label}</th>)}<th scope="col" className="px-3 py-2"><span className="sr-only">Ubah dan hapus</span></th></tr></thead>
-    <tbody className="block divide-y divide-slate-200 sm:table-row-group">{value.map((row,index)=>{const status=(row.fitmentStatus||'Pending') as FitmentStatus;
+    <tbody className="block divide-y divide-slate-200 sm:table-row-group">{groupTwinRows(value,activeBrands).map(group=>{const index=group[0];const row=value[index];
+     const vehicleName=isUniversalCompatibility(row)?'Semua mobil':group.map(i=>`${value[i].brandName||'Semua merek'} ${value[i].modelName||'Semua model'}`).join(' / ');
+     const status=(row.fitmentStatus||'Pending') as FitmentStatus;
      const years=row.yearFrom||row.yearTo?`${row.yearFrom||'…'}–${row.yearTo||'sekarang'}`:'';
      // Hanya yang terisi yang ditampilkan, dibaca seperti satu kalimat.
      const details=[row.generationName?[row.generationName,years].filter(Boolean).join(' '):years,row.engineCc?`${row.engineCc.toLocaleString('id-ID')} CC`:null,row.engineType,row.engineCode,row.variant?`Varian ${row.variant}`:null,row.transmission,row.hvacType?`AC ${row.hvacType}`:null,row.source?`Sumber: ${row.source}`:null,row.notes?`Catatan: ${row.notes}`:null].filter(Boolean).join(' · ');
      const cell='min-w-0 sm:px-3 sm:py-2 sm:align-middle';
      return <tr key={`${compatibilityKey(row)}:${index}`} onClick={e=>{if(!(e.target as HTMLElement).closest('button,select'))openEditModal(index)}} title={editable(row)?'Klik untuk mengubah':undefined} className={`grid grid-cols-2 items-center gap-x-3 gap-y-1 px-3 py-3 sm:table-row sm:p-0 ${editable(row)?'cursor-pointer hover:bg-blue-50':''}`}>
-      <td className={`${cell} col-span-2`}><b className="font-semibold text-slate-800">{isUniversalCompatibility(row)?'Semua mobil':`${row.brandName||'Semua merek'} ${row.modelName||'Semua model'}`}</b>{details&&<span className="text-slate-600"> · {details}</span>}</td>
+      <td className={`${cell} col-span-2`}><b className="font-semibold text-slate-800">{vehicleName}</b>{details&&<span className="text-slate-600"> · {details}</span>}</td>
       <td className={cell}>{canVerifyFitment
-       ?<select value={status} onChange={e=>changeStatus(index,e.target.value as FitmentStatus)} aria-label={`Status kecocokan ${formatVehicleCompatibility(row)}`} className={`h-9 w-40 cursor-pointer rounded px-2 text-sm font-semibold ${statusFieldTone(status)}`}>{STATUS_OPTIONS.map(([optionValue,label])=><option key={optionValue} value={optionValue}>{label}</option>)}</select>
+       ?<select value={status} onChange={e=>changeStatus(group,e.target.value as FitmentStatus)} aria-label={`Status kecocokan ${formatVehicleCompatibility(row)}`} className={`h-9 w-40 cursor-pointer rounded px-2 text-sm font-semibold ${statusFieldTone(status)}`}>{STATUS_OPTIONS.map(([optionValue,label])=><option key={optionValue} value={optionValue}>{label}</option>)}</select>
        :<span className={`inline-block rounded-full px-2 py-1 text-[11px] font-semibold ${statusTone(status)}`}>{STATUS_OPTIONS.find(([optionValue])=>optionValue===status)?.[1]}</span>}</td>
-      <td className={`${cell} whitespace-nowrap text-right`}>{editable(row)&&<button type="button" onClick={()=>openEditModal(index)} title="Ubah kecocokan" aria-label={`Ubah kecocokan ${formatVehicleCompatibility(row)}`} className="rounded p-2 text-slate-400 hover:bg-blue-100 hover:text-blue-700"><Pencil className="h-4 w-4"/></button>}{(canVerifyFitment||row.fitmentStatus==='Pending')&&<button type="button" onClick={()=>onChange(value.filter((_,i)=>i!==index))} title="Hapus kecocokan" aria-label="Hapus kecocokan" className="rounded p-2 text-slate-400 hover:bg-red-50 hover:text-red-600"><X className="h-4 w-4"/></button>}</td>
+      <td className={`${cell} whitespace-nowrap text-right`}>{editable(row)&&<button type="button" onClick={()=>openEditModal(index)} title="Ubah kecocokan" aria-label={`Ubah kecocokan ${formatVehicleCompatibility(row)}`} className="rounded p-2 text-slate-400 hover:bg-blue-100 hover:text-blue-700"><Pencil className="h-4 w-4"/></button>}{(canVerifyFitment||row.fitmentStatus==='Pending')&&<button type="button" onClick={()=>onChange(value.filter((_,i)=>!group.includes(i)))} title="Hapus kecocokan" aria-label="Hapus kecocokan" className="rounded p-2 text-slate-400 hover:bg-red-50 hover:text-red-600"><X className="h-4 w-4"/></button>}</td>
      </tr>})}</tbody>
    </table></div>}
    {!value.length&&<p className="px-3 py-8 text-center text-xs text-slate-500">Belum ada kecocokan kendaraan.</p>}

@@ -149,6 +149,57 @@ export const STANDARD_ENGINE_CCS = [1000, 1200, 1300, 1500, 1800, 2000, 2400, 25
 export const engineCcOptions = (model: VehicleCatalogModelOption | undefined, generationId: string, current?: number | null): number[] =>
   [...new Set([...STANDARD_ENGINE_CCS, ...modelEngineCcs(model, generationId), ...(current ? [current] : [])])].sort((a, b) => a - b);
 
+/** Mobil kembar Toyota-Daihatsu: kecocokan satu berlaku juga untuk kembarannya. */
+const TWIN_MODELS = [['AGYA', 'AYLA'], ['CALYA', 'SIGRA'], ['AVANZA', 'XENIA'], ['RUSH', 'TERIOS']];
+
+/** Baris yang sama untuk kembarannya, atau null. Generasi dilepas karena tiap model punya generasi sendiri. */
+export function twinCompatibility(row: ItemVehicleCompatibility, catalog: VehicleCatalogBrandOption[]): ItemVehicleCompatibility | null {
+  const name = upper(row.modelName);
+  const pair = TWIN_MODELS.find(models => models.includes(name));
+  if (!row.modelId || !pair) return null;
+  const twinName = pair[0] === name ? pair[1] : pair[0];
+  for (const brand of catalog.filter(item => item.isActive)) {
+    const model = brand.models.find(item => item.isActive && upper(item.name) === twinName);
+    if (model) return { ...row, brandId: brand.id, brandName: brand.name, modelId: model.id, modelName: model.name, generationId: undefined, generationName: undefined };
+  }
+  return null;
+}
+
+/** Tambahan beserta kembarannya, kecuali kembaran itu sudah tercatat dengan CC yang sama. */
+export function withTwins(additions: ItemVehicleCompatibility[], current: ItemVehicleCompatibility[], catalog: VehicleCatalogBrandOption[]): ItemVehicleCompatibility[] {
+  const result = [...additions];
+  for (const row of additions) {
+    const twin = twinCompatibility(row, catalog);
+    if (twin && ![...current, ...result].some(item => item.modelId === twin.modelId && (item.engineCc || 0) === (twin.engineCc || 0))) result.push(twin);
+  }
+  return result;
+}
+
+const twinSignature = (row: ItemVehicleCompatibility) => [
+  row.modelId, row.yearFrom || '', row.yearTo || '', row.engineCc || '', row.engineType || '', row.engineCode || '', row.variant || '',
+  row.transmission || '', row.hvacType || '', row.fitmentStatus || 'Pending', row.source || '', row.notes || '',
+].join('|');
+
+/** Posisi baris kembaran yang isinya sama persis, atau -1. */
+export function twinIndex(rows: ItemVehicleCompatibility[], index: number, catalog: VehicleCatalogBrandOption[]): number {
+  const twin = rows[index] ? twinCompatibility(rows[index], catalog) : null;
+  if (!twin) return -1;
+  const signature = twinSignature(twin);
+  return rows.findIndex((row, position) => position !== index && twinSignature(row) === signature);
+}
+
+/** Kembar yang isinya sama ditampilkan sebagai satu baris daftar. */
+export function groupTwinRows(rows: ItemVehicleCompatibility[], catalog: VehicleCatalogBrandOption[]): number[][] {
+  const used = new Set<number>();
+  return rows.flatMap((_, index) => {
+    if (used.has(index)) return [];
+    const twin = twinIndex(rows, index, catalog);
+    const group = twin > index && !used.has(twin) ? [index, twin] : [index];
+    group.forEach(position => used.add(position));
+    return [group];
+  });
+}
+
 /** Batas tahun sama dengan pemeriksaan server. */
 export function compatibilityYearError(yearFrom: number | null, yearTo: number | null, currentYear: number): string {
   const latest = currentYear + 2;
