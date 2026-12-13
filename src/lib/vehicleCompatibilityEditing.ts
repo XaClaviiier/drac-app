@@ -130,3 +130,18 @@ export function filterCopySources(sources: CompatibilityCopySource[], query: str
     .filter(({ source, rows }) => rows.length && terms.every(term => upper(`${source.code} ${source.name}`).includes(term)))
     .slice(0, limit);
 }
+
+/** Ganti satu baris hasil edit. Null bila kendaraan yang sama sudah ada di baris lain. */
+export function replaceCompatibility(current: ItemVehicleCompatibility[], index: number, row: ItemVehicleCompatibility) {
+  const key = compatibilityVehicleKey(row);
+  if (current.some((existing, position) => position !== index && compatibilityVehicleKey(existing) === key)) return null;
+  return current.map((existing, position) => position === index ? row : existing);
+}
+
+/** Batas tahun sama dengan pemeriksaan server. */
+export function compatibilityYearError(yearFrom: number | null, yearTo: number | null, currentYear: number): string {
+  const latest = currentYear + 2;
+  if ([yearFrom, yearTo].some(year => year !== null && (year < 1900 || year > latest))) return `Tahun harus antara 1900 dan ${latest}.`;
+  if (yearFrom !== null && yearTo !== null && yearTo < yearFrom) return 'Tahun akhir tidak boleh sebelum tahun mulai.';
+  return '';
+}

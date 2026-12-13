@@ -77,3 +77,20 @@ test('copying takes specific, non-rejected cars and resets them to Perlu Verifik
   assert.deepEqual(lib.filterCopySources(sources, 'mgc 100001').length, 1);
   assert.deepEqual(lib.filterCopySources(sources, 'avanza').length, 0);
 });
+
+test('edit mengganti satu baris dan menolak kendaraan yang sudah ada di baris lain', () => {
+  const jazz = { brandId: 'H', modelId: 'J', engineCc: null, fitmentStatus: 'Pending' };
+  const agya = { brandId: 'T', modelId: 'A', engineCc: null, fitmentStatus: 'Pending' };
+  const edited = { ...agya, variant: 'G' };
+  assert.deepEqual(lib.replaceCompatibility([jazz, agya], 1, edited), [jazz, edited]);
+  assert.deepEqual(lib.replaceCompatibility([jazz, agya], 0, { ...jazz, notes: 'soket 4 pin' }), [{ ...jazz, notes: 'soket 4 pin' }, agya]);
+  assert.equal(lib.replaceCompatibility([jazz, agya], 1, { ...jazz }), null);
+});
+
+test('rentang tahun hasil edit diperiksa', () => {
+  assert.equal(lib.compatibilityYearError(2014, null, 2026), '');
+  assert.equal(lib.compatibilityYearError(null, null, 2026), '');
+  assert.match(lib.compatibilityYearError(2018, 2014, 2026), /akhir/);
+  assert.match(lib.compatibilityYearError(18, null, 2026), /1900/);
+  assert.match(lib.compatibilityYearError(2014, 2030, 2026), /2028/);
+});
