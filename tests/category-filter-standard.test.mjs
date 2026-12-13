@@ -33,9 +33,9 @@ test('empty option list says there are no categories yet instead of quoting an e
   assert.match(picker, /keyword \? `Tidak ada \$\{label\.toLocaleLowerCase\('id-ID'\)\} “\$\{query\.trim\(\)\}”` : `Belum ada \$\{label\.toLocaleLowerCase\('id-ID'\)\}`/);
 });
 
-test('filter Merek di Barang & Jasa dipilih dari teks dan tampil sebagai chip', () => {
+test('filter Merek di Barang & Jasa memakai standar yang sama dengan Kategori', () => {
   const page = read('src/pages/ItemsAndServices.tsx');
-  assert.match(page, /<FilterOptionRow label="Merek"[^\n]*selected=\{filterBrands\}/);
+  assert.match(page, /<SearchableMultiSelect label="Merek" allLabel="Semua merek" values=\{filterBrands\}/);
   assert.match(page, /filterBrands\.length === 0 \|\| filterBrands\.includes\(item\.brand\)/);
-  assert.match(page, /filterBrands\.map\(brand => \(\{ label: brand, onRemove:/);
+  assert.doesNotMatch(page, /<select aria-label="Merek"/);
 });

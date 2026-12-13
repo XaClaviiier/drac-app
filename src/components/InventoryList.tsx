@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
-import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Filter, GripVertical, Search, SlidersHorizontal, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Filter, GripVertical, Search, SlidersHorizontal } from 'lucide-react';
 import ActiveFilterResetButton from './ActiveFilterResetButton';
 import IndonesianDateInput from './IndonesianDateInput';
 import { useConfigurableTable, type TableSort } from './ConfigurableTable';
 import '../pages/InventoryReports.css';
 import '../pages/StockMovementReport.css';
 import './InventoryList.css';
-import './SearchableMultiSelect.css';
 import { useDismissOnOutside } from '../hooks/useDismissOnOutside';
 
 export function matchesInventoryPeriod(date: string, from: string, to: string) {
@@ -34,8 +33,6 @@ type ToolbarProps = (DateFields | { [K in keyof DateFields]?: never }) & {
   primaryFilters?: ReactNode;
   filters: ReactNode;
   filterCount: number;
-  /** Pilihan filter aktif, tampil di samping tombol Filter dengan tombol hapus. */
-  chips?: { label: string; onRemove: () => void }[];
   clearFilters: () => void;
   actions: ReactNode;
   tools?: ReactNode;
@@ -85,10 +82,6 @@ export function InventoryListToolbar(props: ToolbarProps) {
           </div>}
         </div>
         <ActiveFilterResetButton active={props.filterCount > 0} onReset={clear}/>
-        {props.chips?.map(chip => <span key={chip.label} className="searchable-multi-chip">
-          <span>{chip.label}</span>
-          <button type="button" aria-label={`Hapus filter ${chip.label}`} onClick={chip.onRemove}><X size={12} aria-hidden="true"/></button>
-        </span>)}
       </div>
     </div>
     <div className="stock-movement-action-row">

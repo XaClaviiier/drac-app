@@ -143,7 +143,7 @@ test('pencarian barang mendukung filter stok cabang dan mengecualikan jasa', () 
   assert.match(rules, /replace\(\/=>\/g, '>='\)/);
   assert.match(rules, /matchAll/);
   assert.match(page, /selectedStocks\.some/);
-  assert.match(page, /\['stok!=0', 'Stok ≠ 0'\]/);
+  assert.match(page, /value="stok!=0"/);
 });
 
 test('cetak barang dapat dikelompokkan berdasarkan kategori', () => {
