@@ -153,8 +153,6 @@ test('jenis barang Motor Blower terpisah dari sifat persediaan dan dipilih templ
   assert.match(allData, /itemProductTypes/);
   assert.match(types, /productTypeId/);
   assert.match(types, /ItemProductType/);
-  assert.match(page, /Jenis Barang \/ Spare Part/);
-  assert.match(page, /MOTOR BLOWER/);
 });
 
 test('generasi Jazz disemai setelah master Honda dan Jazz tersedia', () => {

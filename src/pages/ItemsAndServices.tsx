@@ -591,7 +591,7 @@ export default function ItemsAndServices() {
       code,
       name,
       categoryId: itemForm.categoryId,
-      productTypeId: itemForm.productTypeId || undefined,
+      productTypeId: data.itemProductTypes.some(row => row.id === itemForm.productTypeId && (!row.categoryId || row.categoryId===itemForm.categoryId)) ? itemForm.productTypeId : undefined,
       categoryName: category?.name || '-',
       type: itemForm.type,
       brand: itemForm.brand,
@@ -1613,16 +1613,6 @@ export default function ItemsAndServices() {
               {itemFormTab === 'compatibility' && <div className="min-h-[520px] rounded border border-slate-300 bg-white p-5 shadow-sm">
                 <div className="mb-5 flex flex-wrap items-start justify-between gap-3 border-b border-slate-300 pb-4">
                   <div><h4 className="text-lg font-medium text-blue-600">Kompatibilitas Kendaraan</h4><p className="text-sm text-slate-600">Satu barang dapat digunakan oleh banyak kendaraan. Status Pending tidak dianggap cocok final sebelum diverifikasi.</p></div>
-                </div>
-                <div className="mb-6 grid gap-x-8 gap-y-3 lg:grid-cols-2">
-                  <div className="space-y-3">
-                    <label className="grid grid-cols-[155px_minmax(0,1fr)] items-center gap-3 text-sm text-slate-700"><span>Jenis Barang / Spare Part</span><select value={itemForm.productTypeId} onChange={event=>setItemForm({...itemForm,productTypeId:event.target.value})} className="h-9 w-full rounded border border-slate-300 bg-white px-3"><option value="">Belum dipilih</option>{data.itemProductTypes.filter(row=>row.isActive&&(!row.categoryId||row.categoryId===itemForm.categoryId)).map(row=><option key={row.id} value={row.id}>{row.name}</option>)}</select><span className="sr-only">MOTOR BLOWER</span></label>
-                    <label className="grid grid-cols-[155px_minmax(0,1fr)] items-center gap-3 text-sm text-slate-700"><span>Nomor Part OEM</span><input value={itemForm.oemPartNumber} onChange={event=>setItemForm({...itemForm,oemPartNumber:event.target.value.toUpperCase()})} placeholder="Contoh 79310-SAA-003" className="h-9 w-full rounded border border-slate-300 px-3 font-mono"/></label>
-                  </div>
-                  <div className="space-y-3">
-                    <label className="grid grid-cols-[155px_minmax(0,1fr)] items-center gap-3 text-sm text-slate-700"><span>Nomor Part Alternatif</span><input value={itemForm.alternatePartNumbers} onChange={event=>setItemForm({...itemForm,alternatePartNumbers:event.target.value.toUpperCase()})} placeholder="Pisahkan dengan koma" className="h-9 w-full rounded border border-slate-300 px-3 font-mono"/></label>
-                    <label className="grid grid-cols-[155px_minmax(0,1fr)] items-start gap-3 text-sm text-slate-700"><span className="pt-2">Catatan Teknis</span><textarea rows={2} value={itemForm.technicalNotes} onChange={event=>setItemForm({...itemForm,technicalNotes:event.target.value})} placeholder="Soket, dudukan, ukuran kipas…" className="w-full rounded border border-slate-300 px-3 py-2"/></label>
-                  </div>
                 </div>
                 <ItemSubstituteTable items={data.items} itemId={editingItem?.id} value={itemForm.substitutes} onChange={substitutes=>setItemForm({...itemForm,substitutes})}/>
                 <VehicleCompatibilityPicker canVerifyFitment={canVerifyItems} catalog={vehicleCatalog} itemName={itemForm.name} copySources={compatibilityCopySources} value={itemForm.vehicleCompatibilities} onChange={vehicleCompatibilities=>setItemForm({...itemForm,vehicleCompatibilities})}/>
