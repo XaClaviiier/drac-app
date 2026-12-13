@@ -56,6 +56,7 @@ export default function VehicleCompatibilityPicker({catalog,value,onChange,canVe
  /** Null berarti tambah baru; angka berarti baris yang sedang diubah. */
  const[editIndex,setEditIndex]=useState<number|null>(null);
  const[extraFields,setExtraFields]=useState<ExtraField[]>([]);
+ const[applyTwin,setApplyTwin]=useState(true);
  const editing=editIndex!==null;
  const selectedBrand=activeBrands.find(row=>row.id===createDraft.brandId);const selectedModel=selectedBrand?.models.find(row=>row.id===createDraft.modelId);const selectedGeneration=selectedModel?.generations.find(row=>row.id===createDraft.generationId);
 
@@ -73,7 +74,7 @@ export default function VehicleCompatibilityPicker({catalog,value,onChange,canVe
  const suggestions=useMemo(()=>suggestModelsFromItemName(itemName,activeBrands,value),[itemName,activeBrands,value]);
  const copyResults=useMemo(()=>copyOpen?filterCopySources(copySources,copySearch):[],[copyOpen,copySources,copySearch]);
 
- const addRows=(rows:ItemVehicleCompatibility[])=>{if(rows.length)onChange(mergeCompatibilities(value,withTwins(rows,value,activeBrands),removable))};
+ const addRows=(rows:ItemVehicleCompatibility[],twins=true)=>{if(rows.length)onChange(mergeCompatibilities(value,twins?withTwins(rows,value,activeBrands):rows,removable))};
  const toggleSearchOption=(option:VehicleSearchOption)=>{
   const row=compatibilityFromSearchOption(option);const key=compatibilityVehicleKey(row);
   const existing=value.find(current=>compatibilityVehicleKey(current)===key);
@@ -100,14 +101,17 @@ export default function VehicleCompatibilityPicker({catalog,value,onChange,canVe
   return '';
  };
 
- const openCreateModal=()=>{setCreateError('');setEditIndex(null);setCreateDraft({brandId:activeBrands.find(row=>!isUniversalBrand(row))?.id||'',modelId:'',generationId:'',yearFrom:'',yearTo:'',engineCc:'',engineType:'',engineCode:'',variant:'',transmission:'',hvacType:'',source:'',notes:''});setExtraFields([]);setCreateOpen(true)};
+ const openCreateModal=()=>{setCreateError('');setEditIndex(null);setCreateDraft({brandId:activeBrands.find(row=>!isUniversalBrand(row))?.id||'',modelId:'',generationId:'',yearFrom:'',yearTo:'',engineCc:'',engineType:'',engineCode:'',variant:'',transmission:'',hvacType:'',source:'',notes:''});setExtraFields([]);setApplyTwin(true);setCreateOpen(true)};
  // Keputusan Terverifikasi/Tidak Cocok hanya bisa diubah Owner atau Administrator; baris Universal tidak punya detail kendaraan.
  const editable=(row:ItemVehicleCompatibility)=>removable(row)&&!isUniversalCompatibility(row);
  const openEditModal=(index:number)=>{const row=value[index];if(!row||!editable(row))return;setCreateError('');setEditIndex(index);setCreateDraft({brandId:row.brandId,modelId:row.modelId||'',generationId:row.generationId||'',yearFrom:String(row.yearFrom||''),yearTo:String(row.yearTo||''),engineCc:String(row.engineCc||''),engineType:row.engineType||'',engineCode:row.engineCode||'',variant:row.variant||'',transmission:row.transmission||'',hvacType:row.hvacType||'',source:row.source||'',notes:row.notes||''});
   const generation=activeBrands.find(brand=>brand.id===row.brandId)?.models.find(model=>model.id===row.modelId)?.generations.find(item=>item.id===row.generationId);
   const customYears=(row.yearFrom||null)!==(generation?.yearFrom||null)||(row.yearTo||null)!==(generation?.yearTo||null);
   const used:Record<ExtraField,unknown>={generation:row.generationId,years:customYears&&(row.yearFrom||row.yearTo),engineType:row.engineType,engineCode:row.engineCode,variant:row.variant,transmission:row.transmission,hvacType:row.hvacType,source:row.source};
-  setExtraFields(EXTRA_FIELDS.map(([field])=>field).filter(field=>used[field]));setCreateOpen(true)};
+  setExtraFields(EXTRA_FIELDS.map(([field])=>field).filter(field=>used[field]));
+  // Kembaran yang isinya sengaja dibuat berbeda tidak ikut tertimpa kecuali dicentang.
+  const twin=twinCompatibility(row,activeBrands);
+  setApplyTwin(!twin||twinIndex(value,index,activeBrands)>=0||!value.some(other=>other.modelId===twin.modelId));setCreateOpen(true)};
  const addExtraField=(field:ExtraField)=>setExtraFields(current=>[...current,field]);
  // Field yang ditutup dikosongkan lagi, jadi kecocokan kembali berlaku untuk semua nilai itu.
  const removeExtraField=(field:ExtraField)=>{
@@ -116,6 +120,7 @@ export default function VehicleCompatibilityPicker({catalog,value,onChange,canVe
   const cleared:Partial<typeof createDraft>=field==='generation'?{generationId:'',...(keepYears?{}:{yearFrom:'',yearTo:''})}:field==='years'?{yearFrom:'',yearTo:''}:{[field]:''};
   setCreateDraft(draft=>({...draft,...cleared}));
  };
+ const draftTwin=selectedModel?twinCompatibility({brandId:createDraft.brandId,modelId:selectedModel.id,modelName:selectedModel.name},activeBrands):null;
  const chooseGeneration=(generationId:string)=>{const generation=selectedModel?.generations.find(row=>row.id===generationId);setCreateDraft({...createDraft,generationId,yearFrom:String(generation?.yearFrom||''),yearTo:String(generation?.yearTo||'')})};
  const saveVehicleType=()=>{
   const current=editIndex===null?undefined:value[editIndex];
@@ -125,12 +130,14 @@ export default function VehicleCompatibilityPicker({catalog,value,onChange,canVe
   const yearError=compatibilityYearError(yearFrom,yearTo,new Date().getFullYear());
   if(yearError){setCreateError(yearError);return}
   const row:ItemVehicleCompatibility={...current,brandId:selectedBrand.id,brandName:selectedBrand.name,modelId:selectedModel?.id,modelName:selectedModel?.name,generationId:selectedGeneration?.id,generationName:selectedGeneration?.name,yearFrom,yearTo,engineCc:createDraft.engineCc?Number(createDraft.engineCc):null,engineType:(createDraft.engineType||null) as ItemVehicleCompatibility['engineType'],engineCode:createDraft.engineCode.trim().toUpperCase()||null,variant:createDraft.variant.trim().toUpperCase()||null,transmission:(createDraft.transmission||null) as ItemVehicleCompatibility['transmission'],hvacType:(createDraft.hvacType||null) as ItemVehicleCompatibility['hvacType'],fitmentStatus:current?.fitmentStatus||'Pending',source:createDraft.source.trim()||null,notes:createDraft.notes.trim()||null};
-  if(editIndex===null)addRows([row]);
+  if(editIndex===null)addRows([row],applyTwin);
   else{const next=replaceCompatibility(value,editIndex,row);if(!next){setCreateError('Kecocokan itu sudah ada di daftar.');return}
-   // Kembaran ikut diubah; bila belum ada, ditambahkan.
-   const partner=twinIndex(value,editIndex,activeBrands);const twin=twinCompatibility(row,activeBrands);
-   if(partner>=0&&twin)onChange(next.map((item,i)=>i===partner?twin:item));
-   else onChange(mergeCompatibilities(next,withTwins([row],next,activeBrands),removable))}
+   const twin=applyTwin?twinCompatibility(row,activeBrands):null;
+   let partner=twinIndex(value,editIndex,activeBrands);
+   if(twin&&partner<0){const same=value.flatMap((item,i)=>i!==editIndex&&item.modelId===twin.modelId?[i]:[]);if(same.length===1)partner=same[0]}
+   if(!twin)onChange(next);
+   else if(partner<0)onChange(mergeCompatibilities(next,[twin],removable));
+   else onChange(next.map((item,i)=>i===partner&&removable(item)?twin:item))}
   setCreateOpen(false);
  };
  const fieldClass='mt-1 h-9 w-full rounded border border-slate-300 bg-white px-2.5 text-sm text-slate-800 outline-none transition focus:border-blue-500 focus:ring-1 focus:ring-blue-200 disabled:bg-slate-100 disabled:text-slate-400';
@@ -220,6 +227,7 @@ export default function VehicleCompatibilityPicker({catalog,value,onChange,canVe
     <label className="text-xs font-semibold text-slate-600">Kapasitas Mesin<select value={createDraft.engineCc} disabled={!selectedModel} onChange={e=>setCreateDraft({...createDraft,engineCc:e.target.value})} className={fieldClass}><option value="">Semua CC</option>{engineCcOptions(selectedModel,createDraft.generationId,Number(createDraft.engineCc)||null).map(cc=><option key={cc} value={cc}>{cc.toLocaleString('id-ID')} CC</option>)}</select></label>
     <label className="text-xs font-semibold text-slate-600 sm:col-span-2 lg:col-span-1">Catatan Teknis<input value={createDraft.notes} onChange={e=>setCreateDraft({...createDraft,notes:e.target.value})} placeholder="Soket, dudukan, pemasangan" className={fieldClass}/></label>
    </div>
+   {draftTwin&&<label className="mx-5 mb-4 flex cursor-pointer items-center gap-2 text-sm text-slate-700"><input type="checkbox" checked={applyTwin} onChange={e=>setApplyTwin(e.target.checked)} className="h-4 w-4 accent-blue-600"/>Berlaku juga untuk <b className="font-semibold">{draftTwin.brandName} {draftTwin.modelName}</b><span className="text-slate-500">(kembaran)</span></label>}
    {extraFields.length>0&&<div className="grid gap-3 px-5 pb-4 sm:grid-cols-2 lg:grid-cols-4">
     {extraFields.includes('generation')&&<div className="text-xs font-semibold text-slate-600"><span className="flex items-center justify-between">Generasi<button type="button" onClick={()=>removeExtraField('generation')} aria-label="Hapus Generasi" title="Hapus Generasi" className="rounded p-0.5 text-slate-400 hover:bg-red-50 hover:text-red-600"><X className="h-3.5 w-3.5"/></button></span><select value={createDraft.generationId} disabled={!selectedModel} onChange={e=>chooseGeneration(e.target.value)} aria-label="Generasi" className={fieldClass}><option value="">Semua generasi</option>{selectedModel?.generations.filter(row=>row.isActive).map(row=><option key={row.id} value={row.id}>{row.name}{row.yearFrom?` (${row.yearFrom}–${row.yearTo||'sekarang'})`:''}</option>)}</select></div>}
     {extraFields.includes('years')&&<div className="text-xs font-semibold text-slate-600"><span className="flex items-center justify-between">Tahun<button type="button" onClick={()=>removeExtraField('years')} aria-label="Hapus Tahun" title="Hapus Tahun" className="rounded p-0.5 text-slate-400 hover:bg-red-50 hover:text-red-600"><X className="h-3.5 w-3.5"/></button></span><span className="grid grid-cols-2 gap-2"><input inputMode="numeric" maxLength={4} placeholder="Dari" aria-label="Tahun mulai" value={createDraft.yearFrom} onChange={e=>setCreateDraft({...createDraft,yearFrom:e.target.value.replace(/\D/g,'')})} className={fieldClass}/><input inputMode="numeric" maxLength={4} placeholder="Sampai" aria-label="Tahun akhir" value={createDraft.yearTo} onChange={e=>setCreateDraft({...createDraft,yearTo:e.target.value.replace(/\D/g,'')})} className={fieldClass}/></span></div>}
