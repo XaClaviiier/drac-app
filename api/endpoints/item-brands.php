@@ -44,24 +44,46 @@ function rejectVehicleBrandAsItemBrand(PDO $pdo,string $name): void {
  if($check->fetch())respondError('Merek kendaraan tidak boleh digunakan sebagai Merek Barang',422);
 }
 
-function normalizeItemBrandCodes(PDO $pdo): void {
- $rows=$pdo->query("SELECT b.id,COUNT(i.id) AS usage_count FROM item_brands b LEFT JOIN items i ON i.item_brand_id=b.id GROUP BY b.id,b.name ORDER BY usage_count DESC,b.name ASC")->fetchAll();
- if(!$rows)return;
+$pdo->exec("CREATE TABLE IF NOT EXISTS item_brand_settings (id TINYINT PRIMARY KEY, order_mode VARCHAR(10) NOT NULL DEFAULT 'auto') ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+// Urutan merek: 'auto' = paling banyak dipakai barang, 'manual' = diatur pengguna.
+// Merek "LAIN-LAIN" selalu paling bawah di kedua mode.
+function itemBrandOrderMode(PDO $pdo): string {
+ return $pdo->query("SELECT order_mode FROM item_brand_settings WHERE id=1")->fetchColumn()==='manual'?'manual':'auto';
+}
+
+function orderedItemBrandIds(PDO $pdo): array {
+ $sql=itemBrandOrderMode($pdo)==='manual'
+  ? "SELECT id FROM item_brands ORDER BY name LIKE 'LAIN%',sort_order,name"
+  : "SELECT b.id FROM item_brands b LEFT JOIN items i ON i.item_brand_id=b.id GROUP BY b.id,b.name ORDER BY b.name LIKE 'LAIN%',COUNT(i.id) DESC,b.name ASC";
+ return $pdo->query($sql)->fetchAll(PDO::FETCH_COLUMN);
+}
+
+// Kode dan sort_order selalu mengikuti posisi di daftar.
+function renumberItemBrands(PDO $pdo, array $ids): void {
+ if(!$ids)return;
  $pdo->beginTransaction();
  try{
   $temporary=$pdo->prepare("UPDATE item_brands SET code=? WHERE id=?");
-  foreach($rows as $index=>$row)$temporary->execute(['TMP-'.str_pad((string)($index+1),4,'0',STR_PAD_LEFT),$row['id']]);
+  foreach($ids as $index=>$brandId)$temporary->execute(['TMP-'.str_pad((string)($index+1),4,'0',STR_PAD_LEFT),$brandId]);
   $final=$pdo->prepare("UPDATE item_brands SET code=?,sort_order=? WHERE id=?");
-  foreach($rows as $index=>$row){$order=$index+1;$final->execute([str_pad((string)$order,2,'0',STR_PAD_LEFT),$order,$row['id']]);}
+  foreach($ids as $index=>$brandId){$order=$index+1;$final->execute([str_pad((string)$order,2,'0',STR_PAD_LEFT),$order,$brandId]);}
   $pdo->commit();
  }catch(Throwable $e){$pdo->rollBack();throw $e;}
 }
 
+// Pindahkan satu merek ke posisi tertentu (mulai 1); merek lain bergeser.
+function moveItemBrand(PDO $pdo, string $brandId, int $position): void {
+ $ids=array_values(array_diff(orderedItemBrandIds($pdo),[$brandId]));
+ array_splice($ids,max(0,min(count($ids),$position-1)),0,[$brandId]);
+ renumberItemBrands($pdo,$ids);
+}
+
 switch ($method) {
  case 'GET':
-  normalizeItemBrandCodes($pdo);
-  $rows=$pdo->query("SELECT b.id,b.code,b.name,b.description,b.is_active AS isActive,b.sort_order AS sortOrder,COUNT(i.id) AS usageCount FROM item_brands b LEFT JOIN items i ON i.item_brand_id=b.id GROUP BY b.id,b.code,b.name,b.description,b.is_active,b.sort_order ORDER BY usageCount DESC,b.name")->fetchAll();
-  foreach($rows as &$row){$row['isActive']=(bool)$row['isActive'];$row['usageCount']=(int)$row['usageCount'];}
+  renumberItemBrands($pdo,orderedItemBrandIds($pdo));
+  $rows=$pdo->query("SELECT b.id,b.code,b.name,b.description,b.is_active AS isActive,b.sort_order AS sortOrder,COUNT(i.id) AS usageCount FROM item_brands b LEFT JOIN items i ON i.item_brand_id=b.id GROUP BY b.id,b.code,b.name,b.description,b.is_active,b.sort_order ORDER BY b.sort_order,b.name")->fetchAll();
+  foreach($rows as &$row){$row['isActive']=(bool)$row['isActive'];$row['usageCount']=(int)$row['usageCount'];$row['sortOrder']=(int)$row['sortOrder'];$row['orderMode']=itemBrandOrderMode($pdo);}
   respondSuccess($rows); break;
  case 'POST':
   $d=getInput(); $name=strtoupper(trim((string)($d['name']??''))); $code=strtoupper(trim((string)($d['code']??'')));
@@ -69,13 +91,24 @@ switch ($method) {
   if($code==='')$code='NEW-'.substr(sha1($name.microtime(true)),0,12);
   rejectVehicleBrandAsItemBrand($pdo,$name);
   $dup=$pdo->prepare("SELECT id FROM item_brands WHERE UPPER(code)=? OR UPPER(name)=? LIMIT 1");$dup->execute([$code,$name]);if($dup->fetch())respondError('Kode atau nama merek sudah digunakan',409);
-  $id=(string)($d['id']??generateId());$pdo->prepare("INSERT INTO item_brands(id,code,name,description,is_active,sort_order) VALUES(?,?,?,?,?,?)")->execute([$id,$code,$name,$d['description']??'',!empty($d['isActive'])?1:0,(int)($d['sortOrder']??100)]);
+  $id=(string)($d['id']??generateId());$last=(int)$pdo->query("SELECT COALESCE(MAX(sort_order),0) FROM item_brands")->fetchColumn();$pdo->prepare("INSERT INTO item_brands(id,code,name,description,is_active,sort_order) VALUES(?,?,?,?,?,?)")->execute([$id,$code,$name,$d['description']??'',!empty($d['isActive'])?1:0,$last+1]);
+  if(itemBrandOrderMode($pdo)==='manual'&&(int)($d['sortOrder']??0)>0)moveItemBrand($pdo,$id,(int)$d['sortOrder']);
   respondSuccess(['id'=>$id],'Merek barang ditambahkan'); break;
  case 'PUT':
-  if(!$id)respondError('ID required',422);$d=getInput();$name=strtoupper(trim((string)($d['name']??'')));$code=strtoupper(trim((string)($d['code']??'')));
+  if(!$id)respondError('ID required',422);$d=getInput();
+  if($id==='order-mode'){
+   $mode=($d['orderMode']??'')==='manual'?'manual':'auto';
+   $pdo->prepare("INSERT INTO item_brand_settings(id,order_mode) VALUES(1,?) ON DUPLICATE KEY UPDATE order_mode=VALUES(order_mode)")->execute([$mode]);
+   renumberItemBrands($pdo,orderedItemBrandIds($pdo));
+   respondSuccess(null,'Urutan merek diperbarui');break;
+  }
+  $name=strtoupper(trim((string)($d['name']??'')));
+  if($name==='')respondError('Nama merek wajib diisi',422);
   rejectVehicleBrandAsItemBrand($pdo,$name);
-  $dup=$pdo->prepare("SELECT id FROM item_brands WHERE (UPPER(code)=? OR UPPER(name)=?) AND id<>? LIMIT 1");$dup->execute([$code,$name,$id]);if($dup->fetch())respondError('Kode atau nama merek sudah digunakan',409);
-  $pdo->beginTransaction();try{$pdo->prepare("UPDATE item_brands SET code=?,name=?,description=?,is_active=?,sort_order=? WHERE id=?")->execute([$code,$name,$d['description']??'',!empty($d['isActive'])?1:0,(int)($d['sortOrder']??100),$id]);$pdo->prepare("UPDATE items SET brand=? WHERE item_brand_id=?")->execute([$name,$id]);$pdo->commit();respondSuccess(null,'Merek barang diperbarui');}catch(Throwable $e){$pdo->rollBack();throw $e;} break;
+  $dup=$pdo->prepare("SELECT id FROM item_brands WHERE UPPER(name)=? AND id<>? LIMIT 1");$dup->execute([$name,$id]);if($dup->fetch())respondError('Kode atau nama merek sudah digunakan',409);
+  $pdo->beginTransaction();try{$pdo->prepare("UPDATE item_brands SET name=?,description=?,is_active=? WHERE id=?")->execute([$name,$d['description']??'',!empty($d['isActive'])?1:0,$id]);$pdo->prepare("UPDATE items SET brand=? WHERE item_brand_id=?")->execute([$name,$id]);$pdo->commit();}catch(Throwable $e){$pdo->rollBack();throw $e;}
+  if(itemBrandOrderMode($pdo)==='manual'&&(int)($d['sortOrder']??0)>0)moveItemBrand($pdo,$id,(int)$d['sortOrder']);
+  respondSuccess(null,'Merek barang diperbarui'); break;
  case 'DELETE':
   if(!$id)respondError('ID required',422);$used=$pdo->prepare("SELECT COUNT(*) FROM items WHERE item_brand_id=?");$used->execute([$id]);if((int)$used->fetchColumn()>0)respondError('Merek masih digunakan. Nonaktifkan agar histori tetap utuh.',409);$pdo->prepare("DELETE FROM item_brands WHERE id=?")->execute([$id]);respondSuccess(null,'Merek barang dihapus'); break;
  default: respondError('Method not allowed',405);
