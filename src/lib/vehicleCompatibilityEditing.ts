@@ -138,6 +138,11 @@ export function replaceCompatibility(current: ItemVehicleCompatibility[], index:
   return current.map((existing, position) => position === index ? row : existing);
 }
 
+/** CC satu generasi; tanpa generasi, gabungan CC semua generasi aktif model itu. */
+export const modelEngineCcs = (model: VehicleCatalogModelOption | undefined, generationId: string): number[] => [...new Set((model?.generations || [])
+  .filter(generation => generationId ? generation.id === generationId : generation.isActive)
+  .flatMap(generation => generation.engineCcs || []))].sort((a, b) => a - b);
+
 /** Batas tahun sama dengan pemeriksaan server. */
 export function compatibilityYearError(yearFrom: number | null, yearTo: number | null, currentYear: number): string {
   const latest = currentYear + 2;

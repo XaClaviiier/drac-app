@@ -94,3 +94,21 @@ test('rentang tahun hasil edit diperiksa', () => {
   assert.match(lib.compatibilityYearError(18, null, 2026), /1900/);
   assert.match(lib.compatibilityYearError(2014, 2030, 2026), /2028/);
 });
+
+test('CC bisa dipilih tanpa generasi: gabungan CC generasi aktif, dan server memeriksanya per model', async () => {
+  const fs = (await import('node:fs')).default;
+  const { build } = await import('esbuild');
+  const out = await build({ entryPoints: ['src/lib/vehicleCompatibilityEditing.ts'], bundle: true, write: false, format: 'esm', platform: 'node' });
+  const { modelEngineCcs } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString('base64')}`);
+  const model = { generations: [
+    { id: 'g1', isActive: true, engineCcs: [1200, 1000] },
+    { id: 'g2', isActive: true, engineCcs: [1200] },
+    { id: 'g3', isActive: false, engineCcs: [1500] },
+  ] };
+  assert.equal(JSON.stringify(modelEngineCcs(model, '')), '[1000,1200]');
+  assert.equal(JSON.stringify(modelEngineCcs(model, 'g2')), '[1200]');
+  assert.equal(modelEngineCcs(undefined, '').length, 0);
+  const endpoint = fs.readFileSync('api/endpoints/items.php', 'utf8');
+  assert.ok(endpoint.includes('WHERE g.model_id=? AND g.is_active=1 AND e.engine_cc=?'));
+  assert.ok(!endpoint.includes('Pilih generasi kendaraan sebelum CC'));
+});
