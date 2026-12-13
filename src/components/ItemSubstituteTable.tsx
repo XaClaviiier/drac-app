@@ -69,7 +69,8 @@ export default function ItemSubstituteTable({ items, itemId, value, onChange }: 
       aria-label="Catatan part baru" placeholder={fitType === 'Modify' ? 'Catatan wajib, contoh: kabel disambung' : 'Catatan'} className={fieldClass} />
     <button type="button" onClick={add} disabled={!picked || noteNeeded} className="h-9 rounded bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-700 disabled:bg-slate-300">Tambah</button>
     </div>
-    {value.length > 0 && <div className="overflow-x-auto border-t border-slate-200"><table className="w-full min-w-[720px] text-left text-sm">
+    {value.length > 0 && <div className="overflow-x-auto border-t border-slate-200"><table className="w-full min-w-[900px] table-fixed text-left text-sm">
+      <colgroup><col className="w-40" /><col /><col className="w-16" /><col className="w-52" /><col className="w-[32%]" /><col className="w-14" /></colgroup>
       <thead className="bg-slate-100 text-slate-600"><tr>{['Kode / No. Part', 'Nama Barang', 'Stok', 'Kesesuaian', 'Catatan'].map(label => <th key={label} scope="col" className="px-3 py-2">{label}</th>)}<th scope="col" className="px-3 py-2"><span className="sr-only">Hapus</span></th></tr></thead>
       <tbody className="divide-y divide-slate-200">{value.map((row, index) => {
         const item = row.substituteItemId ? itemById.get(row.substituteItemId) : undefined;
@@ -80,11 +81,11 @@ export default function ItemSubstituteTable({ items, itemId, value, onChange }: 
           <td className="px-3 py-2 text-slate-800">{item?.name || <span className="text-slate-500">Belum ada di master barang</span>}</td>
           <td className="px-3 py-2 tabular-nums text-slate-700">{item ? item.stock : '—'}</td>
           <td className="px-3 py-2"><select value={row.fitType} onChange={event => update(index, { fitType: event.target.value as ItemSubstitute['fitType'] })} aria-label={`Kesesuaian ${code}`}
-            className={`h-9 w-48 rounded px-2 text-sm font-semibold ${row.fitType === 'Exact' ? 'bg-emerald-50 text-emerald-800' : row.fitType === 'Modify' ? 'bg-amber-50 text-amber-800' : 'bg-slate-100 text-slate-700'}`}>
+            className={`h-9 w-full rounded px-2 text-sm font-semibold ${row.fitType === 'Exact' ? 'bg-emerald-50 text-emerald-800' : row.fitType === 'Modify' ? 'bg-amber-50 text-amber-800' : 'bg-slate-100 text-slate-700'}`}>
             {row.fitType === 'Unchecked' && <option value="Unchecked">Perlu verifikasi</option>}
             <option value="Exact">Sama persis</option><option value="Modify">Perlu penyesuaian</option>
           </select></td>
-          <td className="w-full px-3 py-2"><input value={row.notes || ''} maxLength={500} onChange={event => update(index, { notes: event.target.value })} aria-label={`Catatan ${code}`} aria-invalid={noteMissing}
+          <td className="px-3 py-2"><input value={row.notes || ''} maxLength={500} onChange={event => update(index, { notes: event.target.value })} aria-label={`Catatan ${code}`} aria-invalid={noteMissing}
             placeholder={row.fitType === 'Modify' ? 'Wajib diisi, contoh: kabel kurang panjang, disambung' : 'Opsional'} className={`${fieldClass} ${noteMissing ? 'border-amber-500' : ''}`} /></td>
           <td className="px-3 py-2 text-right"><button type="button" onClick={() => onChange(value.filter((_, i) => i !== index))} aria-label={`Hapus part pengganti ${code}`} title="Hapus part pengganti" className="rounded p-2 text-slate-400 hover:bg-red-50 hover:text-red-600"><X className="h-4 w-4" /></button></td>
         </tr>;
