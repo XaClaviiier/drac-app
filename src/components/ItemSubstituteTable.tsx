@@ -14,10 +14,10 @@ export default function ItemSubstituteTable({ items, itemId, value, onChange }: 
   const query = search.trim().toLowerCase();
   const itemById = useMemo(() => new Map(items.map(item => [item.id, item])), [items]);
   const results = useMemo(() => {
-    if (!query) return [];
-    return items.filter(item => item.id !== itemId && item.type !== 'Jasa' && item.type !== 'Group' && item.isActive
-      && (item.code.toLowerCase().includes(query) || item.name.toLowerCase().includes(query) || matchesPartNumber(item, query))).slice(0, 20);
-  }, [items, itemId, query]);
+    const added = new Set(value.map(row => row.substituteItemId));
+    return items.filter(item => item.id !== itemId && !added.has(item.id) && item.type !== 'Jasa' && item.type !== 'Group' && item.isActive
+      && (!query || item.code.toLowerCase().includes(query) || item.name.toLowerCase().includes(query) || matchesPartNumber(item, query)));
+  }, [items, itemId, query, value]);
 
   const add = (partNumber: string, substituteItemId?: string) => {
     onChange(addSubstitute(value, { substituteItemId, partNumber: partNumber.trim().toUpperCase(), fitType: 'Exact', notes: '' }, itemId));
@@ -36,12 +36,14 @@ export default function ItemSubstituteTable({ items, itemId, value, onChange }: 
       <input value={search} onChange={event => { setSearch(event.target.value); setOpen(true); }} onFocus={() => setOpen(true)}
         onKeyDown={event => { if (event.key === 'Escape') setOpen(false); if (event.key === 'Enter') event.preventDefault(); }}
         placeholder="Cari kode, nama, atau nomor part" aria-label="Cari part pengganti" className={fieldClass} />
-      {open && query && <div className="absolute left-3 right-3 top-full z-30 -mt-2 max-h-72 overflow-y-auto rounded border border-slate-300 bg-white shadow-xl">
-        {results.map(item => <button type="button" key={item.id} onClick={() => add(item.code, item.id)} className="flex w-full items-baseline justify-between gap-3 border-b border-slate-100 px-3 py-2 text-left text-sm hover:bg-blue-50">
+      {open && <div className="absolute left-3 right-3 top-full z-30 -mt-2 max-h-72 overflow-y-auto rounded border border-slate-300 bg-white shadow-xl">
+        {results.slice(0, 50).map(item => <button type="button" key={item.id} onClick={() => add(item.code, item.id)} className="flex w-full items-baseline justify-between gap-3 border-b border-slate-100 px-3 py-2 text-left text-sm hover:bg-blue-50">
           <span className="min-w-0 truncate"><span className="font-mono text-xs text-blue-700">{item.code}</span> <b className="font-semibold text-slate-800">{item.name}</b></span>
           <span className="shrink-0 text-xs tabular-nums text-slate-600">Stok {item.stock}</span>
         </button>)}
-        {!results.some(item => item.code.toLowerCase() === query) && <button type="button" onClick={() => add(search)} className="block w-full px-3 py-2 text-left text-sm text-blue-700 hover:bg-blue-50">
+        {results.length > 50 && <p className="px-3 py-2 text-xs text-slate-500">50 dari {results.length} barang. Ketik untuk mempersempit.</p>}
+        {!results.length && !query && <p className="px-3 py-3 text-center text-xs text-slate-500">Tidak ada barang lain untuk dipilih.</p>}
+        {query && !results.some(item => item.code.toLowerCase() === query) && <button type="button" onClick={() => add(search)} className="block w-full px-3 py-2 text-left text-sm text-blue-700 hover:bg-blue-50">
           Pakai "<span className="font-mono">{search.trim().toUpperCase()}</span>" sebagai nomor part (belum ada di master barang)
         </button>}
       </div>}

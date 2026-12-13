@@ -2,8 +2,10 @@
 require_once __DIR__ . '/../customer-document-identity.php';
 require_once __DIR__.'/../auto-close-diagnosis.php';
 require_once __DIR__ . '/../item-branch-minimum.php';
+require_once __DIR__ . '/../item-substitutes.php';
 ensureItemMinimumStockSchema($pdo);
 ensureItemBranchMinimumSchema($pdo);
+ensureItemSubstituteSchema($pdo);
 runVersionedApiBootstrap($pdo, 'all_data_inventory_schema_20260902_v3', static function(PDO $pdo): void {
 foreach ([
     ['vehicles','generation_id','VARCHAR(64) NULL AFTER model_id'],
@@ -36,8 +38,6 @@ foreach ([
     ['items','technical_notes','TEXT NULL AFTER alternate_part_numbers'],
 ] as [$table,$column,$definition]) ensureTableColumn($pdo,$table,$column,$definition);
 $pdo->exec("CREATE TABLE IF NOT EXISTS item_product_types(id VARCHAR(64) NOT NULL PRIMARY KEY,code VARCHAR(20) NOT NULL UNIQUE,name VARCHAR(100) NOT NULL UNIQUE,category_id VARCHAR(64) NULL,is_active TINYINT(1) NOT NULL DEFAULT 1,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
-require_once __DIR__ . '/../item-substitutes.php';
-ensureItemSubstituteSchema($pdo);
 $inventoryColumns = [
     ['items','product_type_id','VARCHAR(64) NULL AFTER category_name'],
     ['items','product_type_name','VARCHAR(100) NULL AFTER product_type_id'],

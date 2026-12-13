@@ -68,6 +68,12 @@ test('pasangan balik otomatis Perlu verifikasi, catatan sendiri, dan tidak menim
   assert.deepEqual(verified.b, [{ ...reverse, fitType: 'Exact' }]);
 });
 
+test('all-data memuat fungsi part pengganti di luar bootstrap sekali jalan', () => {
+  const [beforeBootstrap] = source('api/endpoints/all-data.php').split('runVersionedApiBootstrap(');
+  assert.match(beforeBootstrap, /require_once __DIR__ \. '\/\.\.\/item-substitutes\.php';/);
+  assert.match(beforeBootstrap, /ensureItemSubstituteSchema\(\$pdo\);/);
+});
+
 test('API menyimpan, memuat, menggabung, dan menghapus part pengganti', () => {
   const endpoint = source('api/endpoints/items.php');
   for (const name of ['ensureItemSubstituteSchema', 'loadItemSubstitutes', 'replaceItemSubstitutes', 'mergeItemSubstitutes', 'deleteItemSubstitutes']) {
