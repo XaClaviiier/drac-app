@@ -43,6 +43,15 @@ export const parseItemStockSearch = (input: string): ItemStockSearch => {
   return { text, stock, stocks: [stock] };
 };
 
+const compactPartNumber = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, '');
+
+/** Cocokkan nomor part OEM atau alternatif. Strip, spasi, dan titik diabaikan. */
+export const matchesPartNumber = (item: { oemPartNumber?: string; alternatePartNumbers?: string }, query: string) => {
+  const needle = compactPartNumber(query);
+  return needle.length > 0 && [item.oemPartNumber || '', ...(item.alternatePartNumbers || '').split(/[,;]/)]
+    .some(part => compactPartNumber(part).includes(needle));
+};
+
 export const matchesStockSearch = (stock: number, operator: StockOperator, value: number) => {
   if (operator === '!=') return stock !== value;
   if (operator === '>') return stock > value;

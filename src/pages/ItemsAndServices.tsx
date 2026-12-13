@@ -12,7 +12,7 @@ import { localDateKey } from '../lib/date';
 import { api } from '../lib/apiClient';
 import { childTabClass, ui } from '../components/ui/interfaceStandards';
 import AccurateFormActionRail from '../components/AccurateFormActionRail';
-import { matchesStockSearch, parseItemStockSearch } from '../lib/itemSearchRules';
+import { matchesPartNumber, matchesStockSearch, parseItemStockSearch } from '../lib/itemSearchRules';
 import IndonesianDateInput from '../components/IndonesianDateInput';
 import { useAccurateDocumentCanvas } from '../lib/useAccurateDocumentCanvas';
 import { InventoryColumnHeader, InventoryListToolbar, useInventoryPage } from '../components/InventoryList';
@@ -319,7 +319,8 @@ export default function ItemsAndServices() {
         item.categoryName.toLowerCase().includes(q) ||
         item.brand.toLowerCase().includes(q) ||
         (item.receiptDescription || '').toLowerCase().includes(q) ||
-        (item.barcode || '').toLowerCase().includes(q);
+        (item.barcode || '').toLowerCase().includes(q) ||
+        matchesPartNumber(item, q);
       return activeMatch && categoryMatch && typeMatch && brandMatch && stockMatch && searchMatch;
     }).sort((a, b) => {
       const left = sortValue(a);
@@ -1337,7 +1338,7 @@ export default function ItemsAndServices() {
         </div>
       </section>}
       <div className={"app-fill-stack item-master-list " + (itemListTab === 'list' ? '' : 'hidden')}>
-      <InventoryListToolbar name="Barang & Jasa" search={search} onSearch={setSearch} placeholder="Cari nama, kode, barcode, stok…"
+      <InventoryListToolbar name="Barang & Jasa" search={search} onSearch={setSearch} placeholder="Cari nama, kode, barcode, no. part, stok…"
         searchHint="Contoh pencarian stok: stok=0, stok!=0, stok>=1. Pisahkan dengan koma untuk mencari beberapa kondisi."
         count={filteredItems.length} filterCount={activeFilterCount} clearFilters={resetItemFilters}
         primaryFilters={<div className="item-master-primary-filters">
