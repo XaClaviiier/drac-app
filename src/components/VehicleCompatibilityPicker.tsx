@@ -189,17 +189,14 @@ export default function VehicleCompatibilityPicker({catalog,value,onChange,canVe
   <section className="overflow-hidden rounded border border-slate-300 bg-white">
    <div className="border-b border-slate-200 bg-slate-50 px-3 py-2"><h5 className="text-sm font-semibold text-slate-800">Daftar kecocokan</h5><p className="text-xs text-slate-500">{value.length} kecocokan tersimpan di form ini</p></div>
    {value.length>0&&<div className="overflow-x-auto"><table className="block w-full text-left sm:table">
-    <thead className="hidden bg-slate-100 text-slate-600 sm:table-header-group"><tr>{['Merek','Model','Generasi · Tahun','CC','Detail','Status'].map(label=><th key={label} scope="col" className="px-3 py-2">{label}</th>)}<th scope="col" className="px-3 py-2"><span className="sr-only">Ubah dan hapus</span></th></tr></thead>
+    <thead className="hidden bg-slate-100 text-slate-600 sm:table-header-group"><tr>{['Kecocokan','Status'].map(label=><th key={label} scope="col" className={`px-3 py-2 ${label==='Kecocokan'?'w-full':''}`}>{label}</th>)}<th scope="col" className="px-3 py-2"><span className="sr-only">Ubah dan hapus</span></th></tr></thead>
     <tbody className="block divide-y divide-slate-200 sm:table-row-group">{value.map((row,index)=>{const status=(row.fitmentStatus||'Pending') as FitmentStatus;
      const years=row.yearFrom||row.yearTo?`${row.yearFrom||'…'}–${row.yearTo||'sekarang'}`:'';
-     const details=[row.engineType,row.engineCode,row.variant?`Varian ${row.variant}`:null,row.transmission,row.hvacType?`AC ${row.hvacType}`:null,row.source?`Sumber: ${row.source}`:null,row.notes?`Catatan: ${row.notes}`:null].filter(Boolean).join(' · ');
+     // Hanya yang terisi yang ditampilkan, dibaca seperti satu kalimat.
+     const details=[row.generationName?[row.generationName,years].filter(Boolean).join(' '):years,row.engineCc?`${row.engineCc.toLocaleString('id-ID')} CC`:null,row.engineType,row.engineCode,row.variant?`Varian ${row.variant}`:null,row.transmission,row.hvacType?`AC ${row.hvacType}`:null,row.source?`Sumber: ${row.source}`:null,row.notes?`Catatan: ${row.notes}`:null].filter(Boolean).join(' · ');
      const cell='min-w-0 sm:px-3 sm:py-2 sm:align-middle';
      return <tr key={`${compatibilityKey(row)}:${index}`} onClick={e=>{if(!(e.target as HTMLElement).closest('button,select'))openEditModal(index)}} title={editable(row)?'Klik untuk mengubah':undefined} className={`grid grid-cols-2 items-center gap-x-3 gap-y-1 px-3 py-3 sm:table-row sm:p-0 ${editable(row)?'cursor-pointer hover:bg-blue-50':''}`}>
-      <td className={`${cell} font-semibold`}>{row.brandName||'Semua merek'}</td>
-      <td className={`${cell} font-semibold`}>{row.modelName||'Semua model'}</td>
-      <td className={cell}>{row.generationName?[row.generationName,years].filter(Boolean).join(' · '):'Semua generasi'}</td>
-      <td className={`${cell} tabular-nums sm:whitespace-nowrap`}>{row.engineCc?`${row.engineCc.toLocaleString('id-ID')} CC`:'Semua CC'}</td>
-      <td className={`${cell} col-span-2 text-slate-600 ${details?'':'hidden sm:table-cell'}`}>{details||'—'}</td>
+      <td className={`${cell} col-span-2`}><b className="font-semibold text-slate-800">{isUniversalCompatibility(row)?'Semua mobil':`${row.brandName||'Semua merek'} ${row.modelName||'Semua model'}`}</b>{details&&<span className="text-slate-600"> · {details}</span>}</td>
       <td className={cell}>{canVerifyFitment
        ?<select value={status} onChange={e=>changeStatus(index,e.target.value as FitmentStatus)} aria-label={`Status kecocokan ${formatVehicleCompatibility(row)}`} className={`h-9 w-40 cursor-pointer rounded px-2 text-sm font-semibold ${statusFieldTone(status)}`}>{STATUS_OPTIONS.map(([optionValue,label])=><option key={optionValue} value={optionValue}>{label}</option>)}</select>
        :<span className={`inline-block rounded-full px-2 py-1 text-[11px] font-semibold ${statusTone(status)}`}>{STATUS_OPTIONS.find(([optionValue])=>optionValue===status)?.[1]}</span>}</td>
