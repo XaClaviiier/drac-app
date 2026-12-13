@@ -20,6 +20,12 @@ export const formatVehicleCompatibility=(row:ItemVehicleCompatibility)=>[
  row.fitmentStatus==='Verified'?'Terverifikasi':row.fitmentStatus==='Rejected'?'Tidak Cocok':'Perlu Verifikasi',
 ].filter(Boolean).join(' — ');
 
+// Hanya yang terisi yang ditampilkan, dibaca seperti satu kalimat.
+export const vehicleCompatibilityDetails=(row:ItemVehicleCompatibility)=>{
+ const years=row.yearFrom||row.yearTo?`${row.yearFrom||'…'}–${row.yearTo||'sekarang'}`:'';
+ return [row.generationName?[row.generationName,years].filter(Boolean).join(' '):years,row.engineCc?`${row.engineCc.toLocaleString('id-ID')} CC`:null,row.engineType,row.engineCode,row.variant?`Varian ${row.variant}`:null,row.transmission,row.hvacType?`AC ${row.hvacType}`:null,row.source?`Sumber: ${row.source}`:null,row.notes?`Catatan: ${row.notes}`:null].filter(Boolean).join(' · ');
+};
+
 type FitmentStatus=NonNullable<ItemVehicleCompatibility['fitmentStatus']>;
 const STATUS_OPTIONS:Array<[FitmentStatus,string]>=[['Pending','Perlu Verifikasi'],['Verified','Terverifikasi'],['Rejected','Tidak Cocok']];
 const statusTone=(status:FitmentStatus)=>status==='Rejected'?'bg-red-100 text-red-700':status==='Verified'?'bg-emerald-100 text-emerald-700':'bg-amber-100 text-amber-700';
@@ -196,9 +202,7 @@ export default function VehicleCompatibilityPicker({catalog,value,onChange,canVe
     <tbody className="block divide-y divide-slate-200 sm:table-row-group">{groupTwinRows(value,activeBrands).map(group=>{const index=group[0];const row=value[index];
      const vehicleName=isUniversalCompatibility(row)?'Semua mobil':group.map(i=>`${value[i].brandName||'Semua merek'} ${value[i].modelName||'Semua model'}`).join(' / ');
      const status=(row.fitmentStatus||'Pending') as FitmentStatus;
-     const years=row.yearFrom||row.yearTo?`${row.yearFrom||'…'}–${row.yearTo||'sekarang'}`:'';
-     // Hanya yang terisi yang ditampilkan, dibaca seperti satu kalimat.
-     const details=[row.generationName?[row.generationName,years].filter(Boolean).join(' '):years,row.engineCc?`${row.engineCc.toLocaleString('id-ID')} CC`:null,row.engineType,row.engineCode,row.variant?`Varian ${row.variant}`:null,row.transmission,row.hvacType?`AC ${row.hvacType}`:null,row.source?`Sumber: ${row.source}`:null,row.notes?`Catatan: ${row.notes}`:null].filter(Boolean).join(' · ');
+     const details=vehicleCompatibilityDetails(row);
      const cell='min-w-0 sm:px-3 sm:py-2 sm:align-middle';
      return <tr key={`${compatibilityKey(row)}:${index}`} onClick={e=>{if(!(e.target as HTMLElement).closest('button,select'))openEditModal(index)}} title={editable(row)?'Klik untuk mengubah':undefined} className={`grid grid-cols-2 items-center gap-x-3 gap-y-1 px-3 py-3 sm:table-row sm:p-0 ${editable(row)?'cursor-pointer hover:bg-blue-50':''}`}>
       <td className={`${cell} col-span-2 sm:w-full`}><b className="font-semibold text-slate-800">{vehicleName}</b>{details&&<span className="text-slate-600"> · {details}</span>}</td>

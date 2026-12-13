@@ -17,6 +17,7 @@ import IndonesianDateInput from '../components/IndonesianDateInput';
 import { useAccurateDocumentCanvas } from '../lib/useAccurateDocumentCanvas';
 import { InventoryColumnHeader, InventoryListToolbar, useInventoryPage } from '../components/InventoryList';
 import SearchableMultiSelect from '../components/SearchableMultiSelect';
+import ItemFitmentSummary from '../components/ItemFitmentSummary';
 import VehicleCompatibilityPicker, { type VehicleCatalogBrandOption } from '../components/VehicleCompatibilityPicker';
 import ItemSubstituteTable from '../components/ItemSubstituteTable';
 import { substituteError } from '../lib/itemSubstitutes';
@@ -1545,6 +1546,10 @@ export default function ItemsAndServices() {
                       <select disabled={itemTypeLocked} value={itemForm.type} onChange={(e) => handleItemTypeChange(e.target.value as ItemType)} className="h-9 rounded border border-slate-300 bg-white px-2 disabled:bg-slate-100">
                         {allItemTypes.map((type) => <option key={type} value={type}>{type}</option>)}
                       </select>
+                      <label>Merek Kendaraan <small className="block font-normal text-slate-500">Opsional, bisa pilih lebih dari satu</small></label>
+                      <div className="flex gap-2"><div className="relative min-w-0 flex-1"><div className="flex min-h-9 flex-wrap items-center gap-1 rounded border border-slate-300 bg-white px-2 py-1 pr-10">{itemForm.vehicleBrandIds.map((brandId,index)=>{const selected=vehicleBrands.find(row=>row.id===brandId);return selected?<span key={brandId} title={index===0?'Merek utama untuk kode barang':'Merek kendaraan tambahan'} className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-xs ${index===0?'border-blue-300 bg-blue-50 text-blue-800':'border-slate-300 bg-slate-50 text-slate-700'}`}><span>{selected.name}</span><button type="button" aria-label={`Hapus ${selected.name}`} onClick={()=>setItemForm(current=>{const ids=current.vehicleBrandIds.filter(id=>id!==brandId);return {...current,vehicleBrandIds:ids,vehicleBrandId:ids[0]||''};})} className="font-bold text-slate-500 hover:text-red-600">×</button></span>:null;})}{!itemForm.vehicleBrandIds.length&&<span className="text-xs text-slate-400">Cari/Pilih Merek Kendaraan...</span>}<button type="button" onClick={()=>setVehicleBrandPickerOpen(open=>!open)} title="Cari merek kendaraan" className="absolute right-1 top-1 flex h-7 w-8 items-center justify-center text-slate-700"><Search className="h-4 w-4"/></button></div>{vehicleBrandPickerOpen&&<div className="absolute left-0 right-0 top-full z-40 mt-1 rounded border border-slate-300 bg-white p-2 shadow-xl"><input autoFocus value={vehicleBrandQuery} onChange={event=>setVehicleBrandQuery(event.target.value)} placeholder="Ketik nama merek..." className="mb-2 h-8 w-full rounded border border-slate-300 px-2 text-sm"/><div className="max-h-44 overflow-y-auto">{vehicleBrands.filter(row=>row.isActive&&!itemForm.vehicleBrandIds.includes(row.id)&&row.name.toLowerCase().includes(vehicleBrandQuery.trim().toLowerCase())).map(row=><button key={row.id} type="button" onClick={()=>{setItemForm(current=>{const ids=[...current.vehicleBrandIds,row.id];return {...current,vehicleBrandIds:ids,vehicleBrandId:ids[0]||''};});setVehicleBrandQuery('');}} className="block w-full rounded px-3 py-2 text-left text-sm hover:bg-blue-50">{row.name}</button>)}{!vehicleBrands.some(row=>row.isActive&&!itemForm.vehicleBrandIds.includes(row.id)&&row.name.toLowerCase().includes(vehicleBrandQuery.trim().toLowerCase()))&&<p className="px-3 py-4 text-center text-xs text-slate-400">Tidak ada merek lain.</p>}</div><button type="button" onClick={()=>{setVehicleBrandPickerOpen(false);setVehicleBrandQuery('');}} className="mt-2 w-full border-t pt-2 text-xs text-slate-600">Tutup</button></div>}</div><button type="button" onClick={()=>setShowVehicleBrandModal(true)} title="Kelola merek kendaraan" aria-label="Kelola merek kendaraan" className="flex h-9 w-10 items-center justify-center rounded border border-blue-500 text-blue-700"><Edit className="h-4 w-4"/></button></div>
+                      <label>Merek Barang</label>
+                      <div className="flex gap-2"><select disabled={itemForm.type==='Jasa'||itemForm.type==='Group'} value={itemForm.itemBrandId} onChange={e=>{const selected=itemBrands.find(row=>row.id===e.target.value);setItemForm({...itemForm,itemBrandId:e.target.value,brand:selected?.name||''});}} className="h-9 min-w-0 flex-1 rounded border border-slate-300 bg-white px-2 disabled:bg-slate-100"><option value="">Tanpa merek</option>{itemBrands.filter(row=>row.isActive||row.id===itemForm.itemBrandId).map(row=><option key={row.id} value={row.id}>{row.code} - {row.name} ({row.usageCount||0})</option>)}</select><button type="button" onClick={()=>setShowBrandModal(true)} title="Kelola merek barang" aria-label="Kelola merek barang" className="flex h-9 w-10 items-center justify-center rounded border border-blue-500 text-blue-700"><Edit className="h-4 w-4"/></button></div>
                       <label>Kode Barang <span className="text-red-600">*</span></label>
                       <input readOnly value={editingItem ? itemForm.code : nextItemCode()} className="h-9 rounded border border-slate-300 bg-slate-100 px-3 font-mono font-semibold uppercase text-blue-700" />
                       <label>UPC/Barcode</label>
@@ -1568,36 +1573,7 @@ export default function ItemsAndServices() {
                     </div>
                   </section>
                   <section>
-                    <h4 className="mb-3 border-b border-slate-300 pb-2 text-lg font-medium text-blue-600">Informasi Lainnya</h4>
-                    <div className="grid grid-cols-[170px_minmax(0,1fr)] items-center gap-x-4 gap-y-3 text-sm">
-                      <label>Merek Kendaraan <small className="block font-normal text-slate-500">Opsional, bisa pilih lebih dari satu</small></label>
-                      <div className="flex gap-2"><div className="relative min-w-0 flex-1"><div className="flex min-h-9 flex-wrap items-center gap-1 rounded border border-slate-300 bg-white px-2 py-1 pr-10">{itemForm.vehicleBrandIds.map((brandId,index)=>{const selected=vehicleBrands.find(row=>row.id===brandId);return selected?<span key={brandId} title={index===0?'Merek utama untuk kode barang':'Merek kendaraan tambahan'} className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-xs ${index===0?'border-blue-300 bg-blue-50 text-blue-800':'border-slate-300 bg-slate-50 text-slate-700'}`}><span>{selected.name}</span><button type="button" aria-label={`Hapus ${selected.name}`} onClick={()=>setItemForm(current=>{const ids=current.vehicleBrandIds.filter(id=>id!==brandId);return {...current,vehicleBrandIds:ids,vehicleBrandId:ids[0]||''};})} className="font-bold text-slate-500 hover:text-red-600">×</button></span>:null;})}{!itemForm.vehicleBrandIds.length&&<span className="text-xs text-slate-400">Cari/Pilih Merek Kendaraan...</span>}<button type="button" onClick={()=>setVehicleBrandPickerOpen(open=>!open)} title="Cari merek kendaraan" className="absolute right-1 top-1 flex h-7 w-8 items-center justify-center text-slate-700"><Search className="h-4 w-4"/></button></div>{vehicleBrandPickerOpen&&<div className="absolute left-0 right-0 top-full z-40 mt-1 rounded border border-slate-300 bg-white p-2 shadow-xl"><input autoFocus value={vehicleBrandQuery} onChange={event=>setVehicleBrandQuery(event.target.value)} placeholder="Ketik nama merek..." className="mb-2 h-8 w-full rounded border border-slate-300 px-2 text-sm"/><div className="max-h-44 overflow-y-auto">{vehicleBrands.filter(row=>row.isActive&&!itemForm.vehicleBrandIds.includes(row.id)&&row.name.toLowerCase().includes(vehicleBrandQuery.trim().toLowerCase())).map(row=><button key={row.id} type="button" onClick={()=>{setItemForm(current=>{const ids=[...current.vehicleBrandIds,row.id];return {...current,vehicleBrandIds:ids,vehicleBrandId:ids[0]||''};});setVehicleBrandQuery('');}} className="block w-full rounded px-3 py-2 text-left text-sm hover:bg-blue-50">{row.name}</button>)}{!vehicleBrands.some(row=>row.isActive&&!itemForm.vehicleBrandIds.includes(row.id)&&row.name.toLowerCase().includes(vehicleBrandQuery.trim().toLowerCase()))&&<p className="px-3 py-4 text-center text-xs text-slate-400">Tidak ada merek lain.</p>}</div><button type="button" onClick={()=>{setVehicleBrandPickerOpen(false);setVehicleBrandQuery('');}} className="mt-2 w-full border-t pt-2 text-xs text-slate-600">Tutup</button></div>}</div><button type="button" onClick={()=>setShowVehicleBrandModal(true)} title="Kelola merek kendaraan" aria-label="Kelola merek kendaraan" className="flex h-9 w-10 items-center justify-center rounded border border-blue-500 text-blue-700"><Edit className="h-4 w-4"/></button></div>
-                      <label>Merek Barang</label>
-                      <div className="flex gap-2"><select disabled={itemForm.type==='Jasa'||itemForm.type==='Group'} value={itemForm.itemBrandId} onChange={e=>{const selected=itemBrands.find(row=>row.id===e.target.value);setItemForm({...itemForm,itemBrandId:e.target.value,brand:selected?.name||''});}} className="h-9 min-w-0 flex-1 rounded border border-slate-300 bg-white px-2 disabled:bg-slate-100"><option value="">Tanpa merek</option>{itemBrands.filter(row=>row.isActive||row.id===itemForm.itemBrandId).map(row=><option key={row.id} value={row.id}>{row.code} - {row.name} ({row.usageCount||0})</option>)}</select><button type="button" onClick={()=>setShowBrandModal(true)} title="Kelola merek barang" aria-label="Kelola merek barang" className="flex h-9 w-10 items-center justify-center rounded border border-blue-500 text-blue-700"><Edit className="h-4 w-4"/></button></div>
-                      <span>Aktifkan No. Seri/Produksi</span>
-                      <button type="button" title="Fitur nomor seri disiapkan untuk pengembangan berikutnya" className="relative h-5 w-9 rounded-full bg-slate-300"><span className="absolute left-1 top-1 h-3 w-3 rounded-full bg-white" /></button>
-                    </div>
-                        {itemForm.type === "Persediaan" && formBranches.length > 0 && <div className="mt-6">
-                          <p className="mb-1 text-sm font-medium text-slate-800">Minimum per cabang (opsional)</p>
-                          <p className="mb-2 text-xs text-slate-600">Isi untuk minimum stok masing masing cabang</p>
-                          <div className="app-table-scroll overflow-x-auto rounded border border-slate-300">
-                            <table className="w-full border-collapse text-sm">
-                              <thead className="bg-[#637c93] text-left text-white"><tr><th className="px-2 py-2">Cabang</th><th className="px-2 py-2 text-right">Minimum</th><th className="px-2 py-2 text-right">Target</th><th className="px-2 py-2 text-right leading-tight">Terpakai<br />90 hari</th><th className="px-2 py-2 text-right leading-tight">Stok gudang<br />existing</th></tr></thead>
-                              <tbody>{branchMinimumForm.map(input => {
-                                const branch = formBranches.find(entry => entry.id === input.branchId);
-                                const usage = editingItem ? usageRows.find(row => row.itemId === editingItem.id && row.branchId === input.branchId) : undefined;
-                                const update = (patch: Partial<BranchMinimumInput>) => setBranchMinimumForm(rows => rows.map(row => row.branchId === input.branchId ? { ...row, ...patch } : row));
-                                return <tr key={input.branchId} className="border-b border-slate-200 odd:bg-white even:bg-slate-50">
-                                  <td className="px-2 py-2 font-medium text-slate-900">{branch?.name || input.branchId}</td>
-                                  <td className="px-2 py-2 text-right"><input aria-label={`Minimum ${branch?.name || input.branchId}`} type="number" min="0" max="2147483647" step="1" inputMode="numeric" value={input.minimum} placeholder="default" onChange={event => update({ minimum: event.target.value })} className="h-8 w-20 rounded border border-slate-300 bg-white px-2 text-right tabular-nums" /></td>
-                                  <td className="px-2 py-2 text-right"><input aria-label={`Target ${branch?.name || input.branchId}`} type="number" min="0" max="2147483647" step="1" inputMode="numeric" value={input.target} placeholder="default" onChange={event => update({ target: event.target.value })} className="h-8 w-20 rounded border border-slate-300 bg-white px-2 text-right tabular-nums" /></td>
-                                  <td className="px-2 py-2 text-right tabular-nums">{editingItem ? (usage?.usedQty ?? 0) : '—'}</td>
-                                  <td className="px-2 py-2 text-right tabular-nums">{editingItem ? itemStockForBranch(editingItem, input.branchId) : '—'}</td>
-                                </tr>;
-                              })}</tbody>
-                            </table>
-                          </div>
-                        </div>}
+                    <ItemFitmentSummary items={data.items} catalog={vehicleCatalog} substitutes={itemForm.type === 'Jasa' || itemForm.type === 'Group' ? null : itemForm.substitutes} vehicles={itemForm.vehicleCompatibilities} onEdit={() => setItemFormTab('compatibility')} />
                   </section>
                 </div>
               </div>}
@@ -1671,6 +1647,33 @@ export default function ItemsAndServices() {
               {itemFormTab === 'other' && <div className="min-h-[520px] rounded border border-slate-300 bg-white p-5 shadow-sm">
                 <h4 className="mb-4 border-b border-slate-300 pb-2 text-lg font-medium text-blue-600">Informasi Lain-lain</h4>
                 <div className="max-w-3xl space-y-4"><label className="block text-sm">Keterangan<textarea value={itemForm.description} onChange={(e) => setItemForm({ ...itemForm, description: e.target.value })} rows={4} className="mt-1 w-full resize-none rounded border border-slate-300 bg-white p-3" /></label><div className="flex gap-6"><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={itemForm.isActive} onChange={(e) => setItemForm({ ...itemForm, isActive: e.target.checked })} /> Aktif</label><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={itemForm.isQuickService} onChange={(e) => setItemForm({ ...itemForm, isQuickService: e.target.checked })} /> Layanan Cepat (Template)</label></div></div>
+                <div className="mt-5 max-w-3xl">
+                  <div className="flex items-center gap-4 text-sm">
+                    <span>Aktifkan No. Seri/Produksi</span>
+                    <button type="button" title="Fitur nomor seri disiapkan untuk pengembangan berikutnya" className="relative h-5 w-9 rounded-full bg-slate-300"><span className="absolute left-1 top-1 h-3 w-3 rounded-full bg-white" /></button>
+                  </div>
+                        {itemForm.type === "Persediaan" && formBranches.length > 0 && <div className="mt-6">
+                          <p className="mb-1 text-sm font-medium text-slate-800">Minimum per cabang (opsional)</p>
+                          <p className="mb-2 text-xs text-slate-600">Isi untuk minimum stok masing masing cabang</p>
+                          <div className="app-table-scroll overflow-x-auto rounded border border-slate-300">
+                            <table className="w-full border-collapse text-sm">
+                              <thead className="bg-[#637c93] text-left text-white"><tr><th className="px-2 py-2">Cabang</th><th className="px-2 py-2 text-right">Minimum</th><th className="px-2 py-2 text-right">Target</th><th className="px-2 py-2 text-right leading-tight">Terpakai<br />90 hari</th><th className="px-2 py-2 text-right leading-tight">Stok gudang<br />existing</th></tr></thead>
+                              <tbody>{branchMinimumForm.map(input => {
+                                const branch = formBranches.find(entry => entry.id === input.branchId);
+                                const usage = editingItem ? usageRows.find(row => row.itemId === editingItem.id && row.branchId === input.branchId) : undefined;
+                                const update = (patch: Partial<BranchMinimumInput>) => setBranchMinimumForm(rows => rows.map(row => row.branchId === input.branchId ? { ...row, ...patch } : row));
+                                return <tr key={input.branchId} className="border-b border-slate-200 odd:bg-white even:bg-slate-50">
+                                  <td className="px-2 py-2 font-medium text-slate-900">{branch?.name || input.branchId}</td>
+                                  <td className="px-2 py-2 text-right"><input aria-label={`Minimum ${branch?.name || input.branchId}`} type="number" min="0" max="2147483647" step="1" inputMode="numeric" value={input.minimum} placeholder="default" onChange={event => update({ minimum: event.target.value })} className="h-8 w-20 rounded border border-slate-300 bg-white px-2 text-right tabular-nums" /></td>
+                                  <td className="px-2 py-2 text-right"><input aria-label={`Target ${branch?.name || input.branchId}`} type="number" min="0" max="2147483647" step="1" inputMode="numeric" value={input.target} placeholder="default" onChange={event => update({ target: event.target.value })} className="h-8 w-20 rounded border border-slate-300 bg-white px-2 text-right tabular-nums" /></td>
+                                  <td className="px-2 py-2 text-right tabular-nums">{editingItem ? (usage?.usedQty ?? 0) : '—'}</td>
+                                  <td className="px-2 py-2 text-right tabular-nums">{editingItem ? itemStockForBranch(editingItem, input.branchId) : '—'}</td>
+                                </tr>;
+                              })}</tbody>
+                            </table>
+                          </div>
+                        </div>}
+                </div>
               </div>}
               {/* Basic info */}
               {false && <div className="grid gap-4 md:grid-cols-2">
