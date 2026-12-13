@@ -16,6 +16,7 @@ import { matchesPartNumber, matchesStockSearch, parseItemStockSearch } from '../
 import IndonesianDateInput from '../components/IndonesianDateInput';
 import { useAccurateDocumentCanvas } from '../lib/useAccurateDocumentCanvas';
 import { InventoryColumnHeader, InventoryListToolbar, useInventoryPage } from '../components/InventoryList';
+import FilterOptionRow from '../components/FilterOptionRow';
 import SearchableMultiSelect from '../components/SearchableMultiSelect';
 import { itemVehicleBrandIds } from '../lib/itemVehicleBrands';
 import ItemFitmentSummary from '../components/ItemFitmentSummary';
@@ -95,6 +96,10 @@ const typeColors: Record<string, string> = {
   Group: 'bg-purple-100 text-purple-800',
 };
 
+const statusOptions = [{ value: 'active', label: 'Aktif' }, { value: 'inactive', label: 'Nonaktif' }];
+const periodOptions = [{ value: '30', label: '30 hari' }, { value: '90', label: '90 hari' }, { value: '365', label: '1 tahun' }];
+const stockOptions = [['stok=0', 'Stok = 0'], ['stok!=0', 'Stok ≠ 0'], ['stok=1', 'Stok = 1'], ['stok>0', 'Stok > 0'], ['stok<0', 'Stok < 0'], ['stok<=1', 'Stok ≤ 1']].map(([value, label]) => ({ value, label }));
+
 export default function ItemsAndServices() {
   const [searchParams, setSearchParams] = useSearchParams();
   const stockCardMode = searchParams.get('mode') === 'stock-card';
@@ -124,7 +129,7 @@ export default function ItemsAndServices() {
   const [showPrintOptions, setShowPrintOptions] = useState(false);
   const [printOrientation, setPrintOrientation] = useState<'portrait' | 'landscape'>('landscape');
   const [printGroupByCategory, setPrintGroupByCategory] = useState(false);
-  const activeFilterCount = [filterActive !== 'all', categoryIds.length > 0, filterType, filterBrands.length > 0, filterStock, search.trim()].filter(Boolean).length;
+  const activeFilterCount = [filterActive !== 'all', categoryIds.length > 0, filterType, filterBrands.length > 0, filterStock, usagePeriod !== 'all', search.trim()].filter(Boolean).length;
   const resetItemFilters = () => {
     setSearch('');
     setFilterActive('all');
@@ -132,7 +137,9 @@ export default function ItemsAndServices() {
     setCategoryIds([]);
     setFilterBrands([]);
     setFilterStock('');
+    setUsagePeriod('all');
   };
+  const toggleBrand = (brand: string) => setFilterBrands(current => current.includes(brand) ? current.filter(value => value !== brand) : [...current, brand]);
   const [itemListTab, setItemListTab] = useState<'list' | 'verification'>('list');
   const [mergeTargets, setMergeTargets] = useState<Record<string, string>>({});
   const [verifyingItemId, setVerifyingItemId] = useState('');
@@ -1359,11 +1366,17 @@ export default function ItemsAndServices() {
             optionLabel={id => data.itemCategories.find(category => category.id === id)?.name || id} onChange={setCategoryIds}/>
         </div>}
         filters={<>
-            <label className="item-filter-row">Status<select aria-label="Status" value={filterActive} onChange={(e) => setFilterActive(e.target.value)}><option value="all">Semua status</option><option value="active">Aktif</option><option value="inactive">Nonaktif</option></select></label>
-            <div className="item-filter-row"><span>Merek</span><SearchableMultiSelect label="Merek" allLabel="Semua merek" values={filterBrands} options={brands} onChange={setFilterBrands}/></div>
-            <label className="item-filter-row">Periode terjual<select aria-label="Periode terjual" value={usagePeriod} onChange={(e) => setUsagePeriod(e.target.value as typeof usagePeriod)}><option value="all">Semua waktu</option><option value="30">30 hari terakhir</option><option value="90">90 hari terakhir</option><option value="365">1 tahun terakhir</option></select></label>
-            <label className="item-filter-row">Stok<select aria-label="Stok" value={filterStock} onChange={(e) => setFilterStock(e.target.value)}><option value="">Semua stok</option><option value="stok=0">Stok = 0</option><option value="stok!=0">Stok ≠ 0</option><option value="stok=1">Stok = 1</option><option value="stok>0">Stok &gt; 0</option><option value="stok<0">Stok &lt; 0</option><option value="stok<=1">Stok ≤ 1</option></select></label>
+            <FilterOptionRow label="Status" options={statusOptions} selected={[filterActive]} onToggle={value => setFilterActive(value === filterActive ? 'all' : value as typeof filterActive)}/>
+            <FilterOptionRow label="Merek" options={brands.map(brand => ({ value: brand, label: brand }))} selected={filterBrands} onToggle={toggleBrand}/>
+            <FilterOptionRow label="Terjual" options={periodOptions} selected={[usagePeriod]} onToggle={value => setUsagePeriod(value === usagePeriod ? 'all' : value as typeof usagePeriod)}/>
+            <FilterOptionRow label="Stok" options={stockOptions} selected={[filterStock]} onToggle={value => setFilterStock(value === filterStock ? '' : value)}/>
         </>}
+        chips={[
+          ...statusOptions.filter(option => option.value === filterActive).map(option => ({ label: option.label, onRemove: () => setFilterActive('all') })),
+          ...filterBrands.map(brand => ({ label: brand, onRemove: () => toggleBrand(brand) })),
+          ...periodOptions.filter(option => option.value === usagePeriod).map(option => ({ label: `Terjual ${option.label}`, onRemove: () => setUsagePeriod('all') })),
+          ...stockOptions.filter(option => option.value === filterStock).map(option => ({ label: option.label, onRemove: () => setFilterStock('') })),
+        ]}
         actions={<>
           {hasPermission('item:create') && <button type="button" className="stock-movement-tool-button" title="Barang Baru" onClick={() => openItemModal()}><Plus size={20}/></button>}
           <button type="button" className="stock-movement-tool-button" title="Muat ulang daftar" onClick={() => void refreshData()}><RefreshCw size={18}/></button>
