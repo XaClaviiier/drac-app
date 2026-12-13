@@ -99,7 +99,7 @@ test('CC bisa dipilih tanpa generasi: gabungan CC generasi aktif, dan server mem
   const fs = (await import('node:fs')).default;
   const { build } = await import('esbuild');
   const out = await build({ entryPoints: ['src/lib/vehicleCompatibilityEditing.ts'], bundle: true, write: false, format: 'esm', platform: 'node' });
-  const { modelEngineCcs } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString('base64')}`);
+  const { modelEngineCcs, engineCcOptions } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString('base64')}`);
   const model = { generations: [
     { id: 'g1', isActive: true, engineCcs: [1200, 1000] },
     { id: 'g2', isActive: true, engineCcs: [1200] },
@@ -108,7 +108,11 @@ test('CC bisa dipilih tanpa generasi: gabungan CC generasi aktif, dan server mem
   assert.equal(JSON.stringify(modelEngineCcs(model, '')), '[1000,1200]');
   assert.equal(JSON.stringify(modelEngineCcs(model, 'g2')), '[1200]');
   assert.equal(modelEngineCcs(undefined, '').length, 0);
+  assert.equal(JSON.stringify(engineCcOptions(undefined, '', null)), '[1000,1200,1300,1500,1800,2000,2400,2500]');
+  assert.ok(engineCcOptions({ generations: [{ id: 'g', isActive: true, engineCcs: [1197] }] }, '', 998).includes(1197));
+  assert.ok(engineCcOptions(undefined, '', 998).includes(998));
   const endpoint = fs.readFileSync('api/endpoints/items.php', 'utf8');
-  assert.ok(endpoint.includes('WHERE g.model_id=? AND g.is_active=1 AND e.engine_cc=?'));
+  assert.ok(!endpoint.includes('vehicle_generation_engines'));
+  assert.ok(endpoint.includes("$engineCc > 10000"));
   assert.ok(!endpoint.includes('Pilih generasi kendaraan sebelum CC'));
 });

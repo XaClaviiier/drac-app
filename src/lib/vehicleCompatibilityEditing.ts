@@ -143,6 +143,12 @@ export const modelEngineCcs = (model: VehicleCatalogModelOption | undefined, gen
   .filter(generation => generationId ? generation.id === generationId : generation.isActive)
   .flatMap(generation => generation.engineCcs || []))].sort((a, b) => a - b);
 
+/** CC yang umum di bengkel, selalu bisa dipilih walau belum tercatat di Master Kendaraan. */
+export const STANDARD_ENGINE_CCS = [1000, 1200, 1300, 1500, 1800, 2000, 2400, 2500];
+
+export const engineCcOptions = (model: VehicleCatalogModelOption | undefined, generationId: string, current?: number | null): number[] =>
+  [...new Set([...STANDARD_ENGINE_CCS, ...modelEngineCcs(model, generationId), ...(current ? [current] : [])])].sort((a, b) => a - b);
+
 /** Batas tahun sama dengan pemeriksaan server. */
 export function compatibilityYearError(yearFrom: number | null, yearTo: number | null, currentYear: number): string {
   const latest = currentYear + 2;

@@ -105,8 +105,6 @@ function replaceItemVehicleCompatibilities(PDO $pdo, string $itemId, array $rawR
     $modelCheck = $pdo->prepare("SELECT id FROM vehicle_models WHERE id=? AND brand_id=? AND is_active=1");
     $generationCheck = $pdo->prepare("SELECT id FROM vehicle_generations WHERE id=? AND model_id=? AND is_active=1");
     $existingStatusStmt = $pdo->prepare("SELECT fitment_status FROM item_vehicle_compatibilities WHERE item_id=? AND brand_id=? AND model_id<=>? AND generation_id<=>? AND year_from<=>? AND year_to<=>? AND engine_cc<=>? AND engine_type<=>? AND engine_code<=>? AND variant<=>? AND transmission<=>? AND hvac_type<=>? AND source<=>? AND notes<=>? LIMIT 1");
-    $engineCheck = $pdo->prepare("SELECT 1 FROM vehicle_generation_engines WHERE generation_id=? AND engine_cc=?");
-    $modelEngineCheck = $pdo->prepare("SELECT 1 FROM vehicle_generation_engines e JOIN vehicle_generations g ON g.id=e.generation_id WHERE g.model_id=? AND g.is_active=1 AND e.engine_cc=? LIMIT 1");
     $insert = $pdo->prepare("INSERT INTO item_vehicle_compatibilities(item_id,brand_id,model_id,generation_id,year_from,year_to,engine_cc,engine_type,engine_code,variant,transmission,hvac_type,fitment_status,source,notes,sort_order) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)");
     $seen = [];
     $normalizedRows = [];
@@ -150,14 +148,9 @@ function replaceItemVehicleCompatibilities(PDO $pdo, string $itemId, array $rawR
         if ($generationId !== null) {
             $generationCheck->execute([$generationId, $modelId]);
             if (!$generationCheck->fetchColumn()) throw new InvalidArgumentException('Generasi kendaraan tidak sesuai dengan model');
-        } elseif ($engineCc !== null) {
-            $modelEngineCheck->execute([$modelId, $engineCc]);
-            if (!$modelEngineCheck->fetchColumn()) throw new InvalidArgumentException('CC mesin tidak tersedia pada model yang dipilih');
         }
-        if ($generationId !== null && $engineCc !== null) {
-            $engineCheck->execute([$generationId, $engineCc]);
-            if (!$engineCheck->fetchColumn()) throw new InvalidArgumentException('CC mesin tidak tersedia pada generasi yang dipilih');
-        }
+        // CC standar bengkel boleh dipakai walau belum tercatat di Master Kendaraan.
+        if ($engineCc !== null && $engineCc > 10000) throw new InvalidArgumentException('CC mesin tidak valid');
         $key = implode('|', [$brandId,$modelId??'',$generationId??'',$yearFrom??'',$yearTo??'',$engineCc??'',$engineType??'',$engineCode??'',$variant??'',$transmission??'',$hvacType??'',$fitmentStatus,$source??'',$notes??'']);
         if (isset($seen[$key])) continue;
         $seen[$key] = true;

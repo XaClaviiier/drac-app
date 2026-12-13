@@ -380,7 +380,7 @@ test('penerimaan dapat membuat dan langsung memilih barang dengan kecocokan mobi
   assert.match(endpoint, /CREATE TABLE IF NOT EXISTS item_vehicle_compatibilities/);
   assert.match(endpoint, /replaceItemVehicleCompatibilities/);
   assert.match(endpoint, /Model\/tipe kendaraan tidak sesuai dengan merek/);
-  assert.match(endpoint, /CC mesin tidak tersedia pada generasi yang dipilih/);
+  assert.match(endpoint, /CC mesin tidak valid/);
   assert.match(endpoint, /engine_type/);
   assert.match(allData, /vehicleCompatibilities/);
   assert.match(allData, /engineType/);
