@@ -148,15 +148,21 @@ export function replaceCompatibility(current: ItemVehicleCompatibility[], index:
 }
 
 /** CC satu generasi; tanpa generasi, gabungan CC semua generasi aktif model itu. */
-export const modelEngineCcs = (model: VehicleCatalogModelOption | undefined, generationId: string): number[] => [...new Set((model?.generations || [])
+export const modelEngineCcs = (model: { generations?: VehicleCatalogGenerationOption[] } | undefined, generationId: string): number[] => [...new Set((model?.generations || [])
   .filter(generation => generationId ? generation.id === generationId : generation.isActive)
   .flatMap(generation => generation.engineCcs || []))].sort((a, b) => a - b);
 
 /** CC yang umum di bengkel, selalu bisa dipilih walau belum tercatat di Master Kendaraan. */
 export const STANDARD_ENGINE_CCS = [1000, 1200, 1300, 1500, 1800, 2000, 2400, 2500];
 
-export const engineCcOptions = (model: VehicleCatalogModelOption | undefined, generationId: string, current?: number | null): number[] =>
+export const engineCcOptions = (model: { generations?: VehicleCatalogGenerationOption[] } | undefined, generationId: string, current?: number | null): number[] =>
   [...new Set([...STANDARD_ENGINE_CCS, ...modelEngineCcs(model, generationId), ...(current ? [current] : [])])].sort((a, b) => a - b);
+
+/** Pilihan CC saat mendaftarkan kendaraan: daftar CC generasi membatasi; tanpa daftar, CC umum dan CC katalog. */
+export const vehicleCcOptions = (model: { generations?: VehicleCatalogGenerationOption[] } | undefined, generationId: string, current?: number | null): number[] => {
+  const listed = model?.generations?.find(generation => generation.id === generationId)?.engineCcs;
+  return listed?.length ? listed : engineCcOptions(model, '', current);
+};
 
 /** Mobil kembar Toyota-Daihatsu: kecocokan satu berlaku juga untuk kembarannya. */
 const TWIN_MODELS = [['AGYA', 'AYLA'], ['CALYA', 'SIGRA'], ['AVANZA', 'XENIA'], ['RUSH', 'TERIOS']];

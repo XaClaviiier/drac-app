@@ -46,16 +46,19 @@ $resolveVehicleCatalog = static function (PDO $pdo, array $data): array {
     $modelStmt->execute([$brand['id'], (string)($data['modelId'] ?? ''), $modelInput, (string)($data['modelId'] ?? '')]);
     $model = $modelStmt->fetch();
     if (!$model || !(bool)$model['is_active']) throw new InvalidArgumentException('Tipe/model tidak tersedia untuk merek yang dipilih. Tambahkan atau aktifkan tipe terlebih dahulu.');
-    $generation = null; $engineCc = null;
+    $generation = null;
+    // CC boleh dicatat walau generasi belum diketahui.
+    $engineCc=(int)($data['engineCc']??0) ?: null;
+    if ($engineCc && ($engineCc < 600 || $engineCc > 10000)) throw new InvalidArgumentException('Kapasitas mesin tidak valid.');
     if (!empty($data['generationId']) || trim((string)($data['generationName'] ?? '')) !== '') {
         $generationStmt=$pdo->prepare("SELECT id,name,year_from,year_to,is_active FROM vehicle_generations WHERE model_id=? AND (id=? OR LOWER(TRIM(name))=LOWER(TRIM(?))) LIMIT 1");
         $generationStmt->execute([$model['id'],(string)($data['generationId']??''),trim((string)($data['generationName']??''))]);
         $generation=$generationStmt->fetch();
         if (!$generation || !(bool)$generation['is_active']) throw new InvalidArgumentException('Generasi tidak tersedia untuk tipe yang dipilih.');
-        $engineCc=(int)($data['engineCc']??0) ?: null;
         if ($engineCc) {
-            $engineStmt=$pdo->prepare("SELECT COUNT(*) FROM vehicle_generation_engines WHERE generation_id=? AND engine_cc=?");
-            $engineStmt->execute([$generation['id'],$engineCc]);
+            // Hanya generasi yang punya daftar CC yang membatasi pilihan.
+            $engineStmt=$pdo->prepare("SELECT COUNT(*)=0 OR COALESCE(SUM(engine_cc=?),0)>0 FROM vehicle_generation_engines WHERE generation_id=?");
+            $engineStmt->execute([$engineCc,$generation['id']]);
             if (!(int)$engineStmt->fetchColumn()) throw new InvalidArgumentException('Kapasitas mesin tidak tersedia untuk generasi yang dipilih. Pilih Belum Diketahui atau perbaiki master.');
         }
         $year=(int)($data['year']??0);

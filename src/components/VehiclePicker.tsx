@@ -5,6 +5,7 @@ import type { Vehicle, Customer } from '../types';
 import { vehicleBrands, vehicleColors, vehicleModels, vehicleYears } from '../lib/vehicleCatalog';
 import { localDateKey } from '../lib/date';
 import { api } from '../lib/apiClient';
+import { vehicleCcOptions } from '../lib/vehicleCompatibilityEditing';
 
 type QuickCatalogGeneration = { id: string; name: string; isActive: boolean; yearFrom?: number | null; yearTo?: number | null; engineCcs: number[] };
 type QuickCatalogModel = { id: string; name: string; isActive: boolean; generations?: QuickCatalogGeneration[] };
@@ -59,7 +60,8 @@ export default function VehiclePicker({ customer, value, onChange, onNewVehicleC
 
   const activeBrands: QuickCatalogBrand[] = catalogBrands.length ? catalogBrands.filter(brand => brand.isActive) : vehicleBrands.map(name => ({ id: name, name, isActive: true, models: (vehicleModels[name] || []).map(model => ({ id: model, name: model, isActive: true, generations: [] })) }));
   const activeModels = (activeBrands.find(brand => brand.name === newVehicle.brand)?.models || []).filter(model => model.isActive);
-  const activeGenerations = (activeModels.find(model => model.name === newVehicle.model)?.generations || []).filter(generation => generation.isActive);
+  const activeModel = activeModels.find(model => model.name === newVehicle.model);
+  const activeGenerations = (activeModel?.generations || []).filter(generation => generation.isActive);
   const selectedGeneration = activeGenerations.find(generation => generation.id === newVehicle.generationId);
 
   // Kendaraan milik pelanggan yang dipilih
@@ -391,8 +393,8 @@ export default function VehiclePicker({ customer, value, onChange, onNewVehicleC
                 </select>
               </div>
               <div className="grid grid-cols-2 gap-2">
-                <select value={newVehicle.generationId} onChange={event=>{const generation=activeGenerations.find(item=>item.id===event.target.value);setNewVehicle({...newVehicle,generationId:event.target.value,generationName:generation?.name||'',engineCc:0});}} disabled={!newVehicle.model} className="rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm disabled:bg-gray-100"><option value="">Generasi belum diketahui</option>{activeGenerations.map(generation=><option key={generation.id} value={generation.id}>{generation.name}</option>)}</select>
-                <select value={newVehicle.engineCc} onChange={event=>setNewVehicle({...newVehicle,engineCc:Number(event.target.value)||0})} disabled={!selectedGeneration} className="rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm disabled:bg-gray-100"><option value={0}>CC belum diketahui</option>{(selectedGeneration?.engineCcs||[]).map(cc=><option key={cc} value={cc}>{(cc/1000).toLocaleString('id-ID',{maximumFractionDigits:1})}L / {cc}cc</option>)}</select>
+                <select value={newVehicle.generationId} onChange={event=>{const generation=activeGenerations.find(item=>item.id===event.target.value);setNewVehicle({...newVehicle,generationId:event.target.value,generationName:generation?.name||'',engineCc:vehicleCcOptions(activeModel,event.target.value,newVehicle.engineCc).includes(newVehicle.engineCc)?newVehicle.engineCc:0});}} disabled={!newVehicle.model} className="rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm disabled:bg-gray-100"><option value="">Generasi belum diketahui</option>{activeGenerations.map(generation=><option key={generation.id} value={generation.id}>{generation.name}</option>)}</select>
+                <select value={newVehicle.engineCc} onChange={event=>setNewVehicle({...newVehicle,engineCc:Number(event.target.value)||0})} disabled={!newVehicle.model} className="rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm disabled:bg-gray-100"><option value={0}>CC belum diketahui</option>{(newVehicle.model ? vehicleCcOptions(activeModel, newVehicle.generationId, newVehicle.engineCc) : []).map(cc=><option key={cc} value={cc}>{(cc/1000).toLocaleString('id-ID',{maximumFractionDigits:1})}L / {cc}cc</option>)}</select>
               </div>
 
               {/* Warna + Tahun */}

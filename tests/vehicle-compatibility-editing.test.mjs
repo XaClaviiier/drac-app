@@ -151,3 +151,30 @@ test('entri model kembar di merek yang salah diabaikan', async () => {
   assert.equal(twinCompatibility({ brandId: 'T', modelId: 'tr', modelName: 'Rush' }, catalog).modelId, 'dt');
   assert.equal(buildVehicleSearchOptions(catalog).some(option => option.model.id === 'aa' || option.model.id === 'tt'), false);
 });
+
+test('register kendaraan: CC bisa dipilih tanpa generasi, generasi yang punya daftar CC tetap membatasi', async () => {
+  const fs = (await import('node:fs')).default;
+  const { build } = await import('esbuild');
+  const out = await build({ entryPoints: ['src/lib/vehicleCompatibilityEditing.ts'], bundle: true, write: false, format: 'esm', platform: 'node' });
+  const { vehicleCcOptions, STANDARD_ENGINE_CCS } = await import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString('base64')}`);
+  const model = { generations: [
+    { id: 'g1', isActive: true, engineCcs: [1197] },
+    { id: 'kosong', isActive: true, engineCcs: [] },
+  ] };
+  assert.deepEqual([...vehicleCcOptions(model, 'g1')], [1197]);
+  assert.ok(STANDARD_ENGINE_CCS.every(cc => vehicleCcOptions(model, '').includes(cc)));
+  assert.ok(vehicleCcOptions(model, '').includes(1197));
+  assert.ok(vehicleCcOptions(model, 'kosong').includes(1500));
+  assert.ok(vehicleCcOptions(undefined, '', 998).includes(998));
+
+  for (const file of ['src/pages/VehicleRegister.tsx', 'src/components/VehiclePicker.tsx']) {
+    const source = fs.readFileSync(file, 'utf8');
+    assert.ok(source.includes('vehicleCcOptions('), file);
+    assert.ok(!source.includes('disabled={!selectedGeneration}'), file);
+  }
+  const vehicles = fs.readFileSync('api/endpoints/vehicles.php', 'utf8');
+  const readCc = vehicles.indexOf("$engineCc=(int)($data['engineCc']??0) ?: null;");
+  assert.ok(readCc > 0 && readCc < vehicles.indexOf("!empty($data['generationId'])"), 'CC dibaca walau generasi kosong');
+  const catalog = fs.readFileSync('api/endpoints/vehicle-catalog.php', 'utf8');
+  assert.ok(catalog.includes(': "engine_cc") . " WHERE generation_id=?"'), 'generasi tanpa daftar CC tidak menghapus CC kendaraan');
+});

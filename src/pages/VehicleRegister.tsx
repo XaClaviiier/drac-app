@@ -10,6 +10,7 @@ import { formatAuditTime, formatBusinessDate } from '../lib/format';
 import DocumentTabBar from '../components/DocumentTabBar';
 import { InventoryListToolbar } from '../components/InventoryList';
 import useAccurateDialogs from '../hooks/useAccurateDialogs';
+import { vehicleCcOptions } from '../lib/vehicleCompatibilityEditing';
 
 type CatalogGeneration = { id: string; modelId: string; name: string; aliases: string; yearFrom?: number | null; yearTo?: number | null; engineCcs: number[]; isActive: boolean };
 type CatalogModel = { id: string; name: string; isActive: boolean; brandId: string; sortOrder: number; usageCount: number; generations?: CatalogGeneration[] };
@@ -724,14 +725,14 @@ export default function VehicleRegister() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">Generasi / Nama Pasar <span className="text-xs font-normal text-gray-400">(opsional)</span></label>
-                    <select value={formData.generationId} onChange={event => { const generation=availableGenerations.find(item=>item.id===event.target.value); setFormData({...formData,generationId:event.target.value,generationName:generation?.name||'',engineCc:0,engineType:'',engineCode:'',variant:'',transmission:'',hvacType:'',year: formData.year && generation && ((generation.yearFrom&&formData.year<generation.yearFrom)||(generation.yearTo&&formData.year>generation.yearTo)) ? 0 : formData.year}); }} disabled={!formData.model} className="w-full rounded-lg border border-gray-300 bg-white px-4 py-2.5 disabled:bg-gray-100">
+                    <select value={formData.generationId} onChange={event => { const generation=availableGenerations.find(item=>item.id===event.target.value); setFormData({...formData,generationId:event.target.value,generationName:generation?.name||'',engineCc:vehicleCcOptions(selectedFormModel,event.target.value,formData.engineCc).includes(formData.engineCc)?formData.engineCc:0,engineType:'',engineCode:'',variant:'',transmission:'',hvacType:'',year: formData.year && generation && ((generation.yearFrom&&formData.year<generation.yearFrom)||(generation.yearTo&&formData.year>generation.yearTo)) ? 0 : formData.year}); }} disabled={!formData.model} className="w-full rounded-lg border border-gray-300 bg-white px-4 py-2.5 disabled:bg-gray-100">
                       <option value="">Belum diketahui</option>{availableGenerations.map(generation=><option key={generation.id} value={generation.id}>{generation.name}{generation.yearFrom ? ` (${generation.yearFrom}${generation.yearTo ? `–${generation.yearTo}` : '–sekarang'})` : ''}</option>)}
                     </select>
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">Kapasitas Mesin <span className="text-xs font-normal text-gray-400">(opsional)</span></label>
-                    <select value={formData.engineCc} onChange={event=>setFormData({...formData,engineCc:Number(event.target.value)||0})} disabled={!selectedGeneration} className="w-full rounded-lg border border-gray-300 bg-white px-4 py-2.5 disabled:bg-gray-100">
-                      <option value={0}>Belum diketahui</option>{(selectedGeneration?.engineCcs||[]).map(cc=><option key={cc} value={cc}>{(cc/1000).toLocaleString('id-ID',{maximumFractionDigits:1})} L / {cc.toLocaleString('id-ID')} cc</option>)}
+                    <select value={formData.engineCc} onChange={event=>setFormData({...formData,engineCc:Number(event.target.value)||0})} disabled={!formData.model} className="w-full rounded-lg border border-gray-300 bg-white px-4 py-2.5 disabled:bg-gray-100">
+                      <option value={0}>Belum diketahui</option>{(formData.model ? vehicleCcOptions(selectedFormModel, formData.generationId, formData.engineCc) : []).map(cc=><option key={cc} value={cc}>{(cc/1000).toLocaleString('id-ID',{maximumFractionDigits:1})} L / {cc.toLocaleString('id-ID')} cc</option>)}
                     </select>
                   </div>
                   <div>

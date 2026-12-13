@@ -364,7 +364,7 @@ switch ($method) {
                 $pdo->prepare("DELETE FROM vehicle_generation_engines WHERE generation_id=?")->execute([$id]);
                 $engineInsert = $pdo->prepare("INSERT INTO vehicle_generation_engines(generation_id,engine_cc) VALUES(?,?)");
                 foreach ($engineCcs as $engineCc) $engineInsert->execute([$id,$engineCc]);
-                $pdo->prepare("UPDATE vehicles SET generation_name=?,engine_cc=IF(engine_cc IN (" . ($engineCcs ? implode(',',array_fill(0,count($engineCcs),'?')) : 'NULL') . "),engine_cc,NULL) WHERE generation_id=?")
+                $pdo->prepare("UPDATE vehicles SET generation_name=?,engine_cc=" . ($engineCcs ? "IF(engine_cc IN (" . implode(',',array_fill(0,count($engineCcs),'?')) . "),engine_cc,NULL)" : "engine_cc") . " WHERE generation_id=?")
                     ->execute(array_merge([$name],$engineCcs,[$id]));
                 $auditAction = (int)$old['is_active'] !== $active ? ($active ? 'activate' : 'deactivate') : 'update';
                 logVehicleCatalogChange($pdo,$catalogUser,'generation',$id,$name,$auditAction,'Alias, rentang tahun, dan pilihan mesin diperbarui');
