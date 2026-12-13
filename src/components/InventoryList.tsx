@@ -64,9 +64,10 @@ export function InventoryListToolbar(props: ToolbarProps) {
     return () => document.removeEventListener('keydown', escape);
   }, [menu]);
   const clear = () => { props.clearFilters(); setMenu(null); };
+  const recordCount = <output className="stock-movement-record-count" aria-label="Jumlah hasil">{props.count.toLocaleString('id-ID')}</output>;
   const searchTools = <div className="inventory-list-search-tools">
-          <label className="stock-movement-quick-search"><Search size={17}/><input aria-label={`Cari ${props.name}`} title={props.searchHint} placeholder={props.placeholder} value={props.search} onChange={event => props.onSearch(event.target.value)}/></label>
-        <output className="stock-movement-record-count" aria-label="Jumlah hasil">{props.count.toLocaleString('id-ID')}</output>
+          <label className="stock-movement-quick-search"><Search size={17}/><input aria-label={`Cari ${props.name}`} title={props.searchHint} placeholder={props.placeholder} value={props.search} onChange={event => props.onSearch(event.target.value)}/>{props.actionsAfterSearch != null && recordCount}</label>
+          {props.actionsAfterSearch == null && recordCount}
         </div>;
   return <div className="inventory-list-toolbar stock-movement-header-shell">
     <div className="stock-movement-parameter-row">
@@ -91,7 +92,7 @@ export function InventoryListToolbar(props: ToolbarProps) {
       </div>
     </div>
     <div className="stock-movement-action-row">
-      <div className="stock-movement-action-left">{props.actions}{props.actionsAfterSearch != null && <>{searchTools}{props.actionsAfterSearch}</>}</div>
+      <div className={`stock-movement-action-left${props.actionsAfterSearch != null ? ' has-inline-search' : ''}`}>{props.actions}{props.actionsAfterSearch != null && <>{searchTools}{props.actionsAfterSearch}</>}</div>
       <div className="stock-movement-table-tools">
         {props.tools}
         {props.columns != null && <div ref={columnsRef} className="stock-movement-column-settings">

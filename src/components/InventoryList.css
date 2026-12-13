@@ -72,3 +72,13 @@
   .inventory-list-toolbar,.inventory-list-pagination { display:none!important; }
 }
 @media (max-width:640px) { .inventory-list-toolbar .stock-movement-action-left { flex-wrap:wrap; } }
+/* Kotak cari di kiri mengisi sisa baris; jumlah record tetap di ujung kanan. */
+.inventory-list-toolbar .stock-movement-action-left.has-inline-search { flex:1; min-width:0; }
+.inventory-list-toolbar .has-inline-search .stock-movement-quick-search { flex:1 1 160px; width:auto; max-width:none; min-width:0; }
+/* Jumlah record menyatu di ujung kanan kotak cari, seperti imbuhan "Rp" abu-abu. */
+.inventory-list-toolbar .has-inline-search .stock-movement-quick-search input { padding-right:76px; }
+.inventory-list-toolbar .has-inline-search .stock-movement-record-count { position:absolute; top:1px; right:1px; bottom:1px; height:auto; min-width:64px; margin:0; padding:0 10px; border:0; border-left:1px solid #cbd5e1; border-radius:0 3px 3px 0; background:#f1f5f9; }
+/* Menunggu Verifikasi: oranye, dengan jumlah di pojok. */
+.inventory-list-toolbar .stock-movement-action-left .item-verify-tool { position:relative; background:#c2410c; border-color:#c2410c; color:#fff; }
+.inventory-list-toolbar .stock-movement-action-left .item-verify-tool:hover { background:#9a3412; }
+.item-verify-count { position:absolute; top:-6px; right:-6px; display:grid; place-items:center; min-width:18px; height:18px; padding:0 4px; border:1px solid #c2410c; border-radius:999px; background:#fff; color:#9a3412; font-size:10px; font-weight:700; }

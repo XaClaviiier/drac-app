@@ -1,6 +1,6 @@
-export type ItemColumn = 'code' | 'name' | 'receiptDescription' | 'type' | 'category' | 'barcode' | 'price' | 'stock' | 'minimumStock' | 'used90d' | 'unit' | 'brand' | 'purchasePrice' | 'status' | 'actions';
+export type ItemColumn = 'code' | 'name' | 'receiptDescription' | 'type' | 'category' | 'barcode' | 'price' | 'stock' | 'minimumStock' | 'used90d' | 'unit' | 'brand' | 'purchasePrice' | 'status' | 'warehouse' | 'actions';
 
-export const defaultItemColumns: ItemColumn[] = ['code', 'barcode', 'name', 'stock', 'minimumStock', 'unit', 'category', 'brand', 'actions'];
+export const defaultItemColumns: ItemColumn[] = ['code', 'barcode', 'name', 'stock', 'minimumStock', 'unit', 'category', 'brand', 'warehouse'];
 
 export const itemColumnLabels: Record<ItemColumn, string> = {
   code: 'Kode',
@@ -17,6 +17,7 @@ export const itemColumnLabels: Record<ItemColumn, string> = {
   brand: 'Merek',
   purchasePrice: 'Harga Beli',
   status: 'Status Aktif',
+  warehouse: 'Gudang',
   actions: 'Aksi',
 };
 
@@ -35,6 +36,7 @@ export const defaultItemColumnWidths: Record<ItemColumn, number> = {
   brand: 150,
   purchasePrice: 150,
   status: 120,
+  warehouse: 160,
   actions: 100,
 };
 
@@ -44,12 +46,12 @@ export function restoreItemColumns(saved: unknown, upgradeLegacy = false): ItemC
     typeof column === 'string' && Object.prototype.hasOwnProperty.call(itemColumnLabels, column)
   ))];
   if (!columns.includes('name')) columns.push('name');
-  if (!columns.includes('actions')) columns.push('actions');
   if (upgradeLegacy) {
     for (const [column, anchor] of [['barcode', 'code'], ['minimumStock', 'stock']] as const) {
       if (columns.includes(column)) continue;
       const anchorIndex = columns.indexOf(anchor);
-      columns.splice(anchorIndex >= 0 ? anchorIndex + 1 : columns.indexOf('actions'), 0, column);
+      const actionsIndex = columns.indexOf('actions');
+      columns.splice(anchorIndex >= 0 ? anchorIndex + 1 : actionsIndex >= 0 ? actionsIndex : columns.length, 0, column);
     }
   }
   return columns;
