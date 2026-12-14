@@ -89,12 +89,12 @@ export default function WorkOrderMobileList({
                 <WorkOrderEstimateAmount amount={wo.total} isLostSales={isLostSalesStatus(wo.status)} />
               </span>
               <div className="flex shrink-0 items-center gap-1.5">
-              <button type="button" onClick={() => openWorkOrderStandard(wo)} className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-600" aria-label={`Buka ${wo.woNumber}`}><Eye className="h-4 w-4" /></button>
+              <button type="button" onClick={() => openWorkOrderStandard(wo)} className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-600" aria-label={`Buka ${wo.woNumber}`}><Eye className="h-4 w-4" /></button>
               {canShowAdminRowActions && canEditWorkOrderInActiveBranch(wo) && !wo.invoiceId && (
-                <button type="button" onClick={() => handleOpenModal(wo)} className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-blue-200 bg-white text-blue-600" aria-label={`Edit ${wo.woNumber}`}><Edit className="h-4 w-4" /></button>
+                <button type="button" onClick={() => handleOpenModal(wo)} className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-blue-200 bg-white text-blue-600" aria-label={`Edit ${wo.woNumber}`}><Edit className="h-4 w-4" /></button>
               )}
               {canShowAdminRowActions && hasPermission('wo:delete') && isDeletableWorkOrderStatus(wo.status) && !wo.invoiceId && (
-                <button type="button" onClick={() => void handleDelete(wo)} className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-red-200 bg-white text-red-600" aria-label={`Hapus ${wo.woNumber}`}><Trash2 className="h-4 w-4" /></button>
+                <button type="button" onClick={() => void handleDelete(wo)} className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-red-200 bg-white text-red-600" aria-label={`Hapus ${wo.woNumber}`}><Trash2 className="h-4 w-4" /></button>
               )}
               </div>
             </div>

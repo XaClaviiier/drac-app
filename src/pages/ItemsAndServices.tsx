@@ -1482,7 +1482,7 @@ export default function ItemsAndServices() {
           {!pendingItems.length && <div className="py-24 text-center text-slate-500"><CheckCircle2 className="mx-auto mb-3 h-12 w-12 text-emerald-400"/>Tidak ada barang yang menunggu verifikasi.</div>}
         </div>
       </section>}
-      <div className={`app-fill-stack item-master-list ${showMobileTools ? 'item-tools-open' : ''} ${itemListTab === 'list' ? '' : 'hidden'}`}>
+      <div className={`app-fill-stack item-master-list mobile-compact-list ${showMobileTools ? 'mobile-tools-open' : ''} ${itemListTab === 'list' ? '' : 'hidden'}`}>
       <InventoryListToolbar name="Barang & Jasa" search={search} onSearch={setSearch} placeholder="Cari nama, kode, part… atau stok =0, <0, >1"
         searchHint="Contoh pencarian stok: =0, <0, >1, !=0. Pisahkan dengan koma untuk mencari beberapa kondisi."
         count={filteredItems.length} filterCount={activeFilterCount} clearFilters={resetItemFilters}
@@ -1498,8 +1498,8 @@ export default function ItemsAndServices() {
             <label className="item-filter-row">Periode<span className="item-filter-days"><input type="text" inputMode="numeric" maxLength={3} aria-label="Periode terjual (hari)" value={usagePeriod} onChange={(e) => setUsagePeriod(e.target.value.replace(/\D/g, ''))}/>hari</span></label>
         </>}
         actions={<>
-          {hasPermission('item:create') && <button type="button" className="stock-movement-tool-button item-primary-tool" title="Barang Baru" aria-label="Barang Baru" onClick={() => openItemModal()}><Plus size={20}/></button>}
-          <button type="button" className="stock-movement-tool-button item-primary-tool item-more-tool" title="Alat lainnya" aria-label="Alat lainnya" aria-expanded={showMobileTools} onClick={() => setShowMobileTools(open => !open)}><MoreHorizontal size={20}/>{canVerifyItems && pendingItems.length > 0 && <span className="item-verify-count">{pendingItems.length}</span>}</button>
+          {hasPermission('item:create') && <button type="button" className="stock-movement-tool-button mobile-primary-tool" title="Barang Baru" aria-label="Barang Baru" onClick={() => openItemModal()}><Plus size={20}/></button>}
+          <button type="button" className="stock-movement-tool-button mobile-primary-tool mobile-more-tool" title="Alat lainnya" aria-label="Alat lainnya" aria-expanded={showMobileTools} onClick={() => setShowMobileTools(open => !open)}><MoreHorizontal size={20}/>{canVerifyItems && pendingItems.length > 0 && <span className="item-verify-count">{pendingItems.length}</span>}</button>
         </>}
         actionsAfterSearch={<>
           <button type="button" className="stock-movement-tool-button" title="Muat ulang daftar" onClick={() => void refreshData()}><RefreshCw size={18}/></button>
