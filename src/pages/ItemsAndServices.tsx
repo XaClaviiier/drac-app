@@ -1652,10 +1652,6 @@ export default function ItemsAndServices() {
                       </select>
                       <label>Merek Barang</label>
                       <div className="flex gap-2"><select disabled={itemForm.type==='Jasa'||itemForm.type==='Group'} value={itemForm.itemBrandId} onChange={e=>{const selected=itemBrands.find(row=>row.id===e.target.value);setItemForm({...itemForm,itemBrandId:e.target.value,brand:selected?.name||''});}} className="h-9 min-w-0 flex-1 rounded border border-slate-300 bg-white px-2 disabled:bg-slate-100"><option value="">Tanpa merek</option>{itemBrands.filter(row=>row.isActive||row.id===itemForm.itemBrandId).map(row=><option key={row.id} value={row.id}>{row.code} - {row.name} ({row.usageCount||0})</option>)}</select><button type="button" onClick={()=>setShowBrandModal(true)} title="Kelola merek barang" aria-label="Kelola merek barang" className="flex h-9 w-10 items-center justify-center rounded border border-blue-500 text-blue-700"><Edit className="h-4 w-4"/></button></div>
-                      {hasOwnVehicleBrands && <>
-                        <label htmlFor="item-vehicle-brand">Merek Kendaraan</label>
-                        <VehicleBrandPicker brands={vehicleBrands} orderedIds={listedVehicleBrandIds.length ? listedVehicleBrandIds : codeVehicleBrand ? [codeVehicleBrand.id] : []} pickedIds={pickedVehicleBrandIds} onChange={setPickedVehicleBrandIds} marksCodeBrand={!editingItem} />
-                      </>}
                       <label>Kode Barang <span className="text-red-600">*</span></label>
                       <input readOnly value={editingItem ? itemForm.code : nextItemCode()} className="h-9 rounded border border-slate-300 bg-slate-100 px-3 font-mono font-semibold uppercase text-blue-700" />
                       <label>UPC/Barcode</label>
@@ -1678,14 +1674,20 @@ export default function ItemsAndServices() {
                           <p className="mt-1 text-xs text-slate-600">Target: stok tujuan saat pesan ulang</p>
                         </div>
                       </>}
-                      <label htmlFor="item-description" className="self-start pt-2">Keterangan</label>
-                      <textarea id="item-description" value={itemForm.description} onChange={(e) => setItemForm({ ...itemForm, description: e.target.value })} rows={3} className="resize-y rounded border border-slate-300 bg-white px-3 py-2 outline-none focus:border-blue-500" />
                     </div>
                   </section>
                   <section>
+                    {hasOwnVehicleBrands && <div className="mb-6">
+                      <h4 className="mb-3 border-b border-slate-300 pb-2 text-lg font-medium text-blue-600"><label htmlFor="item-vehicle-brand">Merek Kendaraan</label></h4>
+                      <VehicleBrandPicker brands={vehicleBrands} orderedIds={listedVehicleBrandIds.length ? listedVehicleBrandIds : codeVehicleBrand ? [codeVehicleBrand.id] : []} pickedIds={pickedVehicleBrandIds} onChange={setPickedVehicleBrandIds} marksCodeBrand={!editingItem} />
+                    </div>}
                     <ItemFitmentSummary items={data.items} catalog={vehicleCatalog} substitutes={itemForm.type === 'Jasa' || itemForm.type === 'Group' ? null : itemForm.substitutes} vehicles={itemForm.vehicleCompatibilities}
                       onEditSubstitutes={() => setFitmentEditor({ kind: 'substitutes', draft: itemForm.substitutes })}
                       onEditVehicles={() => setFitmentEditor({ kind: 'vehicles', draft: itemForm.vehicleCompatibilities })} />
+                    <div className="mt-6">
+                      <h4 className="mb-3 border-b border-slate-300 pb-2 text-lg font-medium text-blue-600"><label htmlFor="item-description">Keterangan</label></h4>
+                      <textarea id="item-description" value={itemForm.description} onChange={(e) => setItemForm({ ...itemForm, description: e.target.value })} rows={4} className="w-full resize-y rounded border border-slate-300 bg-white px-3 py-2 outline-none focus:border-blue-500" />
+                    </div>
                   </section>
                 </div>
               </div>}
