@@ -14,7 +14,8 @@
 .inventory-list-toolbar { flex-shrink:0; min-width:0; }
 .inventory-list-toolbar .stock-movement-action-left,
 .inventory-list-filter-tools { display:flex; align-items:center; gap:8px; }
-.item-master-primary-filters { display:flex; align-items:center; gap:10px; min-width:0; }
+.item-master-primary-filters { display:flex; flex-wrap:wrap; align-items:center; gap:10px; min-width:0; }
+.item-master-primary-filters > .searchable-multi { flex:0 1 220px; min-width:170px; }
 .item-master-primary-filters > label { flex:none; display:flex; align-items:center; gap:4px; min-width:0; color:#475569; font-size:12px; }
 .item-master-primary-filters select { width:140px; height:36px; padding:0 8px; border:1px solid #aaa; border-radius:4px; background:white; color:#1f2937; }
 @media (min-width:641px) and (max-width:1000px) {

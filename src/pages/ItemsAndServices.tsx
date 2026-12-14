@@ -20,6 +20,7 @@ import SearchableMultiSelect from '../components/SearchableMultiSelect';
 import { combineVehicleBrandIds, itemVehicleBrandIds } from '../lib/itemVehicleBrands';
 import VehicleBrandPicker from '../components/VehicleBrandPicker';
 import { previewItemCode } from '../lib/itemCode';
+import { itemVehicleFilterOptions, matchesItemVehicle } from '../lib/itemVehicleFilter';
 import ItemFitmentSummary from '../components/ItemFitmentSummary';
 import VehicleCompatibilityPicker, { type VehicleCatalogBrandOption } from '../components/VehicleCompatibilityPicker';
 import ItemSubstituteTable from '../components/ItemSubstituteTable';
@@ -114,12 +115,15 @@ export default function ItemsAndServices() {
   const [warehouseId, setWarehouseId] = useState('');
   const [filterType, setFilterType] = useState(stockCardMode ? 'Persediaan' : '');
   const [filterBrands, setFilterBrands] = useState<string[]>([]);
+  const [filterCarBrandIds, setFilterCarBrandIds] = useState<string[]>([]);
+  const [filterCarModels, setFilterCarModels] = useState<string[]>([]);
+  const [filterCarCcs, setFilterCarCcs] = useState<string[]>([]);
   const [usagePeriod, setUsagePeriod] = useState('90');
   const [compactMobile, setCompactMobile] = useState(true);
   const [showPrintOptions, setShowPrintOptions] = useState(false);
   const [printOrientation, setPrintOrientation] = useState<'portrait' | 'landscape'>('landscape');
   const [printGroupByCategory, setPrintGroupByCategory] = useState(false);
-  const activeFilterCount = [filterActive !== 'all', categoryIds.length > 0, filterType, filterBrands.length > 0, warehouseId, search.trim()].filter(Boolean).length;
+  const activeFilterCount = [filterActive !== 'all', categoryIds.length > 0, filterType, filterBrands.length > 0, filterCarBrandIds.length > 0, filterCarModels.length > 0, filterCarCcs.length > 0, warehouseId, search.trim()].filter(Boolean).length;
   const resetItemFilters = () => {
     setSearch('');
     setFilterActive('all');
@@ -127,6 +131,9 @@ export default function ItemsAndServices() {
     setCategoryIds([]);
     setWarehouseId('');
     setFilterBrands([]);
+    setFilterCarBrandIds([]);
+    setFilterCarModels([]);
+    setFilterCarCcs([]);
   };
   const [itemListTab, setItemListTab] = useState<'list' | 'verification'>('list');
   const [mergeTargets, setMergeTargets] = useState<Record<string, string>>({});
@@ -323,6 +330,9 @@ export default function ItemsAndServices() {
     [data.items]
   );
 
+  const carOptions = useMemo(() => itemVehicleFilterOptions(data.items, { brandIds: filterCarBrandIds, models: filterCarModels }), [data.items, filterCarBrandIds, filterCarModels]);
+  const carBrandName = (id: string) => vehicleBrands.find(brand => brand.id === id)?.name || id;
+
   // Master barang bersifat global. Hanya saldo stok yang mengikuti cabang aktif.
   const warehouseQuantity = useMemo(() => new Map(data.warehouseStocks.map(row => [`${row.warehouseId}|${row.itemId}`, row.quantity])), [data.warehouseStocks]);
   const quantityAt = (item: Item, id: string) => warehouseQuantity.get(`${id}|${item.id}`) ?? 0;
@@ -357,6 +367,7 @@ export default function ItemsAndServices() {
       const categoryMatch = categoryIds.length === 0 || categoryIds.includes(item.categoryId);
       const typeMatch = !filterType || item.type === filterType;
       const brandMatch = filterBrands.length === 0 || filterBrands.includes(item.brand);
+      const carMatch = matchesItemVehicle(item, { brandIds: filterCarBrandIds, models: filterCarModels, ccs: filterCarCcs });
       // Saat mencari stok (=0, <0, >1) angka gudang terpilih yang diuji, termasuk yang kosong.
       const warehouseMatch = !warehouseId || (item.type === 'Persediaan' && (selectedStocks.length > 0 || quantityAt(item, warehouseId) !== 0));
       const stockMatch = selectedStocks.length === 0 || (
@@ -371,7 +382,7 @@ export default function ItemsAndServices() {
         (item.receiptDescription || '').toLowerCase().includes(q) ||
         (item.barcode || '').toLowerCase().includes(q) ||
         matchesPartNumber(item, q);
-      return activeMatch && categoryMatch && typeMatch && brandMatch && warehouseMatch && stockMatch && searchMatch;
+      return activeMatch && categoryMatch && typeMatch && brandMatch && carMatch && warehouseMatch && stockMatch && searchMatch;
     }).sort((a, b) => {
       const left = sortValue(a);
       const right = sortValue(b);
@@ -380,9 +391,9 @@ export default function ItemsAndServices() {
         : String(left).localeCompare(String(right), 'id', {numeric: true, sensitivity: 'base'});
       return sortConfig.direction === 'asc' ? result : -result;
     });
-  }, [data.items, data.warehouses, warehouseQuantity, search, filterActive, categoryIds, filterType, filterBrands, warehouseId, sortConfig, currentBranchId]);
+  }, [data.items, data.warehouses, warehouseQuantity, search, filterActive, categoryIds, filterType, filterBrands, filterCarBrandIds, filterCarModels, filterCarCcs, warehouseId, sortConfig, currentBranchId]);
 
-  const itemPage = useInventoryPage(filteredItems, JSON.stringify([currentBranchId, search, filterActive, categoryIds, filterType, filterBrands, warehouseId, sortConfig]));
+  const itemPage = useInventoryPage(filteredItems, JSON.stringify([currentBranchId, search, filterActive, categoryIds, filterType, filterBrands, filterCarBrandIds, filterCarModels, filterCarCcs, warehouseId, sortConfig]));
 
   // Items available for group picking (exclude Groups and current item)
   const pickableItems = useMemo(() => {
@@ -869,6 +880,9 @@ export default function ItemsAndServices() {
       warehouseId ? `Gudang: ${stockWarehouses.find(warehouse => warehouse.id === warehouseId)?.name || warehouseId}` : '',
       filterActive === 'active' ? 'Status: Aktif' : filterActive === 'inactive' ? 'Status: Nonaktif' : '',
       filterBrands.length ? `Merek: ${filterBrands.join(', ')}` : '',
+      filterCarBrandIds.length ? `Merek mobil: ${filterCarBrandIds.map(carBrandName).join(', ')}` : '',
+      filterCarModels.length ? `Tipe mobil: ${filterCarModels.join(', ')}` : '',
+      filterCarCcs.length ? `CC: ${filterCarCcs.join(', ')}` : '',
       categoryIds.length ? `Kategori: ${data.itemCategories.filter(category => categoryIds.includes(category.id)).map(category => category.name).join(', ')}` : '',
       filterType ? `Jenis: ${filterType}` : '',
       search.trim() ? `Pencarian: ${search.trim()}` : '',
@@ -1441,6 +1455,10 @@ export default function ItemsAndServices() {
           <SearchableMultiSelect label="Merek" allLabel="Semua merek" values={filterBrands} options={brands} onChange={setFilterBrands}/>
           <SearchableMultiSelect label="Kategori" allLabel="Semua Kategori" values={categoryIds} options={data.itemCategories.map(category => category.id)}
             optionLabel={id => data.itemCategories.find(category => category.id === id)?.name || id} onChange={setCategoryIds}/>
+          <SearchableMultiSelect label="Merek mobil" allLabel="Semua mobil" values={filterCarBrandIds} options={carOptions.brandIds} optionLabel={carBrandName}
+            onChange={values => { setFilterCarBrandIds(values); setFilterCarModels([]); setFilterCarCcs([]); }}/>
+          <SearchableMultiSelect label="Tipe mobil" allLabel="Semua tipe" values={filterCarModels} options={carOptions.models} onChange={values => { setFilterCarModels(values); setFilterCarCcs([]); }}/>
+          <SearchableMultiSelect label="CC mesin" allLabel="Semua CC" values={filterCarCcs} options={carOptions.ccs} onChange={setFilterCarCcs}/>
           <select aria-label="Gudang" value={warehouseId} onChange={event => setWarehouseId(event.target.value)}><option value="">Semua gudang</option>{stockWarehouses.map(warehouse => <option key={warehouse.id} value={warehouse.id}>{warehouse.name}</option>)}</select>
         </div>}
         filters={<>
