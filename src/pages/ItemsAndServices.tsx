@@ -1460,11 +1460,11 @@ export default function ItemsAndServices() {
         filters={<>
             <label className="item-filter-row">Status<select aria-label="Status" value={filterActive} onChange={(e) => setFilterActive(e.target.value)}><option value="all">Semua status</option><option value="active">Aktif</option><option value="inactive">Nonaktif</option></select></label>
             <label className="item-filter-row">Jenis<select aria-label="Jenis" value={filterType} onChange={event => setFilterType(event.target.value)}><option value="">Semua jenis</option>{allItemTypes.map(type => <option key={type} value={type}>{type}</option>)}</select></label>
-            <div className="item-filter-row"><span>Merek mobil</span><SearchableMultiSelect label="Merek mobil" allLabel="Semua mobil" values={filterCarBrandIds} options={carOptions.brandIds} optionLabel={carBrandName}
+            <div className="item-filter-row"><span>Merek</span><SearchableMultiSelect label="Merek mobil" allLabel="Semua mobil" values={filterCarBrandIds} options={carOptions.brandIds} optionLabel={carBrandName}
               onChange={values => { setFilterCarBrandIds(values); setFilterCarModels([]); setFilterCarCcs([]); }}/></div>
-            <div className="item-filter-row"><span>Tipe mobil</span><SearchableMultiSelect label="Tipe mobil" allLabel="Semua tipe" values={filterCarModels} options={carOptions.models} onChange={values => { setFilterCarModels(values); setFilterCarCcs([]); }}/></div>
+            <div className="item-filter-row"><span>Tipe</span><SearchableMultiSelect label="Tipe mobil" allLabel="Semua tipe" values={filterCarModels} options={carOptions.models} onChange={values => { setFilterCarModels(values); setFilterCarCcs([]); }}/></div>
             <div className="item-filter-row"><span>CC mesin</span><SearchableMultiSelect label="CC mesin" allLabel="Semua CC" values={filterCarCcs} options={carOptions.ccs} onChange={setFilterCarCcs}/></div>
-            <label className="item-filter-row">Periode terjual<span className="item-filter-days"><input type="text" inputMode="numeric" maxLength={3} aria-label="Periode terjual (hari)" value={usagePeriod} onChange={(e) => setUsagePeriod(e.target.value.replace(/\D/g, ''))}/>hari</span></label>
+            <label className="item-filter-row">Periode<span className="item-filter-days"><input type="text" inputMode="numeric" maxLength={3} aria-label="Periode terjual (hari)" value={usagePeriod} onChange={(e) => setUsagePeriod(e.target.value.replace(/\D/g, ''))}/>hari</span></label>
         </>}
         actions={<>
           {hasPermission('item:create') && <button type="button" className="stock-movement-tool-button" title="Barang Baru" onClick={() => openItemModal()}><Plus size={20}/></button>}
