@@ -773,9 +773,11 @@ export default function ItemsAndServices() {
     if (!await askAccurateConfirmation({ title: 'Konfirmasi Penghapusan', message: `Hapus barang/jasa "${item.name}"?`, confirmLabel: 'Hapus', destructive: true })) return;
     try {
       await deleteItem(item.id);
+      setShowItemModal(false);
+      showAccurateNotice(`Barang/jasa "${item.code} - ${item.name}" berhasil dihapus.`, 'Berhasil');
     } catch (error) {
       // Penolakan server (misalnya barang sudah dipakai) harus terlihat oleh pengguna.
-      showAccurateNotice(error instanceof Error ? error.message : 'Barang/jasa gagal dihapus.');
+      showAccurateNotice(error instanceof Error ? error.message : 'Barang/jasa gagal dihapus.', 'Gagal Menghapus');
     }
   };
 
@@ -1676,6 +1678,8 @@ export default function ItemsAndServices() {
                           <p className="mt-1 text-xs text-slate-600">Target: stok tujuan saat pesan ulang</p>
                         </div>
                       </>}
+                      <label htmlFor="item-description" className="self-start pt-2">Keterangan</label>
+                      <textarea id="item-description" value={itemForm.description} onChange={(e) => setItemForm({ ...itemForm, description: e.target.value })} rows={3} className="resize-y rounded border border-slate-300 bg-white px-3 py-2 outline-none focus:border-blue-500" />
                     </div>
                   </section>
                   <section>
@@ -1755,7 +1759,7 @@ export default function ItemsAndServices() {
               {itemFormTab === 'image' && <div className="min-h-[520px] rounded border border-slate-300 bg-white p-5 shadow-sm"><h4 className="mb-4 border-b border-slate-300 pb-2 text-lg font-medium text-blue-600">Gambar Barang</h4><div className="flex h-56 max-w-lg items-center justify-center rounded border-2 border-dashed border-slate-300 bg-slate-50 text-sm text-slate-500">Fitur gambar barang akan ditambahkan pada penyimpanan media.</div></div>}
               {itemFormTab === 'other' && <div className="min-h-[520px] rounded border border-slate-300 bg-white p-5 shadow-sm">
                 <h4 className="mb-4 border-b border-slate-300 pb-2 text-lg font-medium text-blue-600">Informasi Lain-lain</h4>
-                <div className="max-w-3xl space-y-4"><label className="block text-sm">Keterangan<textarea value={itemForm.description} onChange={(e) => setItemForm({ ...itemForm, description: e.target.value })} rows={4} className="mt-1 w-full resize-none rounded border border-slate-300 bg-white p-3" /></label><div className="flex gap-6"><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={itemForm.isActive} onChange={(e) => setItemForm({ ...itemForm, isActive: e.target.checked })} /> Aktif</label><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={itemForm.isQuickService} onChange={(e) => setItemForm({ ...itemForm, isQuickService: e.target.checked })} /> Layanan Cepat (Template)</label></div></div>
+                <div className="max-w-3xl space-y-4"><div className="flex gap-6"><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={itemForm.isActive} onChange={(e) => setItemForm({ ...itemForm, isActive: e.target.checked })} /> Aktif</label><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={itemForm.isQuickService} onChange={(e) => setItemForm({ ...itemForm, isQuickService: e.target.checked })} /> Layanan Cepat (Template)</label></div></div>
                 <div className="mt-5 max-w-3xl">
                   <div className="flex items-center gap-4 text-sm">
                     <span>Aktifkan No. Seri/Produksi</span>
