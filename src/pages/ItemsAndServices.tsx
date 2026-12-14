@@ -1523,17 +1523,16 @@ export default function ItemsAndServices() {
         </>}/>
       {compactMobile && (
         <div className="inventory-list-cards lg:hidden">
-          <div className="grid grid-cols-[minmax(0,1fr)_56px_68px_44px] items-center gap-2 bg-[#60778e] px-2 py-2 text-[10px] font-semibold uppercase text-white">
-            <span>Barang/Jasa</span><span className="text-center">Stok</span><span>Kategori</span><span className="text-center">{canOrder ? 'Order' : ''}</span>
+          <div className="grid grid-cols-[minmax(0,1fr)_64px_44px] items-center gap-2 bg-[#60778e] px-2 py-2 text-[10px] font-semibold uppercase text-white">
+            <span>Barang/Jasa</span><span className="text-center">Stok</span><span className="text-center">{canOrder ? 'Order' : ''}</span>
           </div>
           <div className="divide-y divide-slate-200">
             {filteredItems.length === 0 ? <div className="px-4 py-16 text-center text-sm text-slate-500">Tidak ada barang/jasa ditemukan</div> : itemPage.visibleRows.map((item, rowIndex) => (
               <div key={item.id} tabIndex={0} onClick={() => openItemModal(item)} onKeyDown={event => {
                 if (event.currentTarget === event.target && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); openItemModal(item); }
-              }} className={`grid cursor-pointer grid-cols-[minmax(0,1fr)_56px_68px_44px] items-center gap-2 px-2 py-2.5 text-xs ${!item.isActive ? 'bg-red-50/60 opacity-75' : rowIndex % 2 ? 'bg-slate-50' : 'bg-white'}`}>
-                <div className="min-w-0"><p className="line-clamp-2 font-semibold leading-4 text-slate-900">{item.name}</p><p className="mt-0.5 truncate font-mono text-[10px] text-slate-500">{item.code}</p>{itemTableColumns.includes('barcode') && <p className="truncate font-mono text-[10px] text-slate-600" title={item.barcode || 'Belum ada barcode'}>Barcode: {item.barcode || '—'}</p>}</div>
+              }} className={`grid cursor-pointer grid-cols-[minmax(0,1fr)_64px_44px] items-center gap-2 px-2 py-2.5 text-xs ${!item.isActive ? 'bg-red-50/60 opacity-75' : rowIndex % 2 ? 'bg-slate-50' : 'bg-white'}`}>
+                <div className="min-w-0"><p className="line-clamp-2 font-semibold leading-4 text-slate-900">{item.name}</p><p className="mt-0.5 truncate font-mono text-[10px] text-slate-500">{item.code}</p><p className="truncate text-[10px] text-slate-600" title={item.categoryName}>{item.categoryName}</p>{itemTableColumns.includes('barcode') && item.barcode && <p className="truncate font-mono text-[10px] text-slate-600" title={item.barcode}>Barcode: {item.barcode}</p>}</div>
                 <div className="text-center font-semibold tabular-nums"><span className={stockColor(item)}>{item.type === 'Persediaan' ? displayStock(item) : '—'}</span><span className="ml-1 text-[10px] font-normal text-slate-500">{item.unit}</span>{itemTableColumns.includes('minimumStock') && <p className="text-[10px] font-normal text-slate-600">Min: {item.type === 'Persediaan' ? branchMinimum(item) : '—'}</p>}</div>
-                <div className="truncate text-[10px] text-slate-600" title={item.categoryName}>{item.categoryName}</div>
                 <div className="flex flex-col items-center gap-1" onClick={(event) => event.stopPropagation()}>{orderButton(item, true)}</div>
               </div>
             ))}
