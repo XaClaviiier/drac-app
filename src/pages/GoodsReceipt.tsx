@@ -442,6 +442,7 @@ export default function GoodsReceiptPage({ mode = 'receipt', visible = true, tab
       {tabs ?? <DocumentTabBar label="Tab Daftar Penerimaan" activeKey="list"><div aria-current="page" className="app-child-list-tab" title="Daftar Penerimaan"><List size={20}/></div></DocumentTabBar>}
       <section className="app-fill-stack">
         <InventoryListToolbar name="Penerimaan Barang" {...period} search={search} onSearch={setSearch}
+          compact={{ hideColumns: true }}
           placeholder={isSupplierMapping ? 'Cari nomor, barang, supplier…' : 'Cari nomor, barang, keterangan…'} count={filtered.length} filterCount={activeFilterCount} clearFilters={resetReceiptFilters}
           filters={<>{isSupplierMapping && <label>Status pemetaan supplier<select value={filterMapping} onChange={event => setFilterMapping(event.target.value)}>
             <option value="">Semua pemetaan</option><option value="unmapped">Belum dipetakan</option><option value="mapped">Sudah dipetakan</option></select></label>}
@@ -470,7 +471,7 @@ export default function GoodsReceiptPage({ mode = 'receipt', visible = true, tab
                   </select>
                 </label>
           </>}
-          actions={<>{!isSupplierMapping && hasPermission('receipt:create') && <button className="stock-movement-tool-button" onClick={openNewReceipt} title="Penerimaan Baru"><Plus size={20}/></button>}
+          actions={<>{!isSupplierMapping && hasPermission('receipt:create') && <button className="stock-movement-tool-button mobile-primary-tool" onClick={openNewReceipt} title="Penerimaan Baru"><Plus size={20}/></button>}
             <button className="stock-movement-tool-button" onClick={() => void refreshData()} title="Perbarui penerimaan"><RefreshCw size={18}/></button></>}
           tools={<button className="stock-movement-tool-button" onClick={printReceipts} title="Cetak daftar penerimaan"><Printer size={18}/></button>}
           columns={<>{receiptColumns.filter(column => column !== 'supplier' || canViewSupplierColumn).map(column => <label key={column}>

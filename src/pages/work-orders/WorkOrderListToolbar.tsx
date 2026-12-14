@@ -1,5 +1,5 @@
-import { useState, type ReactNode } from 'react';
-import { Download, MoreHorizontal, Plus, Printer, RefreshCw } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { Download, Plus, Printer, RefreshCw } from 'lucide-react';
 import { InventoryListToolbar } from '../../components/InventoryList';
 import { WORK_ORDER_ATTENTION_LABELS } from '../../lib/workOrderAttention';
 import type { Permission, WorkOrder } from '../../types';
@@ -34,10 +34,9 @@ export default function WorkOrderListToolbar({
     searchTerm, setSearchTerm, dateFrom, dateTo, setWorkOrderFromDate, setWorkOrderToDate,
     filterStatus, setFilterStatus, filterAttention, setFilterAttention, activeFilterCount,
   } = filters;
-  const [showMobileTools, setShowMobileTools] = useState(false);
   return (
-    <div className={`app-workorder-mobile-toolbar border-y border-transparent p-2 mobile-compact-list ${showMobileTools ? 'mobile-tools-open' : ''}`}>
-      <InventoryListToolbar name="Order Kerja"
+    <div className="app-workorder-mobile-toolbar border-y border-transparent p-2">
+      <InventoryListToolbar name="Order Kerja" compact={{}}
         from={dateFrom} to={dateTo} onFrom={setWorkOrderFromDate} onTo={setWorkOrderToDate}
         search={searchTerm} onSearch={setSearchTerm} placeholder="Cari WO, perusahaan, PIC, supir, telepon, atau plat..."
         count={workOrderCount} filterCount={activeFilterCount} clearFilters={resetWorkOrderFilters} applyLabel="Terapkan Filter"
@@ -64,7 +63,6 @@ export default function WorkOrderListToolbar({
         </>}
         actions={<>
           {hasPermission('wo:create') && <button type="button" onClick={openNewRegistration} className="stock-movement-tool-button mobile-primary-tool" title="Order Kerja Baru" aria-label="Order Kerja Baru"><Plus size={20} /></button>}
-          <button type="button" className="stock-movement-tool-button mobile-primary-tool mobile-more-tool" title="Alat lainnya" aria-label="Alat lainnya" aria-expanded={showMobileTools} onClick={() => setShowMobileTools(open => !open)}><MoreHorizontal size={20} /></button>
           <button type="button" onClick={() => void handleRefresh()} disabled={isLoading} className="stock-movement-tool-button" title="Muat ulang Order Kerja" aria-label="Muat ulang Order Kerja">
             <RefreshCw size={18} className={isLoading ? 'animate-spin' : undefined} />
           </button>

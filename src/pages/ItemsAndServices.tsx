@@ -4,7 +4,7 @@ import DocumentTabBar from '../components/DocumentTabBar';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import type { MouseEvent as ReactMouseEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Boxes, ChevronDown, ChevronUp, Download, Edit, FolderTree, Layers, Plus, Save, Search, Trash2, Upload, X, Tags, AlertCircle, CheckCircle2, FileText, RefreshCw, Printer, List, Star, MoreHorizontal } from 'lucide-react';
+import { Boxes, ChevronDown, ChevronUp, Download, Edit, FolderTree, Layers, Plus, Save, Search, Trash2, Upload, X, Tags, AlertCircle, CheckCircle2, FileText, RefreshCw, Printer, List, Star } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import type { Item, ItemCategory, ItemType, GroupMember, StockMovement, ItemVehicleCompatibility, ItemSubstitute } from '../types';
 import { failSystemProcess, finishSystemProcess, startSystemProcess, updateSystemProcess } from '../lib/processQueue';
@@ -122,7 +122,6 @@ export default function ItemsAndServices() {
   const [usagePeriod, setUsagePeriod] = useState('90');
   const [compactMobile, setCompactMobile] = useState(true);
   const [showPrintOptions, setShowPrintOptions] = useState(false);
-  const [showMobileTools, setShowMobileTools] = useState(false);
   const [printOrientation, setPrintOrientation] = useState<'portrait' | 'landscape'>('landscape');
   const [printGroupByCategory, setPrintGroupByCategory] = useState(false);
   const activeFilterCount = [filterActive !== 'all', categoryIds.length > 0, filterType, filterBrands.length > 0, filterCarBrandIds.length > 0, filterCarModels.length > 0, filterCarCcs.length > 0, warehouseId, search.trim()].filter(Boolean).length;
@@ -1482,10 +1481,11 @@ export default function ItemsAndServices() {
           {!pendingItems.length && <div className="py-24 text-center text-slate-500"><CheckCircle2 className="mx-auto mb-3 h-12 w-12 text-emerald-400"/>Tidak ada barang yang menunggu verifikasi.</div>}
         </div>
       </section>}
-      <div className={`app-fill-stack item-master-list mobile-compact-list ${showMobileTools ? 'mobile-tools-open' : ''} ${itemListTab === 'list' ? '' : 'hidden'}`}>
+      <div className={`app-fill-stack item-master-list ${itemListTab === 'list' ? '' : 'hidden'}`}>
       <InventoryListToolbar name="Barang & Jasa" search={search} onSearch={setSearch} placeholder="Cari nama, kode, part… atau stok =0, <0, >1"
         searchHint="Contoh pencarian stok: =0, <0, >1, !=0. Pisahkan dengan koma untuk mencari beberapa kondisi."
         count={filteredItems.length} filterCount={activeFilterCount} clearFilters={resetItemFilters}
+        compact={{ badge: canVerifyItems ? pendingItems.length : 0 }}
         primaryFilters={<div className="item-master-primary-filters">{primaryFilterFields}</div>}
         filters={<>
             <div className="item-filter-mobile">{primaryFilterFields}</div>
@@ -1499,7 +1499,6 @@ export default function ItemsAndServices() {
         </>}
         actions={<>
           {hasPermission('item:create') && <button type="button" className="stock-movement-tool-button mobile-primary-tool" title="Barang Baru" aria-label="Barang Baru" onClick={() => openItemModal()}><Plus size={20}/></button>}
-          <button type="button" className="stock-movement-tool-button mobile-primary-tool mobile-more-tool" title="Alat lainnya" aria-label="Alat lainnya" aria-expanded={showMobileTools} onClick={() => setShowMobileTools(open => !open)}><MoreHorizontal size={20}/>{canVerifyItems && pendingItems.length > 0 && <span className="item-verify-count">{pendingItems.length}</span>}</button>
         </>}
         actionsAfterSearch={<>
           <button type="button" className="stock-movement-tool-button" title="Muat ulang daftar" onClick={() => void refreshData()}><RefreshCw size={18}/></button>
