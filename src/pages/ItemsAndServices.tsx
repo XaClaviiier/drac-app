@@ -1455,15 +1455,15 @@ export default function ItemsAndServices() {
           <SearchableMultiSelect label="Merek" allLabel="Semua merek" values={filterBrands} options={brands} onChange={setFilterBrands}/>
           <SearchableMultiSelect label="Kategori" allLabel="Semua Kategori" values={categoryIds} options={data.itemCategories.map(category => category.id)}
             optionLabel={id => data.itemCategories.find(category => category.id === id)?.name || id} onChange={setCategoryIds}/>
-          <SearchableMultiSelect label="Merek mobil" allLabel="Semua mobil" values={filterCarBrandIds} options={carOptions.brandIds} optionLabel={carBrandName}
-            onChange={values => { setFilterCarBrandIds(values); setFilterCarModels([]); setFilterCarCcs([]); }}/>
-          <SearchableMultiSelect label="Tipe mobil" allLabel="Semua tipe" values={filterCarModels} options={carOptions.models} onChange={values => { setFilterCarModels(values); setFilterCarCcs([]); }}/>
-          <SearchableMultiSelect label="CC mesin" allLabel="Semua CC" values={filterCarCcs} options={carOptions.ccs} onChange={setFilterCarCcs}/>
           <select aria-label="Gudang" value={warehouseId} onChange={event => setWarehouseId(event.target.value)}><option value="">Semua gudang</option>{stockWarehouses.map(warehouse => <option key={warehouse.id} value={warehouse.id}>{warehouse.name}</option>)}</select>
         </div>}
         filters={<>
             <label className="item-filter-row">Status<select aria-label="Status" value={filterActive} onChange={(e) => setFilterActive(e.target.value)}><option value="all">Semua status</option><option value="active">Aktif</option><option value="inactive">Nonaktif</option></select></label>
             <label className="item-filter-row">Jenis<select aria-label="Jenis" value={filterType} onChange={event => setFilterType(event.target.value)}><option value="">Semua jenis</option>{allItemTypes.map(type => <option key={type} value={type}>{type}</option>)}</select></label>
+            <div className="item-filter-row"><span>Merek mobil</span><SearchableMultiSelect label="Merek mobil" allLabel="Semua mobil" values={filterCarBrandIds} options={carOptions.brandIds} optionLabel={carBrandName}
+              onChange={values => { setFilterCarBrandIds(values); setFilterCarModels([]); setFilterCarCcs([]); }}/></div>
+            <div className="item-filter-row"><span>Tipe mobil</span><SearchableMultiSelect label="Tipe mobil" allLabel="Semua tipe" values={filterCarModels} options={carOptions.models} onChange={values => { setFilterCarModels(values); setFilterCarCcs([]); }}/></div>
+            <div className="item-filter-row"><span>CC mesin</span><SearchableMultiSelect label="CC mesin" allLabel="Semua CC" values={filterCarCcs} options={carOptions.ccs} onChange={setFilterCarCcs}/></div>
             <label className="item-filter-row">Periode terjual<span className="item-filter-days"><input type="text" inputMode="numeric" maxLength={3} aria-label="Periode terjual (hari)" value={usagePeriod} onChange={(e) => setUsagePeriod(e.target.value.replace(/\D/g, ''))}/>hari</span></label>
         </>}
         actions={<>
