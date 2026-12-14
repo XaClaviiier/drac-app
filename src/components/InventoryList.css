@@ -102,6 +102,8 @@
   .mobile-compact-list .inventory-list-toolbar [data-wo-action-menu] > div { top:100%; right:0; }
   /* Kartu ponsel tidak memakai pengaturan kolom. */
   .mobile-compact-list .inventory-list-toolbar [data-wo-column-picker] { display:none; }
+  /* Toolbar lengket menutup padding atas panel agar kartu tidak lewat di atasnya. */
+  .app-workorder-mobile-toolbar.mobile-compact-list { top:-8px; }
   /* Rentang tanggal tetap terlihat, satu baris penuh di bawah. */
   .mobile-compact-list .inventory-list-toolbar .stock-movement-date-range { order:6; flex:0 0 100%; min-width:0; }
   /* Satu gulir halaman: kartu tidak bergulir sendiri. */
