@@ -17,10 +17,13 @@ import IndonesianDateInput from '../components/IndonesianDateInput';
 import { useAccurateDocumentCanvas } from '../lib/useAccurateDocumentCanvas';
 import { InventoryColumnHeader, InventoryListToolbar, useInventoryPage } from '../components/InventoryList';
 import SearchableMultiSelect from '../components/SearchableMultiSelect';
-import { itemVehicleBrandIds } from '../lib/itemVehicleBrands';
+import { combineVehicleBrandIds, itemVehicleBrandIds } from '../lib/itemVehicleBrands';
+import VehicleBrandPicker from '../components/VehicleBrandPicker';
+import { previewItemCode } from '../lib/itemCode';
 import ItemFitmentSummary from '../components/ItemFitmentSummary';
 import VehicleCompatibilityPicker, { type VehicleCatalogBrandOption } from '../components/VehicleCompatibilityPicker';
 import ItemSubstituteTable from '../components/ItemSubstituteTable';
+import ItemFitmentModal from '../components/ItemFitmentModal';
 import { substituteError } from '../lib/itemSubstitutes';
 import { stockMovementSource } from '../lib/stockMovementSource';
 import { itemMinimumStock, itemStockForBranch } from '../lib/itemStock';
@@ -37,15 +40,6 @@ const stockMovementLabels:Record<string,string>={
   adjustment:'Penyesuaian Persediaan',
   usage:'Pemakaian Barang',
   cost_adjustment:'Penyesuaian HPP',cost_adjustment_reversal:'Pembatalan HPP',
-};
-
-const twoDigitSegment = (value: string, fallback: string) => {
-  const normalized = value.toUpperCase().replace(/[^A-Z0-9]+/g, ' ').trim();
-  const digits = normalized.replace(/\D/g, '');
-  if (digits) return digits.slice(-2).padStart(2, '0');
-  const words = normalized.split(/\s+/).filter(Boolean);
-  const code = words.length > 1 ? `${words[0][0]}${words[1][0]}` : (words[0] || fallback).slice(0, 2);
-  return code.padEnd(2, 'X');
 };
 
 const formatNumericInput = (value: number) => value ? value.toLocaleString('id-ID') : '';
@@ -140,7 +134,11 @@ export default function ItemsAndServices() {
   const [verificationFeedback, setVerificationFeedback] = useState<{ type: 'info' | 'success' | 'error'; message: string } | null>(null);
   const [showItemModal, setShowItemModal] = useState(false);
   useAccurateDocumentCanvas(showItemModal);
-  const [itemFormTab, setItemFormTab] = useState<'general' | 'sales' | 'compatibility' | 'account' | 'image' | 'other' | 'movement' | 'warehouse'>('general');
+  const [itemFormTab, setItemFormTab] = useState<'general' | 'account' | 'image' | 'other' | 'movement' | 'warehouse'>('general');
+  // Merek kendaraan yang dipilih tangan, di luar yang datang dari Kendaraan yang Cocok.
+  const [pickedVehicleBrandIds, setPickedVehicleBrandIds] = useState<string[]>([]);
+  // Part pengganti dan kendaraan yang cocok diedit lewat modal dari tab Umum, sebagai draf sampai Terapkan.
+  const [fitmentEditor, setFitmentEditor] = useState<{ kind: 'substitutes'; draft: ItemSubstitute[] } | { kind: 'vehicles'; draft: ItemVehicleCompatibility[] } | null>(null);
   const [movementDateFrom, setMovementDateFrom] = useState(() => {
     const today = new Date();
     return localDateKey(new Date(today.getFullYear(), today.getMonth(), 1));
@@ -399,18 +397,14 @@ export default function ItemsAndServices() {
     });
   }, [data.items, editingItem, memberSearch]);
 
-  const derivedVehicleBrandIds = itemVehicleBrandIds(itemForm.vehicleCompatibilities, vehicleBrands, itemForm.vehicleBrandIds);
-  const nextItemCode = (categoryId = itemForm.categoryId) => {
-    const category = data.itemCategories.find(item => item.id === categoryId);
-    const categoryCode = twoDigitSegment(category?.code || category?.name || '', '00');
-    const selectedBrand=vehicleBrands.find(brand=>brand.id===derivedVehicleBrandIds[0])||vehicleBrands.find(brand=>brand.name.toLowerCase()==='universal');
-    const prefix = `${categoryCode}${(selectedBrand?.itemCode||'01').padStart(2,'0')}`;
-    const maxSequence = data.items.reduce((max, item) => {
-      const match = item.code.toUpperCase().match(new RegExp(`^${prefix}-(\\d{4})$`));
-      return match ? Math.max(max, Number(match[1])) : max;
-    }, 0);
-    return `${prefix}-${String(maxSequence + 1).padStart(4, '0')}`;
-  };
+  // Jasa dan Group tidak punya merek kendaraan sendiri; server memakai 01 untuk kodenya.
+  const hasOwnVehicleBrands = itemForm.type !== 'Jasa' && itemForm.type !== 'Group';
+  const fitmentVehicleBrandIds = itemVehicleBrandIds(itemForm.vehicleCompatibilities, vehicleBrands, []);
+  const listedVehicleBrandIds = hasOwnVehicleBrands ? combineVehicleBrandIds(pickedVehicleBrandIds, fitmentVehicleBrandIds, !editingItem) : itemForm.vehicleBrandIds;
+  // Merek pertama di daftar menentukan kode barang baru.
+  const codeVehicleBrand = vehicleBrands.find(brand => brand.id === listedVehicleBrandIds[0]) || vehicleBrands.find(brand => brand.name.toLowerCase() === 'universal');
+  const nextItemCode = (categoryId = itemForm.categoryId) =>
+    previewItemCode(data.items.map(item => item.code), data.itemCategories.find(item => item.id === categoryId), codeVehicleBrand?.itemCode);
 
   const nextCategoryCode = () => `KAT-${String(data.itemCategories.reduce((max, category) => Math.max(max, parseInt(category.code.replace(/\D/g, ''), 10) || 0), 0) + 1).padStart(3, '0')}`;
 
@@ -441,6 +435,8 @@ export default function ItemsAndServices() {
 
   const openItemModal = (item?: Item) => {
     setItemFormTab(item && stockCardMode ? 'movement' : 'general');
+    setFitmentEditor(null);
+    setPickedVehicleBrandIds(item ? (item.vehicleBrandIds?.length ? item.vehicleBrandIds : item.vehicleBrandId ? [item.vehicleBrandId] : []).filter(id => !item.vehicleCompatibilities?.some(row => row.brandId === id)) : []);
     if (item) {
       setEditingItem(item);
       setItemForm({
@@ -635,7 +631,8 @@ export default function ItemsAndServices() {
     const substituteMessage = substituteError(itemForm.substitutes);
     if (substituteMessage) {
       window.alert(substituteMessage);
-      setItemFormTab('compatibility');
+      setItemFormTab('general');
+      setFitmentEditor({ kind: 'substitutes', draft: itemForm.substitutes });
       return;
     }
     const isGroup = itemForm.type === 'Group';
@@ -644,9 +641,8 @@ export default function ItemsAndServices() {
       return;
     }
     const universalVehicleBrandId = vehicleBrands.find(brand => brand.name.trim().toLowerCase() === 'universal')?.id || '';
-    const ownVehicleBrandIds = itemForm.type === 'Jasa' || isGroup ? itemForm.vehicleBrandIds : derivedVehicleBrandIds;
-    const effectiveVehicleBrandIds = ownVehicleBrandIds.length
-      ? ownVehicleBrandIds
+    const effectiveVehicleBrandIds = listedVehicleBrandIds.length
+      ? listedVehicleBrandIds
       : (itemForm.type !== 'Jasa' && !isGroup && universalVehicleBrandId ? [universalVehicleBrandId] : []);
     const payload: Item = {
       id: editingItem?.id || Date.now().toString(),
@@ -1453,10 +1449,10 @@ export default function ItemsAndServices() {
             <label className="item-filter-row">Periode terjual<span className="item-filter-days"><input type="text" inputMode="numeric" maxLength={3} aria-label="Periode terjual (hari)" value={usagePeriod} onChange={(e) => setUsagePeriod(e.target.value.replace(/\D/g, ''))}/>hari</span></label>
         </>}
         actions={<>
-          <button type="button" className="stock-movement-tool-button" title="Muat ulang daftar" onClick={() => void refreshData()}><RefreshCw size={18}/></button>
+          {hasPermission('item:create') && <button type="button" className="stock-movement-tool-button" title="Barang Baru" onClick={() => openItemModal()}><Plus size={20}/></button>}
         </>}
         actionsAfterSearch={<>
-          {hasPermission('item:create') && <button type="button" className="stock-movement-tool-button" title="Barang Baru" onClick={() => openItemModal()}><Plus size={20}/></button>}
+          <button type="button" className="stock-movement-tool-button" title="Muat ulang daftar" onClick={() => void refreshData()}><RefreshCw size={18}/></button>
           <button type="button" className="stock-movement-tool-button" title="Kelola kategori" aria-label="Kelola kategori" onClick={() => setShowCategoryList(true)}><FolderTree size={18}/></button>
           <button type="button" className="stock-movement-tool-button" title="Kelola merek" aria-label="Kelola merek" data-item-brand-master-trigger onClick={() => setShowBrandModal(true)}><Tags size={18}/></button>
           {canVerifyItems && <button type="button" className="stock-movement-tool-button item-verify-tool" title={`Menunggu Verifikasi (${pendingItems.length})`} aria-label={`Menunggu Verifikasi, ${pendingItems.length} barang`} onClick={() => setItemListTab('verification')}><CheckCircle2 size={18}/>{pendingItems.length > 0 && <span className="item-verify-count">{pendingItems.length}</span>}</button>}
@@ -1598,8 +1594,8 @@ export default function ItemsAndServices() {
           <div className="flex min-h-[calc(100vh-175px)] w-full flex-col overflow-hidden border border-slate-300 bg-[#f4f4f4] shadow-sm">
             <div className="flex flex-shrink-0 items-end justify-between border-b border-slate-400 bg-[#f4f4f4] px-4 pt-1">
               <div className="flex items-end gap-1">{([
-                  ['general', 'Umum'], ['sales', 'Penjualan / Pembelian'],
-                  ['compatibility', 'Kompatibilitas Kendaraan'], ['account', 'Akun'], ['image', 'Gambar'], ['other', 'Lain-lain'],
+                  ['general', 'Umum'],
+                  ['account', 'Akun'], ['image', 'Gambar'], ['other', 'Lain-lain'],
                 ] as const).map(([key, label]) => (
                   <button key={key} type="button" onClick={() => setItemFormTab(key)} className={`rounded-t border border-b-0 px-3 py-2 text-sm ${itemFormTab === key ? 'border-t-2 border-t-blue-600 bg-white font-semibold text-slate-900' : 'bg-[#d6d6d6] text-slate-600 hover:bg-[#e2e2e2]'}`}>{label}</button>
                 ))}</div>
@@ -1625,17 +1621,23 @@ export default function ItemsAndServices() {
                     <div className="grid grid-cols-[150px_minmax(0,1fr)] items-center gap-x-4 gap-y-3 text-sm">
                       <label>Nama Barang <span className="text-red-600">*</span></label>
                       <input autoFocus required value={itemForm.name} onChange={(e) => setItemForm({ ...itemForm, name: e.target.value })} className={`h-9 rounded border border-slate-300 bg-white px-3 ${isItemNameUpper(data.settings) ? "uppercase" : ""} outline-none focus:border-blue-500 focus:shadow-[0_0_5px_rgba(59,130,246,.45)]`} />
+                      <label htmlFor="item-receipt-description">Deskripsi Nota</label>
+                      <input id="item-receipt-description" value={itemForm.receiptDescription} onChange={(e) => setItemForm({ ...itemForm, receiptDescription: e.target.value })} placeholder="Nama/keterangan pada WO dan faktur" className="h-9 rounded border border-slate-300 bg-white px-3" />
                       <label>Kategori Barang <span className="text-red-600">*</span></label>
-                      <select required value={itemForm.categoryId} onChange={(e) => setItemForm({ ...itemForm, categoryId: e.target.value })} className="h-9 rounded border border-slate-300 bg-white px-2 outline-none focus:border-blue-500">
+                      <div className="flex gap-2"><select required value={itemForm.categoryId} onChange={(e) => setItemForm({ ...itemForm, categoryId: e.target.value })} className="h-9 min-w-0 flex-1 rounded border border-slate-300 bg-white px-2 outline-none focus:border-blue-500">
                         <option value="">Pilih kategori</option>
                         {data.itemCategories.filter((cat) => cat.isActive).map((cat) => <option key={cat.id} value={cat.id}>{cat.name}</option>)}
-                      </select>
+                      </select><button type="button" onClick={() => setShowCategoryList(true)} title="Kelola kategori barang" aria-label="Kelola kategori barang" className="flex h-9 w-10 items-center justify-center rounded border border-blue-500 text-blue-700"><Edit className="h-4 w-4"/></button></div>
                       <label>Jenis Barang</label>
                       <select disabled={itemTypeLocked} value={itemForm.type} onChange={(e) => handleItemTypeChange(e.target.value as ItemType)} className="h-9 rounded border border-slate-300 bg-white px-2 disabled:bg-slate-100">
                         {allItemTypes.map((type) => <option key={type} value={type}>{type}</option>)}
                       </select>
                       <label>Merek Barang</label>
                       <div className="flex gap-2"><select disabled={itemForm.type==='Jasa'||itemForm.type==='Group'} value={itemForm.itemBrandId} onChange={e=>{const selected=itemBrands.find(row=>row.id===e.target.value);setItemForm({...itemForm,itemBrandId:e.target.value,brand:selected?.name||''});}} className="h-9 min-w-0 flex-1 rounded border border-slate-300 bg-white px-2 disabled:bg-slate-100"><option value="">Tanpa merek</option>{itemBrands.filter(row=>row.isActive||row.id===itemForm.itemBrandId).map(row=><option key={row.id} value={row.id}>{row.code} - {row.name} ({row.usageCount||0})</option>)}</select><button type="button" onClick={()=>setShowBrandModal(true)} title="Kelola merek barang" aria-label="Kelola merek barang" className="flex h-9 w-10 items-center justify-center rounded border border-blue-500 text-blue-700"><Edit className="h-4 w-4"/></button></div>
+                      {hasOwnVehicleBrands && <>
+                        <label htmlFor="item-vehicle-brand">Merek Kendaraan</label>
+                        <VehicleBrandPicker brands={vehicleBrands} orderedIds={listedVehicleBrandIds.length ? listedVehicleBrandIds : codeVehicleBrand ? [codeVehicleBrand.id] : []} pickedIds={pickedVehicleBrandIds} onChange={setPickedVehicleBrandIds} marksCodeBrand={!editingItem} />
+                      </>}
                       <label>Kode Barang <span className="text-red-600">*</span></label>
                       <input readOnly value={editingItem ? itemForm.code : nextItemCode()} className="h-9 rounded border border-slate-300 bg-slate-100 px-3 font-mono font-semibold uppercase text-blue-700" />
                       <label>UPC/Barcode</label>
@@ -1644,6 +1646,8 @@ export default function ItemsAndServices() {
                       <select value={itemForm.unit} onChange={(e) => setItemForm({ ...itemForm, unit: e.target.value })} className="h-9 rounded border border-slate-300 bg-white px-2">
                         {units.map((unit) => <option key={unit} value={unit}>{unit}</option>)}
                       </select>
+                      <label htmlFor="item-selling-price">Harga Jual (opsional)</label>
+                      <div className="relative"><span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-slate-500">Rp</span><input id="item-selling-price" type="text" inputMode="numeric" value={formatNumericInput(itemForm.sellingPrice)} onChange={(e) => setItemForm({ ...itemForm, sellingPrice: parseNumericInput(e.target.value) })} placeholder="0" className="h-9 w-full rounded border border-slate-300 bg-white pl-10 pr-3 text-right font-semibold tabular-nums" /></div>
                       {itemForm.type === 'Persediaan' && <>
                         <label htmlFor="item-minimum-stock" className="flex h-9 items-center self-start">Stok Minimum (default)</label>
                         <div>
@@ -1659,23 +1663,26 @@ export default function ItemsAndServices() {
                     </div>
                   </section>
                   <section>
-                    <ItemFitmentSummary items={data.items} catalog={vehicleCatalog} substitutes={itemForm.type === 'Jasa' || itemForm.type === 'Group' ? null : itemForm.substitutes} vehicles={itemForm.vehicleCompatibilities} onEdit={() => setItemFormTab('compatibility')} />
+                    <ItemFitmentSummary items={data.items} catalog={vehicleCatalog} substitutes={itemForm.type === 'Jasa' || itemForm.type === 'Group' ? null : itemForm.substitutes} vehicles={itemForm.vehicleCompatibilities}
+                      onEditSubstitutes={() => setFitmentEditor({ kind: 'substitutes', draft: itemForm.substitutes })}
+                      onEditVehicles={() => setFitmentEditor({ kind: 'vehicles', draft: itemForm.vehicleCompatibilities })} />
                   </section>
                 </div>
               </div>}
-              {itemFormTab === 'sales' && <div className="min-h-[520px] rounded border border-slate-300 bg-white p-5 shadow-sm">
-                <h4 className="mb-5 border-b border-slate-300 pb-2 text-lg font-medium text-blue-600">Informasi Penjualan / Pembelian</h4>
-                <div className="grid max-w-3xl gap-4 md:grid-cols-[210px_1fr] md:items-center">
-                  <label className="text-sm">Harga Jual (opsional)</label>
-                  <div className="relative"><span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-slate-500">Rp</span><input type="text" inputMode="numeric" value={formatNumericInput(itemForm.sellingPrice)} onChange={(e) => setItemForm({ ...itemForm, sellingPrice: parseNumericInput(e.target.value) })} placeholder="0" className="h-9 w-full rounded border border-slate-300 bg-white pl-10 pr-3 text-right font-semibold tabular-nums" /></div>
-                  <label className="text-sm">Deskripsi Nota</label>
-                  <input value={itemForm.receiptDescription} onChange={(e) => setItemForm({ ...itemForm, receiptDescription: e.target.value })} placeholder="Nama/keterangan pada WO dan faktur" className="h-9 rounded border border-slate-300 bg-white px-3" />
-                </div>
-              </div>}
-              {itemFormTab === 'compatibility' && <div className="min-h-[520px] rounded border border-slate-300 bg-white p-5 shadow-sm">
-                <ItemSubstituteTable items={data.items} itemId={editingItem?.id} value={itemForm.substitutes} onChange={substitutes=>setItemForm({...itemForm,substitutes})}/>
-                <VehicleCompatibilityPicker canVerifyFitment={canVerifyItems} catalog={vehicleCatalog} itemName={itemForm.name} copySources={compatibilityCopySources} value={itemForm.vehicleCompatibilities} onChange={vehicleCompatibilities=>setItemForm({...itemForm,vehicleCompatibilities})}/>
-              </div>}
+              {fitmentEditor?.kind === 'substitutes' && <ItemFitmentModal title="Kelola Part Pengganti" onCancel={() => setFitmentEditor(null)} onApply={() => {
+                const message = substituteError(fitmentEditor.draft);
+                if (message) { window.alert(message); return; }
+                setItemForm({ ...itemForm, substitutes: fitmentEditor.draft });
+                setFitmentEditor(null);
+              }}>
+                <ItemSubstituteTable items={data.items} itemId={editingItem?.id} value={fitmentEditor.draft} onChange={draft => setFitmentEditor({ kind: 'substitutes', draft })} />
+              </ItemFitmentModal>}
+              {fitmentEditor?.kind === 'vehicles' && <ItemFitmentModal title="Kelola Kendaraan yang Cocok" onCancel={() => setFitmentEditor(null)} onApply={() => {
+                setItemForm({ ...itemForm, vehicleCompatibilities: fitmentEditor.draft });
+                setFitmentEditor(null);
+              }}>
+                <VehicleCompatibilityPicker canVerifyFitment={canVerifyItems} catalog={vehicleCatalog} itemName={itemForm.name} copySources={compatibilityCopySources} value={fitmentEditor.draft} onChange={draft => setFitmentEditor({ kind: 'vehicles', draft })} />
+              </ItemFitmentModal>}
               {itemFormTab === 'movement' && <div className="min-h-[560px] rounded border border-slate-300 bg-white shadow-sm">
                 <div className="flex flex-wrap items-end gap-x-4 gap-y-3 border-b border-slate-200 bg-slate-50 px-3 py-3">
                   <label className="block w-full text-xs font-medium text-slate-600 sm:w-[250px]">Gudang

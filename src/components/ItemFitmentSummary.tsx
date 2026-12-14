@@ -8,7 +8,8 @@ type Props = {
   /** Null untuk Jasa dan Group, yang tidak punya part pengganti. */
   substitutes: ItemSubstitute[] | null;
   vehicles: ItemVehicleCompatibility[];
-  onEdit: () => void;
+  onEditSubstitutes: () => void;
+  onEditVehicles: () => void;
 };
 
 const fitLabels: Record<ItemSubstitute['fitType'], [string, string]> = {
@@ -21,15 +22,16 @@ const headingClass = 'mb-3 flex items-baseline justify-between gap-3 border-b bo
 const badgeClass = 'shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold';
 const listClass = 'max-h-72 divide-y divide-slate-200 overflow-y-auto rounded border border-slate-300 text-sm';
 
-export default function ItemFitmentSummary({ items, catalog, substitutes, vehicles, onEdit }: Props) {
+export default function ItemFitmentSummary({ items, catalog, substitutes, vehicles, onEditSubstitutes, onEditVehicles }: Props) {
   const itemById = new Map(items.map(item => [item.id, item]));
   const fitting = vehicles.filter(row => row.fitmentStatus !== 'Rejected');
   const groups = groupTwinRows(fitting, catalog);
-  const editButton = <button type="button" onClick={onEdit} className="shrink-0 text-sm font-semibold text-blue-700 hover:underline">Ubah</button>;
+  const editButton = (onClick: () => void, label: string) => <button type="button" onClick={onClick} aria-label={label} className="shrink-0 text-sm font-semibold text-blue-700 hover:underline">Kelola</button>;
+  const emptyAction = (onClick: () => void, text: string, action: string) => <p className="text-sm text-slate-500">{text} <button type="button" onClick={onClick} className="font-semibold text-blue-700 hover:underline">{action}</button></p>;
 
   return <>
     {substitutes && <div className="mb-6">
-      <div className={headingClass}><h4 className="text-lg font-medium text-blue-600">Part Pengganti</h4>{editButton}</div>
+      <div className={headingClass}><h4 className="text-lg font-medium text-blue-600">Part Pengganti</h4>{editButton(onEditSubstitutes, 'Kelola part pengganti')}</div>
       {substitutes.length ? <ul className={listClass}>{substitutes.map(row => {
         const item = row.substituteItemId ? itemById.get(row.substituteItemId) : undefined;
         const [label, tone] = fitLabels[row.fitType];
@@ -43,10 +45,10 @@ export default function ItemFitmentSummary({ items, catalog, substitutes, vehicl
             <span className={`${badgeClass} ${tone}`}>{label}</span>
           </div>
         </li>;
-      })}</ul> : <p className="text-sm text-slate-500">Belum ada part pengganti.</p>}
+      })}</ul> : emptyAction(onEditSubstitutes, 'Belum ada part pengganti.', '+ Tambah part pengganti')}
     </div>}
     <div>
-      <div className={headingClass}><h4 className="text-lg font-medium text-blue-600">Kendaraan yang Cocok</h4>{editButton}</div>
+      <div className={headingClass}><h4 className="text-lg font-medium text-blue-600">Kendaraan yang Cocok</h4>{editButton(onEditVehicles, 'Kelola kendaraan yang cocok')}</div>
       {groups.length ? <ul className={listClass}>{groups.map(group => {
         const row = fitting[group[0]];
         const name = isUniversalCompatibility(row) ? 'Semua mobil' : group.map(i => `${fitting[i].brandName || 'Semua merek'} ${fitting[i].modelName || 'Semua model'}`).join(' / ');
@@ -56,7 +58,7 @@ export default function ItemFitmentSummary({ items, catalog, substitutes, vehicl
           <p className="min-w-0"><b className="font-semibold text-slate-800">{name}</b>{details && <span className="text-slate-600"> · {details}</span>}</p>
           <span className={`${badgeClass} ${verified ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800'}`}>{verified ? 'Terverifikasi' : 'Perlu Verifikasi'}</span>
         </li>;
-      })}</ul> : <p className="text-sm text-slate-500">Belum ada data kendaraan.</p>}
+      })}</ul> : emptyAction(onEditVehicles, 'Belum ada data kendaraan.', '+ Tambah kendaraan')}
     </div>
   </>;
 }

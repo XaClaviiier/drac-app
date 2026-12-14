@@ -349,7 +349,8 @@ test('penerimaan dapat membuat dan langsung memilih barang dengan kecocokan mobi
   assert.match(page, /fixed inset-0 z-\[79\].*Buat Barang Baru/s);
   assert.match(page, /barcode:looksLikeCode\?value:''/);
   assert.match(page, /grid-cols-\[32%_minmax\(0,1fr\)\]/);
-  assert.match(page, /quickTab==='general'/);
+  assert.doesNotMatch(page, /quickTab/);
+  assert.match(page, /<ItemFitmentModal layerClass="z-\[85\]" title="Kelola Kendaraan yang Cocok"/);
   assert.match(page, /Dibuat otomatis/);
   assert.match(page, /Aktifkan No\. Seri\/Produksi/);
   assert.match(page, /grid-cols-2 gap-2 border-t/);
