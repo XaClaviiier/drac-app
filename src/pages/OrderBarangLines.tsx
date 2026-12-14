@@ -73,6 +73,16 @@ export default function OrderBarangLines({ lines, onChange, showProgress = false
     if (draft.mode === 'edit') { onChange(lines.filter(row => row.id !== draft.line.id)); setSelectedLineId(''); }
     setDraft(null);
   };
+  // Kuantitas dan catatan bisa diketik langsung di tabel; isian tidak valid ditolak saat disimpan.
+  const updateLine = (id: string, change: Partial<OrderLine>) => onChange?.(lines.map(row => row.id === id ? { ...row, ...change } : row));
+  const invalidQuantity = (raw: string) => !(Number(raw) >= 1 && Number(raw) <= ORDER_LINE_MAX_QUANTITY);
+  const quantityInput = (line: OrderLine) => <input className="order-barang-inline-input order-barang-inline-qty" type="text" inputMode="numeric" value={line.quantity}
+    aria-label={`Kuantitas ${line.name}`} aria-invalid={invalidQuantity(line.quantity)} onDoubleClick={event => event.stopPropagation()}
+    onFocus={event => event.target.select()} onChange={event => updateLine(line.id, { quantity: event.target.value.replace(/\D/g, '') })}
+    onKeyDown={event => { if (event.key === 'Enter') event.preventDefault(); }}/>;
+  const noteInput = (line: OrderLine) => <input className="order-barang-inline-input" type="text" maxLength={255} value={line.note} placeholder="Catatan"
+    aria-label={`Catatan ${line.name}`} onDoubleClick={event => event.stopPropagation()} onChange={event => updateLine(line.id, { note: event.target.value })}
+    onKeyDown={event => { if (event.key === 'Enter') event.preventDefault(); }}/>;
   const editDraft = (change: Partial<OrderLine>) => setDraft(current => current ? { ...current, line: { ...current.line, ...change }, error: '' } : current);
   const master = draft ? itemsById.get(draft.line.itemId) : undefined;
   const remainingOf = (line: OrderLine) => line.remainingQuantity ?? Math.max(0, Number(line.quantity) - (line.receivedQuantity ?? 0));
@@ -100,10 +110,10 @@ export default function OrderBarangLines({ lines, onChange, showProgress = false
           <b>{line.name}</b>
         </button>
         <dl>
-          <div><dt>Jumlah</dt><dd>{line.quantity} {line.unit}</dd></div>
+          <div><dt>Jumlah</dt><dd>{editable ? <>{quantityInput(line)} {line.unit}</> : <>{line.quantity} {line.unit}</>}</dd></div>
           {showProgress && <><div><dt>Diterima</dt><dd>{reportNumber(line.receivedQuantity ?? 0)}</dd></div><div><dt>Sisa</dt><dd>{reportNumber(remainingOf(line))}</dd></div></>}
         </dl>
-        {line.note && <p>{line.note}</p>}
+        {editable ? noteInput(line) : line.note && <p>{line.note}</p>}
       </article>)}
       {!lines.length && <p className="order-barang-items-empty">{editable ? 'Belum ada barang. Cari barang di atas untuk menambahkan.' : 'Belum ada barang.'}</p>}
     </div>
@@ -123,11 +133,11 @@ export default function OrderBarangLines({ lines, onChange, showProgress = false
               onDoubleClick={() => openLine(line)} onKeyDown={event => { if (event.key === 'Enter' && event.target === event.currentTarget) openLine(line); }}>
               <td className="order-barang-cell-code" title={line.code}>{line.code}</td>
               <td title={line.name}>{line.name}</td>
-              <td className="numeric">{line.quantity}</td>
+              <td className="numeric">{editable ? quantityInput(line) : line.quantity}</td>
               {showProgress && <><td className="numeric">{reportNumber(line.receivedQuantity ?? 0)}</td>
                 <td className={`numeric ${remaining > 0 ? 'order-barang-remaining' : 'order-barang-muted'}`}>{reportNumber(remaining)}</td></>}
               <td>{line.unit}</td>
-              <td className="order-barang-cell-note" title={line.note}>{line.note || '—'}</td>
+              <td className="order-barang-cell-note" title={line.note}>{editable ? noteInput(line) : line.note || '—'}</td>
               <td><button type="button" className="order-barang-edit" title="Rincian barang" aria-label={`Rincian ${line.name}`}
                 onClick={event => { event.stopPropagation(); openLine(line); }}><PencilLine size={16}/></button></td>
             </tr>;
