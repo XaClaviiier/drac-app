@@ -4,7 +4,7 @@ import DocumentTabBar from '../components/DocumentTabBar';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import type { MouseEvent as ReactMouseEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Boxes, ChevronDown, ChevronUp, Download, Edit, FolderTree, Layers, Plus, Save, Search, Trash2, Upload, X, Tags, AlertCircle, CheckCircle2, FileText, RefreshCw, Printer, List, Star } from 'lucide-react';
+import { Boxes, ChevronDown, ChevronUp, Download, Edit, FolderTree, Layers, Plus, Save, Search, Trash2, Upload, X, Tags, AlertCircle, CheckCircle2, FileText, RefreshCw, Printer, List, Star, MoreHorizontal } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import type { Item, ItemCategory, ItemType, GroupMember, StockMovement, ItemVehicleCompatibility, ItemSubstitute } from '../types';
 import { failSystemProcess, finishSystemProcess, startSystemProcess, updateSystemProcess } from '../lib/processQueue';
@@ -122,6 +122,7 @@ export default function ItemsAndServices() {
   const [usagePeriod, setUsagePeriod] = useState('90');
   const [compactMobile, setCompactMobile] = useState(true);
   const [showPrintOptions, setShowPrintOptions] = useState(false);
+  const [showMobileTools, setShowMobileTools] = useState(false);
   const [printOrientation, setPrintOrientation] = useState<'portrait' | 'landscape'>('landscape');
   const [printGroupByCategory, setPrintGroupByCategory] = useState(false);
   const activeFilterCount = [filterActive !== 'all', categoryIds.length > 0, filterType, filterBrands.length > 0, filterCarBrandIds.length > 0, filterCarModels.length > 0, filterCarCcs.length > 0, warehouseId, search.trim()].filter(Boolean).length;
@@ -353,7 +354,7 @@ export default function ItemsAndServices() {
     return <button type="button" disabled={!orderBranchChosen} aria-pressed={picked} aria-label={`Order ${item.name}`}
       title={!orderBranchChosen ? 'Pilih satu cabang dulu' : picked ? 'Batal pilih' : 'Pilih untuk Order Barang'}
       onClick={event => { event.stopPropagation(); toggleOrderItem(item.id); }}
-      className={`whitespace-nowrap rounded border text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-40 ${compact ? 'h-7 w-7' : 'h-7 px-2.5'} ${picked ? 'border-blue-600 bg-blue-600 text-white' : 'border-blue-300 bg-white text-blue-700 hover:bg-blue-50'}`}>
+      className={`whitespace-nowrap rounded border text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-40 ${compact ? 'h-11 w-11' : 'h-7 px-2.5'} ${picked ? 'border-blue-600 bg-blue-600 text-white' : 'border-blue-300 bg-white text-blue-700 hover:bg-blue-50'}`}>
       {compact ? (picked ? '✓' : '+') : picked ? '✓ Dipilih' : '+ Order'}
     </button>;
   };
@@ -1439,6 +1440,13 @@ export default function ItemsAndServices() {
     }
   };
 
+  const primaryFilterFields = <>
+    <SearchableMultiSelect label="Merek" allLabel="Semua merek" values={filterBrands} options={brands} onChange={setFilterBrands}/>
+    <SearchableMultiSelect label="Kategori" allLabel="Semua Kategori" values={categoryIds} options={data.itemCategories.map(category => category.id)}
+      optionLabel={id => data.itemCategories.find(category => category.id === id)?.name || id} onChange={setCategoryIds}/>
+    <select aria-label="Gudang" value={warehouseId} onChange={event => setWarehouseId(event.target.value)}><option value="">Semua gudang</option>{stockWarehouses.map(warehouse => <option key={warehouse.id} value={warehouse.id}>{warehouse.name}</option>)}</select>
+  </>;
+
   return (
     <div className={!showItemModal && itemListTab === 'list' ? 'app-module-page inventory-list-page' : 'app-module-page'}>
       {accurateDialogs}
@@ -1474,17 +1482,13 @@ export default function ItemsAndServices() {
           {!pendingItems.length && <div className="py-24 text-center text-slate-500"><CheckCircle2 className="mx-auto mb-3 h-12 w-12 text-emerald-400"/>Tidak ada barang yang menunggu verifikasi.</div>}
         </div>
       </section>}
-      <div className={"app-fill-stack item-master-list " + (itemListTab === 'list' ? '' : 'hidden')}>
+      <div className={`app-fill-stack item-master-list ${showMobileTools ? 'item-tools-open' : ''} ${itemListTab === 'list' ? '' : 'hidden'}`}>
       <InventoryListToolbar name="Barang & Jasa" search={search} onSearch={setSearch} placeholder="Cari nama, kode, part… atau stok =0, <0, >1"
         searchHint="Contoh pencarian stok: =0, <0, >1, !=0. Pisahkan dengan koma untuk mencari beberapa kondisi."
         count={filteredItems.length} filterCount={activeFilterCount} clearFilters={resetItemFilters}
-        primaryFilters={<div className="item-master-primary-filters">
-          <SearchableMultiSelect label="Merek" allLabel="Semua merek" values={filterBrands} options={brands} onChange={setFilterBrands}/>
-          <SearchableMultiSelect label="Kategori" allLabel="Semua Kategori" values={categoryIds} options={data.itemCategories.map(category => category.id)}
-            optionLabel={id => data.itemCategories.find(category => category.id === id)?.name || id} onChange={setCategoryIds}/>
-          <select aria-label="Gudang" value={warehouseId} onChange={event => setWarehouseId(event.target.value)}><option value="">Semua gudang</option>{stockWarehouses.map(warehouse => <option key={warehouse.id} value={warehouse.id}>{warehouse.name}</option>)}</select>
-        </div>}
+        primaryFilters={<div className="item-master-primary-filters">{primaryFilterFields}</div>}
         filters={<>
+            <div className="item-filter-mobile">{primaryFilterFields}</div>
             <label className="item-filter-row">Status<select aria-label="Status" value={filterActive} onChange={(e) => setFilterActive(e.target.value)}><option value="all">Semua status</option><option value="active">Aktif</option><option value="inactive">Nonaktif</option></select></label>
             <label className="item-filter-row">Jenis<select aria-label="Jenis" value={filterType} onChange={event => setFilterType(event.target.value)}><option value="">Semua jenis</option>{allItemTypes.map(type => <option key={type} value={type}>{type}</option>)}</select></label>
             <div className="item-filter-row"><span>Merek</span><SearchableMultiSelect label="Merek mobil" allLabel="Semua mobil" values={filterCarBrandIds} options={carOptions.brandIds} optionLabel={carBrandName}
@@ -1494,7 +1498,8 @@ export default function ItemsAndServices() {
             <label className="item-filter-row">Periode<span className="item-filter-days"><input type="text" inputMode="numeric" maxLength={3} aria-label="Periode terjual (hari)" value={usagePeriod} onChange={(e) => setUsagePeriod(e.target.value.replace(/\D/g, ''))}/>hari</span></label>
         </>}
         actions={<>
-          {hasPermission('item:create') && <button type="button" className="stock-movement-tool-button" title="Barang Baru" onClick={() => openItemModal()}><Plus size={20}/></button>}
+          {hasPermission('item:create') && <button type="button" className="stock-movement-tool-button item-primary-tool" title="Barang Baru" aria-label="Barang Baru" onClick={() => openItemModal()}><Plus size={20}/></button>}
+          <button type="button" className="stock-movement-tool-button item-primary-tool item-more-tool" title="Alat lainnya" aria-label="Alat lainnya" aria-expanded={showMobileTools} onClick={() => setShowMobileTools(open => !open)}><MoreHorizontal size={20}/>{canVerifyItems && pendingItems.length > 0 && <span className="item-verify-count">{pendingItems.length}</span>}</button>
         </>}
         actionsAfterSearch={<>
           <button type="button" className="stock-movement-tool-button" title="Muat ulang daftar" onClick={() => void refreshData()}><RefreshCw size={18}/></button>
@@ -1518,16 +1523,18 @@ export default function ItemsAndServices() {
         </>}/>
       {compactMobile && (
         <div className="inventory-list-cards lg:hidden">
-          <div className="grid grid-cols-[minmax(0,1fr)_62px_76px_36px] items-center gap-2 bg-[#60778e] px-2 py-2 text-[10px] font-semibold uppercase text-white">
-            <span>Barang/Jasa</span><span className="text-center">Stok</span><span>Kategori</span><span className="text-center">Aksi</span>
+          <div className="grid grid-cols-[minmax(0,1fr)_56px_68px_44px] items-center gap-2 bg-[#60778e] px-2 py-2 text-[10px] font-semibold uppercase text-white">
+            <span>Barang/Jasa</span><span className="text-center">Stok</span><span>Kategori</span><span className="text-center">{canOrder ? 'Order' : ''}</span>
           </div>
           <div className="divide-y divide-slate-200">
             {filteredItems.length === 0 ? <div className="px-4 py-16 text-center text-sm text-slate-500">Tidak ada barang/jasa ditemukan</div> : itemPage.visibleRows.map((item, rowIndex) => (
-              <div key={item.id} onClick={() => openItemModal(item)} className={`grid cursor-pointer grid-cols-[minmax(0,1fr)_62px_76px_36px] items-center gap-2 px-2 py-2.5 text-xs ${!item.isActive ? 'bg-red-50/60 opacity-75' : rowIndex % 2 ? 'bg-slate-50' : 'bg-white'}`}>
+              <div key={item.id} tabIndex={0} onClick={() => openItemModal(item)} onKeyDown={event => {
+                if (event.currentTarget === event.target && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); openItemModal(item); }
+              }} className={`grid cursor-pointer grid-cols-[minmax(0,1fr)_56px_68px_44px] items-center gap-2 px-2 py-2.5 text-xs ${!item.isActive ? 'bg-red-50/60 opacity-75' : rowIndex % 2 ? 'bg-slate-50' : 'bg-white'}`}>
                 <div className="min-w-0"><p className="line-clamp-2 font-semibold leading-4 text-slate-900">{item.name}</p><p className="mt-0.5 truncate font-mono text-[10px] text-slate-500">{item.code}</p>{itemTableColumns.includes('barcode') && <p className="truncate font-mono text-[10px] text-slate-600" title={item.barcode || 'Belum ada barcode'}>Barcode: {item.barcode || '—'}</p>}</div>
                 <div className="text-center font-semibold tabular-nums"><span className={stockColor(item)}>{item.type === 'Persediaan' ? displayStock(item) : '—'}</span><span className="ml-1 text-[10px] font-normal text-slate-500">{item.unit}</span>{itemTableColumns.includes('minimumStock') && <p className="text-[10px] font-normal text-slate-600">Min: {item.type === 'Persediaan' ? branchMinimum(item) : '—'}</p>}</div>
                 <div className="truncate text-[10px] text-slate-600" title={item.categoryName}>{item.categoryName}</div>
-                <div className="flex flex-col items-center gap-1" onClick={(event) => event.stopPropagation()}>{hasPermission('item:edit') && <button type="button" onClick={() => openItemModal(item)} aria-label={`Edit ${item.name}`} className="rounded p-1.5 text-blue-600 hover:bg-blue-100"><Edit className="h-4 w-4" /></button>}{orderButton(item, true)}</div>
+                <div className="flex flex-col items-center gap-1" onClick={(event) => event.stopPropagation()}>{orderButton(item, true)}</div>
               </div>
             ))}
           </div>
@@ -1646,7 +1653,7 @@ export default function ItemsAndServices() {
       {showItemModal && (
         <div className="min-h-[calc(100vh-175px)] bg-[#f4f4f4]">
           <div className="flex min-h-[calc(100vh-175px)] w-full flex-col overflow-hidden border border-slate-300 bg-[#f4f4f4] shadow-sm">
-            <div className="flex flex-shrink-0 items-end justify-between border-b border-slate-400 bg-[#f4f4f4] px-4 pt-1">
+            <div className="flex flex-shrink-0 items-end justify-between gap-1 border-b border-slate-400 bg-[#f4f4f4] px-4 pt-1 max-sm:overflow-x-auto max-sm:px-2 max-sm:[&_button]:min-h-11 max-sm:[&_button]:whitespace-nowrap max-sm:[&>div]:shrink-0">
               <div className="flex items-end gap-1">{([
                   ['general', 'Umum'],
                   ['account', 'Akun'], ['image', 'Gambar'], ['other', 'Lain-lain'],
@@ -1672,7 +1679,7 @@ export default function ItemsAndServices() {
                 <div className="grid gap-8 lg:grid-cols-2 lg:gap-10 xl:gap-12">
                   <section>
                     <h4 className="mb-3 border-b border-slate-300 pb-2 text-lg font-medium text-blue-600">Informasi Barang &amp; Jasa</h4>
-                    <div className="grid grid-cols-[150px_minmax(0,1fr)] items-center gap-x-4 gap-y-3 text-sm">
+                    <div className="grid grid-cols-[minmax(0,1fr)] items-center gap-x-4 gap-y-1 text-sm sm:grid-cols-[150px_minmax(0,1fr)] sm:gap-y-3 max-sm:[&>label]:mt-2">
                       <label>Nama Barang <span className="text-red-600">*</span></label>
                       <input autoFocus required value={itemForm.name} onChange={(e) => setItemForm({ ...itemForm, name: e.target.value })} className={`h-9 rounded border border-slate-300 bg-white px-3 ${isItemNameUpper(data.settings) ? "uppercase" : ""} outline-none focus:border-blue-500 focus:shadow-[0_0_5px_rgba(59,130,246,.45)]`} />
                       <label htmlFor="item-receipt-description">Deskripsi Nota</label>
@@ -1699,7 +1706,7 @@ export default function ItemsAndServices() {
                       <label htmlFor="item-selling-price">Harga Jual (opsional)</label>
                       <div className="relative"><span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-slate-500">Rp</span><input id="item-selling-price" type="text" inputMode="numeric" value={formatNumericInput(itemForm.sellingPrice)} onChange={(e) => setItemForm({ ...itemForm, sellingPrice: parseNumericInput(e.target.value) })} placeholder="0" className="h-9 w-full rounded border border-slate-300 bg-white pl-10 pr-3 text-right font-semibold tabular-nums" /></div>
                       {itemForm.type === 'Persediaan' && <>
-                        <label htmlFor="item-minimum-stock" className="flex h-9 items-center self-start">Stok Minimum (default)</label>
+                        <label htmlFor="item-minimum-stock" className="flex items-center self-start sm:h-9">Stok Minimum (default)</label>
                         <div>
                           <div className="flex flex-wrap items-center gap-2">
                             <input id="item-minimum-stock" type="number" min="0" max="2147483647" step="1" value={itemForm.minimumStock > 0 ? itemForm.minimumStock : ""} placeholder="Opsional" onChange={event => setItemForm({ ...itemForm, minimumStock: event.target.value === "" ? 0 : Number(event.target.value) })} className="h-9 w-32 rounded border border-slate-300 bg-white px-3 text-right text-sm tabular-nums text-slate-900" />
