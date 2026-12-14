@@ -74,43 +74,42 @@
   .inventory-list-toolbar .stock-movement-column-menu { min-width:180px; }
   .inventory-list-toolbar .stock-movement-parameter-row { gap:8px; }
 }
-/* Daftar ringkas di ponsel (Barang & Jasa, Order Kerja): satu baris cari, Filter, Baru, dan Alat lainnya. */
+/* Daftar ringkas di ponsel (prop `compact` pada InventoryListToolbar). */
 .item-filter-mobile, .inventory-list-toolbar .stock-movement-tool-button.mobile-more-tool { display:none; }
 @media (max-width:640px) {
-  .mobile-compact-list .inventory-list-toolbar { position:relative; display:flex; flex-flow:row wrap; align-items:center; gap:6px; }
-  .mobile-compact-list .inventory-list-toolbar :is(.stock-movement-parameter-row,.stock-movement-action-row,.stock-movement-action-left,.stock-movement-table-tools,.inventory-list-filter-tools) { display:contents; }
-  .item-master-list .item-master-primary-filters { display:none; }
-  .item-master-list .item-filter-mobile { display:grid; gap:8px; }
-  .mobile-compact-list .inventory-list-toolbar::after { content:''; flex-basis:100%; order:4; }
-  .mobile-compact-list .inventory-list-toolbar .inventory-list-search-tools { display:flex; flex:1 1 0; min-width:0; }
-  .mobile-compact-list .inventory-list-toolbar .stock-movement-quick-search { flex:1; width:auto; min-width:0; }
-  .mobile-compact-list .inventory-list-toolbar .stock-movement-quick-search input { height:44px; padding-right:8px; text-overflow:ellipsis; }
-  .mobile-compact-list .inventory-list-toolbar .stock-movement-record-count { display:none; }
-  .mobile-compact-list .inventory-list-toolbar .inventory-list-menu-anchor { order:1; position:static; }
-  .mobile-compact-list .inventory-list-toolbar .stock-movement-filter-button { position:relative; justify-content:center; gap:0; width:44px; height:44px; padding:0; font-size:0; }
-  .mobile-compact-list .inventory-list-toolbar .stock-movement-filter-badge { position:absolute; top:-6px; right:-6px; font-size:11px; }
-  .mobile-compact-list .inventory-list-toolbar .inventory-list-filter-tools > :not(.inventory-list-menu-anchor) { order:2; }
-  .mobile-compact-list .inventory-list-toolbar .stock-movement-tool-button { order:5; width:44px; height:44px; }
-  .mobile-compact-list .inventory-list-toolbar .stock-movement-tool-button.mobile-primary-tool { order:3; }
-  .mobile-compact-list .inventory-list-toolbar .stock-movement-tool-button.mobile-more-tool { display:inline-flex; position:relative; align-items:center; justify-content:center; }
-  .mobile-compact-list .inventory-list-toolbar .stock-movement-column-settings { order:5; }
-  .mobile-compact-list:not(.mobile-tools-open) .inventory-list-toolbar .stock-movement-tool-button:not(.mobile-primary-tool),
-  .mobile-compact-list:not(.mobile-tools-open) .inventory-list-toolbar .stock-movement-column-settings { display:none; }
-  .mobile-compact-list .inventory-list-toolbar .stock-movement-column-menu { top:100%; right:0; }
-  .mobile-compact-list .inventory-list-toolbar [data-wo-action-menu] { order:5; position:static; }
-  .mobile-compact-list:not(.mobile-tools-open) .inventory-list-toolbar [data-wo-action-menu] { display:none; }
-  .mobile-compact-list .inventory-list-toolbar [data-wo-action-menu] > div { top:100%; right:0; }
-  /* Kartu ponsel tidak memakai pengaturan kolom. */
-  .mobile-compact-list .inventory-list-toolbar [data-wo-column-picker] { display:none; }
-  /* Toolbar lengket menutup padding atas panel agar kartu tidak lewat di atasnya. */
-  .app-workorder-mobile-toolbar.mobile-compact-list { top:-8px; }
-  /* Rentang tanggal tetap terlihat, satu baris penuh di bawah. */
-  .mobile-compact-list .inventory-list-toolbar .stock-movement-date-range { order:6; flex:0 0 100%; min-width:0; }
-  /* Satu gulir halaman: kartu tidak bergulir sendiri. */
-  .inventory-list-page .item-master-list .inventory-list-cards { max-height:none; overflow:visible; }
+  .inventory-list-toolbar.mobile-compact { position:relative; display:flex; flex-flow:row wrap; align-items:center; gap:6px; }
+  .inventory-list-toolbar.mobile-compact :is(.stock-movement-parameter-row,.stock-movement-action-row,.stock-movement-action-left,.stock-movement-table-tools,.inventory-list-filter-tools) { display:contents; }
+  .inventory-list-toolbar.mobile-compact::after { content:''; flex-basis:100%; order:4; }
+  .inventory-list-toolbar.mobile-compact .inventory-list-search-tools { display:flex; flex:1 1 0; min-width:0; }
+  .inventory-list-toolbar.mobile-compact .stock-movement-quick-search { flex:1; width:auto; min-width:0; }
+  .inventory-list-toolbar.mobile-compact .stock-movement-quick-search input { height:44px; padding-right:8px; text-overflow:ellipsis; }
+  .inventory-list-toolbar.mobile-compact .stock-movement-record-count { display:none; }
+  .inventory-list-toolbar.mobile-compact .inventory-list-menu-anchor { order:1; position:static; }
+  .inventory-list-toolbar.mobile-compact .stock-movement-filter-button { position:relative; justify-content:center; gap:0; width:44px; height:44px; padding:0; font-size:0; }
+  .inventory-list-toolbar.mobile-compact .stock-movement-filter-badge { position:absolute; top:-6px; right:-6px; font-size:11px; }
+  .inventory-list-toolbar.mobile-compact .inventory-list-filter-tools > :not(.inventory-list-menu-anchor) { order:2; }
+  .inventory-list-toolbar.mobile-compact .stock-movement-tool-button { width:44px; height:44px; }
+  .inventory-list-toolbar.mobile-compact .stock-movement-action-left > :not(.inventory-list-search-tools), .inventory-list-toolbar.mobile-compact .stock-movement-table-tools > :not(.inventory-list-search-tools) { order:5; min-height:44px; }
+  .inventory-list-toolbar.mobile-compact .stock-movement-action-left > .mobile-primary-tool { order:3; }
+  .inventory-list-toolbar.mobile-compact .stock-movement-tool-button.mobile-more-tool { display:inline-flex; position:relative; align-items:center; justify-content:center; }
+  .inventory-list-toolbar.mobile-compact:not(.mobile-tools-open) .stock-movement-action-left > :not(.mobile-primary-tool):not(.inventory-list-search-tools),
+  .inventory-list-toolbar.mobile-compact:not(.mobile-tools-open) .stock-movement-table-tools > :not(.inventory-list-search-tools),
+  .inventory-list-toolbar.mobile-compact.mobile-no-columns .stock-movement-column-settings,
+  .inventory-list-toolbar.mobile-compact [data-wo-column-picker] { display:none; }
+  .inventory-list-toolbar.mobile-compact .stock-movement-column-menu { top:100%; right:0; }
+  .inventory-list-toolbar.mobile-compact [data-wo-action-menu] { position:static; }
+  .inventory-list-toolbar.mobile-compact [data-wo-action-menu] > div { top:100%; right:0; }
+  /* Rentang tanggal dan filter utama tetap terlihat, satu baris penuh di bawah. */
+  .inventory-list-toolbar.mobile-compact .stock-movement-parameter-row > :not(.inventory-list-filter-tools) { order:6; flex:0 0 100%; min-width:0; }
+  .inventory-list-toolbar.mobile-compact .item-master-primary-filters { display:none; }
+  .inventory-list-toolbar.mobile-compact .item-filter-mobile { display:grid; gap:8px; }
   /* Panel filter menjadi lembar bawah di atas navigasi. */
-  .mobile-compact-list .inventory-list-toolbar .stock-movement-advanced-filters { position:fixed; top:auto; right:0; bottom:calc(72px + env(safe-area-inset-bottom)); left:0; z-index:60; width:auto; max-height:calc(100dvh - 180px); border-radius:12px 12px 0 0; box-shadow:0 -8px 24px rgba(15,23,42,.18); overscroll-behavior:contain; }
-  .mobile-compact-list .inventory-list-toolbar .stock-movement-advanced-filters .stock-movement-run-button { position:sticky; bottom:0; flex:none; min-height:44px; }
+  .inventory-list-toolbar.mobile-compact .stock-movement-advanced-filters { position:fixed; top:auto; right:0; bottom:calc(72px + env(safe-area-inset-bottom)); left:0; z-index:60; width:auto; max-height:calc(100dvh - 180px); border-radius:12px 12px 0 0; box-shadow:0 -8px 24px rgba(15,23,42,.18); overscroll-behavior:contain; }
+  .inventory-list-toolbar.mobile-compact .stock-movement-advanced-filters .stock-movement-run-button { position:sticky; bottom:0; flex:none; min-height:44px; }
+  /* Satu gulir halaman: kartu Barang & Jasa tidak bergulir sendiri. */
+  .inventory-list-page .item-master-list .inventory-list-cards { max-height:none; overflow:visible; }
+  /* Toolbar lengket Order Kerja menutup padding atas panel agar kartu tidak lewat di atasnya. */
+  div.app-workorder-mobile-toolbar { top:-8px; }
 }
 @media print {
   .inventory-list-toolbar,.inventory-list-pagination { display:none!important; }

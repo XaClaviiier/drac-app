@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
-import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Filter, GripVertical, Search, SlidersHorizontal } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Filter, GripVertical, MoreHorizontal, Search, SlidersHorizontal } from 'lucide-react';
 import ActiveFilterResetButton from './ActiveFilterResetButton';
 import IndonesianDateInput from './IndonesianDateInput';
 import { useConfigurableTable, type TableSort } from './ConfigurableTable';
@@ -43,6 +43,11 @@ type ToolbarProps = (DateFields | { [K in keyof DateFields]?: never }) & {
   applyLabel?: string;
   onApply?: () => void;
   applyDisabled?: boolean;
+  /**
+   * Toolbar ringkas di ponsel: cari, Filter, tombol berkelas `mobile-primary-tool`, dan Alat lainnya.
+   * `badge` tampil di Alat lainnya; `hideColumns` untuk daftar yang kartu ponselnya tanpa kolom.
+   */
+  compact?: { badge?: number; hideColumns?: boolean };
 };
 
 export function InventoryListToolbar(props: ToolbarProps) {
@@ -64,12 +69,16 @@ export function InventoryListToolbar(props: ToolbarProps) {
     return () => document.removeEventListener('keydown', escape);
   }, [menu]);
   const clear = () => { props.clearFilters(); setMenu(null); };
+  const [moreOpen, setMoreOpen] = useState(false);
+  const { compact } = props;
+  const compactClass = compact ? ` mobile-compact${moreOpen ? ' mobile-tools-open' : ''}${compact.hideColumns ? ' mobile-no-columns' : ''}` : '';
+  const moreButton = compact && <button type="button" className="stock-movement-tool-button mobile-primary-tool mobile-more-tool" title="Alat lainnya" aria-label="Alat lainnya" aria-expanded={moreOpen} onClick={() => setMoreOpen(open => !open)}><MoreHorizontal size={20}/>{!!compact.badge && <span className="item-verify-count">{compact.badge}</span>}</button>;
   const recordCount = <output className="stock-movement-record-count" aria-label="Jumlah hasil">{props.count.toLocaleString('id-ID')}</output>;
   const searchTools = <div className="inventory-list-search-tools">
           <label className="stock-movement-quick-search"><Search size={17}/><input aria-label={`Cari ${props.name}`} title={props.searchHint} placeholder={props.placeholder} value={props.search} onChange={event => props.onSearch(event.target.value)}/>{props.actionsAfterSearch != null && recordCount}</label>
           {props.actionsAfterSearch == null && recordCount}
         </div>;
-  return <div className="inventory-list-toolbar stock-movement-header-shell">
+  return <div className={`inventory-list-toolbar stock-movement-header-shell${compactClass}`}>
     <div className="stock-movement-parameter-row">
       {props.from !== undefined && <div className="stock-movement-date-range">
         <IndonesianDateInput clearable ariaLabel={`Tanggal awal ${props.name}`} className="inventory-report-date" value={props.from} onChange={props.onFrom}/>
@@ -92,7 +101,7 @@ export function InventoryListToolbar(props: ToolbarProps) {
       </div>
     </div>
     <div className="stock-movement-action-row">
-      <div className={`stock-movement-action-left${props.actionsAfterSearch != null ? ' has-inline-search' : ''}`}>{props.actions}{props.actionsAfterSearch != null && <>{searchTools}{props.actionsAfterSearch}</>}</div>
+      <div className={`stock-movement-action-left${props.actionsAfterSearch != null ? ' has-inline-search' : ''}`}>{props.actions}{moreButton}{props.actionsAfterSearch != null && <>{searchTools}{props.actionsAfterSearch}</>}</div>
       <div className="stock-movement-table-tools">
         {props.tools}
         {props.columns != null && <div ref={columnsRef} className="stock-movement-column-settings">
@@ -173,7 +182,7 @@ export function InventoryDocumentTable<T extends {id: string}, K extends string>
         onSort={key !== unsortable ? layout.toggleSort : undefined} onMove={layout.moveColumn} onResize={layout.beginResize} onResetWidth={layout.resetWidth}/>)}</tr></thead>
       <tbody>{(printing ? sorted : visibleRows).map(row => <tr key={row.id} className={open ? 'cursor-pointer' : undefined} tabIndex={open ? 0 : undefined}
         onKeyDown={event => { if (open && event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); open(row); } }}
-        onClick={open ? () => open(row) : undefined}>{visible.map(key => <td key={key}>{render(row, key)}</td>)}</tr>)}</tbody>
+        onClick={open ? () => open(row) : undefined}>{visible.map(key => <td key={key} data-column={key}>{render(row, key)}</td>)}</tr>)}</tbody>
     </table>{!rows.length && <p className="inventory-report-empty">{empty}</p>}
   </div>{navigation}</>;
 }

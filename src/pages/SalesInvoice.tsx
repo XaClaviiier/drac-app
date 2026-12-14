@@ -1148,6 +1148,7 @@ export default function SalesInvoice() {
 
       {/* Standar header daftar: rentang tanggal + Filter, lalu aksi, alat, kolom, cari, dan jumlah. */}
       {!(showWOPicker || showModal || viewingInvoice) && <InventoryListToolbar name="Faktur Penjualan" {...invoicePeriod}
+        compact={{ badge: hasPermission('invoice:create') ? unbilledWOs.length : 0, hideColumns: true }}
         search={searchTerm} onSearch={setSearchTerm} placeholder="Cari faktur, nota fisik, pelanggan, kendaraan..." count={filteredInvoices.length}
         filterCount={activeFilterCount} clearFilters={resetInvoiceFilters} applyLabel="Terapkan Filter"
         primaryFilters={filterMinAge ? <span className="text-xs text-blue-700">Piutang ≥ {filterMinAge} hari</span> : undefined}
@@ -1159,7 +1160,7 @@ export default function SalesInvoice() {
         </>}
         actions={<>
           {hasPermission('invoice:create') && <>
-            <button type="button" className="stock-movement-tool-button" onClick={() => handleOpenModal()} title="Faktur Baru" aria-label="Faktur Baru"><Plus size={20} /></button>
+            <button type="button" className="stock-movement-tool-button mobile-primary-tool" onClick={() => handleOpenModal()} title="Faktur Baru" aria-label="Faktur Baru"><Plus size={20} /></button>
             <button type="button" className="stock-movement-tool-button relative" onClick={handleOpenWOPicker}
               title={`Faktur dari Order Kerja${unbilledWOs.length ? ` — ${unbilledWOs.length} WO siap difaktur` : ''}`} aria-label="Faktur dari Order Kerja">
               <Plus size={20} />
@@ -1243,7 +1244,7 @@ export default function SalesInvoice() {
                   <button
                     type="button"
                     onClick={() => setViewingInvoice(invoice)}
-                    className="inline-flex items-center justify-center rounded-lg px-2 py-1.5 text-sm text-gray-600 hover:bg-white"
+                    className="inline-flex items-center justify-center h-11 w-11 rounded-lg text-sm text-gray-600 hover:bg-white"
                     title={`Buka Faktur ${invoice.invoiceNumber}`}
                     aria-label={`Buka Faktur ${invoice.invoiceNumber}`}
                   >
@@ -1252,7 +1253,7 @@ export default function SalesInvoice() {
                   <button
                     type="button"
                     onClick={() => shareInvoiceToWhatsApp(invoice)}
-                    className="inline-flex items-center justify-center rounded-lg px-2 py-1.5 text-emerald-600 hover:bg-white"
+                    className="inline-flex items-center justify-center h-11 w-11 rounded-lg text-emerald-600 hover:bg-white"
                     title={`Bagikan Faktur ${invoice.invoiceNumber} ke WhatsApp`}
                     aria-label={`Bagikan Faktur ${invoice.invoiceNumber} ke WhatsApp`}
                   >
@@ -1261,7 +1262,7 @@ export default function SalesInvoice() {
                   <button
                     type="button"
                     onClick={() => void copyInvoice(invoice)}
-                    className="inline-flex items-center justify-center rounded-lg px-2 py-1.5 text-blue-600 hover:bg-white"
+                    className="inline-flex items-center justify-center h-11 w-11 rounded-lg text-blue-600 hover:bg-white"
                     title={`Salin Faktur ${invoice.invoiceNumber}`}
                     aria-label={`Salin Faktur ${invoice.invoiceNumber}`}
                   >
@@ -1271,7 +1272,7 @@ export default function SalesInvoice() {
                     <button
                       type="button"
                       onClick={() => void handleDelete(invoice)}
-                      className="inline-flex items-center justify-center rounded-lg px-2 py-1.5 text-red-600 hover:bg-red-50"
+                      className="inline-flex items-center justify-center h-11 w-11 rounded-lg text-red-600 hover:bg-red-50"
                       title="Hapus"
                     >
                       <Trash2 className="h-4 w-4" />
@@ -1671,11 +1672,11 @@ export default function SalesInvoice() {
               />
               {invoiceActionMenus(currentInvoice || editingInvoice, printForm)}
               <section className="bg-transparent p-1 lg:p-0">
-                <div className="grid grid-cols-1 items-start gap-2 lg:grid-cols-[120px_minmax(0,1fr)_minmax(0,.8fr)_82px_190px_44px] lg:gap-x-1">
+                <div className="grid grid-cols-1 items-start gap-2 lg:grid-cols-[120px_minmax(0,1fr)_minmax(0,.8fr)_82px_190px_44px] lg:gap-x-1 max-lg:grid-cols-[minmax(0,1fr)_auto] max-lg:[&>*]:col-span-2 max-lg:[&>*:nth-child(5)]:col-span-1 max-lg:[&>*:nth-child(6)]:col-span-1">
                   <label className="flex h-10 items-center text-sm font-medium text-gray-700">Pelanggan <span className="ml-1 text-red-500">*</span></label>
                   {editingInvoice || formFromWO ? <div className="flex h-10 items-center rounded border border-blue-200 bg-blue-50 px-3 text-sm font-semibold">{formCustomerName}</div> : <CustomerPicker value={formData.customerRefId} onChange={handleCustomerSelect} onVehicleSelect={handleVehicleSelect} />}
                   {editingInvoice || formFromWO ? <div className="flex h-10 items-center rounded border border-blue-200 bg-blue-50 px-3 text-sm font-semibold">{editingInvoice?.vehicleInfo || formData.vehicleInfo}</div> : <VehiclePicker customer={selectedCustomer} value={formData.vehicleRefId} onChange={handleVehicleSelect} />}
-                  <label className="flex h-10 items-center justify-end pr-2 text-sm font-medium text-gray-700">Tanggal <span className="ml-1 text-red-500">*</span></label>
+                  <label className="flex h-10 items-center lg:justify-end lg:pr-2 text-sm font-medium text-gray-700">Tanggal <span className="ml-1 text-red-500">*</span></label>
                   <IndonesianDateInput required max={localDateKey()} disabled={!invoiceDateUnlocked} value={formData.date} onChange={date=>setFormData({...formData,date})} className="h-10 min-w-0 w-full" />
                   <BackdateLockButton unlocked={invoiceDateUnlocked} canBackdate={hasPermission('invoice:backdate')} subject="tanggal" documentLabel="faktur" lockHint={editingInvoice ? 'Kunci dan kembalikan ke tanggal tersimpan' : 'Kunci ke tanggal hari ini'} onUnlock={() => setInvoiceDateUnlocked(true)} onLock={lockInvoiceDate} onDenied={() => showAccurateNotice('Anda tidak memiliki hak Ubah Tanggal Faktur.')} />
                   <label className="flex h-10 items-center text-sm font-medium text-gray-700">No. Nota Fisik</label>

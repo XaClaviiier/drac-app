@@ -246,7 +246,7 @@ export default function SimpleStockOpname({legacy}:{legacy:ReactNode}) {
         <button type="button" aria-label="Tutup Data Baru" disabled={busy} onClick={close}><X size={17}/></button>
       </div>}
     </DocumentTabBar>
-    {list?<div className="app-fill-stack">
+    {list?<div className="app-fill-stack opname-list">
       {notice}
       {missingOpname.length>0&&<section className="opname-reminder" aria-label={`Pengingat Stok Opname ${reminderMonthLabel}`}>
         <p>Stok Opname {reminderMonthLabel} belum diterapkan untuk gudang berikut. Buat opname bertanggal {reminder.lastDate.split('-').reverse().join('/')} agar selisih stok bulan itu tercatat.</p>
@@ -257,12 +257,12 @@ export default function SimpleStockOpname({legacy}:{legacy:ReactNode}) {
             :<button type="button" className="adjustment-outline" disabled={busy||!canCreate} onClick={()=>void newDocumentFor(item.warehouseId,reminder.lastDate)}>Buat opname</button>}
         </li>)}</ul>
       </section>}
-      <InventoryListToolbar name="Stok Opname" {...period} search={listSearch} onSearch={setListSearch} placeholder="Cari nomor, gudang, keterangan…" count={visibleDocuments.length}
+      <InventoryListToolbar name="Stok Opname" compact={{ hideColumns: true }} {...period} search={listSearch} onSearch={setListSearch} placeholder="Cari nomor, gudang, keterangan…" count={visibleDocuments.length}
         filterCount={[listWarehouse, listSearch.trim()].filter(Boolean).length} clearFilters={() => { setListWarehouse(''); setListSearch(''); }}
         filters={<label>Gudang<select value={listWarehouse} onChange={event => setListWarehouse(event.target.value)}>
           <option value="">Semua gudang</option>{Array.from(new Map(documents.filter(doc => doc.entryMode === 'simple').map(doc => [doc.warehouseId, doc.warehouseName]))).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
         </select></label>}
-        actions={<><button className="stock-movement-tool-button" aria-label="Tambah Stok Opname" disabled={!canCreate || busy} onClick={newDocument}><Plus/></button>
+        actions={<><button className="stock-movement-tool-button mobile-primary-tool" aria-label="Tambah Stok Opname" disabled={!canCreate || busy} onClick={newDocument}><Plus/></button>
           <button className="stock-movement-tool-button" title="Muat ulang daftar" disabled={busy} onClick={() => void run(loadList)}><RefreshCw size={18}/></button></>}
         tools={<button className="adjustment-outline" disabled={busy} onClick={async () => { if (await discard()) setLegacyOpen(true); }}>Dokumen Lama</button>} columns={documentTable.menu}/>
       <InventoryDocumentTable rows={visibleDocuments} layout={documentTable} filterKey={JSON.stringify([currentBranchId, period.from, period.to, listWarehouse, listSearch])}
