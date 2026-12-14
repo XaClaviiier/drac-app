@@ -74,6 +74,34 @@
   .inventory-list-toolbar .stock-movement-column-menu { min-width:180px; }
   .inventory-list-toolbar .stock-movement-parameter-row { gap:8px; }
 }
+/* Barang & Jasa di ponsel: satu baris cari, Filter, Baru, dan Alat lainnya. */
+.item-filter-mobile, .inventory-list-toolbar .stock-movement-tool-button.item-more-tool { display:none; }
+@media (max-width:640px) {
+  .item-master-list .inventory-list-toolbar { display:flex; flex-flow:row wrap; align-items:center; gap:6px; }
+  .item-master-list .inventory-list-toolbar :is(.stock-movement-parameter-row,.stock-movement-action-row,.stock-movement-action-left,.stock-movement-table-tools,.inventory-list-filter-tools) { display:contents; }
+  .item-master-list .item-master-primary-filters { display:none; }
+  .item-master-list .item-filter-mobile { display:grid; gap:8px; }
+  .item-master-list .inventory-list-toolbar::after { content:''; flex-basis:100%; order:4; }
+  .item-master-list .inventory-list-toolbar .inventory-list-search-tools { display:flex; flex:1 1 0; min-width:0; }
+  .item-master-list .inventory-list-toolbar .stock-movement-quick-search { flex:1; width:auto; min-width:0; }
+  .item-master-list .inventory-list-toolbar .stock-movement-quick-search input { height:44px; padding-right:8px; text-overflow:ellipsis; }
+  .item-master-list .inventory-list-toolbar .stock-movement-record-count { display:none; }
+  .item-master-list .inventory-list-toolbar .inventory-list-menu-anchor { order:1; position:static; }
+  .item-master-list .inventory-list-toolbar .stock-movement-filter-button { position:relative; justify-content:center; gap:0; width:44px; height:44px; padding:0; font-size:0; }
+  .item-master-list .inventory-list-toolbar .stock-movement-filter-badge { position:absolute; top:-6px; right:-6px; font-size:11px; }
+  .item-master-list .inventory-list-toolbar .inventory-list-filter-tools > :not(.inventory-list-menu-anchor) { order:2; }
+  .item-master-list .inventory-list-toolbar .stock-movement-tool-button { order:5; width:44px; height:44px; }
+  .item-master-list .inventory-list-toolbar .stock-movement-tool-button.item-primary-tool { order:3; }
+  .item-master-list .inventory-list-toolbar .stock-movement-tool-button.item-more-tool { display:inline-flex; position:relative; align-items:center; justify-content:center; }
+  .item-master-list .inventory-list-toolbar .stock-movement-column-settings { order:5; }
+  .item-master-list:not(.item-tools-open) .inventory-list-toolbar .stock-movement-tool-button:not(.item-primary-tool),
+  .item-master-list:not(.item-tools-open) .inventory-list-toolbar .stock-movement-column-settings { display:none; }
+  /* Satu gulir halaman: kartu tidak bergulir sendiri. */
+  .inventory-list-page .item-master-list .inventory-list-cards { max-height:none; overflow:visible; }
+  /* Panel filter menjadi lembar bawah di atas navigasi. */
+  .item-master-list .inventory-list-toolbar .stock-movement-advanced-filters { position:fixed; top:auto; right:0; bottom:calc(72px + env(safe-area-inset-bottom)); left:0; z-index:60; width:auto; max-height:calc(100dvh - 180px); border-radius:12px 12px 0 0; box-shadow:0 -8px 24px rgba(15,23,42,.18); overscroll-behavior:contain; }
+  .item-master-list .inventory-list-toolbar .stock-movement-advanced-filters .stock-movement-run-button { position:sticky; bottom:0; flex:none; min-height:44px; }
+}
 @media print {
   .inventory-list-toolbar,.inventory-list-pagination { display:none!important; }
 }
