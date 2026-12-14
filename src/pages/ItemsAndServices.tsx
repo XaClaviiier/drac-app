@@ -768,6 +768,7 @@ export default function ItemsAndServices() {
     if (editingCategory) await updateItemCategory(editingCategory.id, payload);
     else await addItemCategory(payload);
     await refreshData();
+    if (!editingCategory && showItemModal) setItemForm(current => ({ ...current, categoryId: payload.id }));
   };
 
   const categoryItemCount = (categoryId: string) => data.items.filter(item => item.categoryId === categoryId).length;
@@ -1393,7 +1394,7 @@ export default function ItemsAndServices() {
   const openBrandEditor=(row?:ItemBrandMaster)=>{setBrandForm(row?{id:row.id,code:row.code,name:row.name,description:row.description||'',isActive:row.isActive}:{id:'',code:'',name:'',description:'',isActive:true});setBrandOrder(row?String(row.sortOrder||''):'');setBrandEditorOpen(true);};
   const closeBrandModal=()=>{setShowBrandModal(false);setBrandEditorOpen(false);setBrandSearch('');};
   const changeBrandOrderMode=async(orderMode:string)=>{const result=await api.update('item-brands','order-mode',{orderMode});if(!result.success)return window.alert(result.message||'Urutan gagal diubah');await loadItemBrands();};
-  const saveItemBrand=async(e:React.FormEvent)=>{e.preventDefault();const payload={...brandForm,code:brandForm.code.trim().toUpperCase(),name:brandForm.name.trim().toUpperCase(),sortOrder:Number(brandOrder)||0};if(!payload.name)return window.alert('Nama merek wajib diisi');if(payload.id&&!hasPermission('item:edit'))return window.alert('Anda tidak memiliki izin mengubah merek barang');if(!payload.id&&!hasPermission('item:create'))return window.alert('Anda tidak memiliki izin menambah merek barang');const result=payload.id?await api.update('item-brands',payload.id,payload):await api.create('item-brands',{...payload,id:`IB-${Date.now()}`});if(!result.success)return window.alert(result.message||'Merek gagal disimpan');setBrandEditorOpen(false);await loadItemBrands();};
+  const saveItemBrand=async(e:React.FormEvent)=>{e.preventDefault();const payload={...brandForm,code:brandForm.code.trim().toUpperCase(),name:brandForm.name.trim().toUpperCase(),sortOrder:Number(brandOrder)||0};if(!payload.name)return window.alert('Nama merek wajib diisi');if(payload.id&&!hasPermission('item:edit'))return window.alert('Anda tidak memiliki izin mengubah merek barang');if(!payload.id&&!hasPermission('item:create'))return window.alert('Anda tidak memiliki izin menambah merek barang');const result=payload.id?await api.update('item-brands',payload.id,payload):await api.create('item-brands',{...payload,id:`IB-${Date.now()}`});if(!result.success)return window.alert(result.message||'Merek gagal disimpan');setBrandEditorOpen(false);await loadItemBrands();if(!payload.id&&showItemModal&&result.data?.id)setItemForm(current=>({...current,itemBrandId:result.data.id,brand:payload.name}));};
   const removeItemBrand=async(brand:ItemBrandMaster)=>{if(!hasPermission('item:delete'))return window.alert('Anda tidak memiliki izin menghapus merek barang');if(!await askAccurateConfirmation({title:'Konfirmasi Penghapusan',message:`Hapus merek ${brand.name}?`,confirmLabel:'Hapus',destructive:true}))return;const result=await api.remove('item-brands',brand.id);if(!result.success)return window.alert(result.message||'Merek gagal dihapus');setBrandEditorOpen(false);await loadItemBrands();};
 
   useEffect(() => {
@@ -1680,13 +1681,13 @@ export default function ItemsAndServices() {
                       <div className="flex gap-2"><select required value={itemForm.categoryId} onChange={(e) => setItemForm({ ...itemForm, categoryId: e.target.value })} className="h-9 min-w-0 flex-1 rounded border border-slate-300 bg-white px-2 outline-none focus:border-blue-500">
                         <option value="">Pilih kategori</option>
                         {data.itemCategories.filter((cat) => cat.isActive).map((cat) => <option key={cat.id} value={cat.id}>{cat.name}</option>)}
-                      </select><button type="button" onClick={() => setShowCategoryList(true)} title="Kelola kategori barang" aria-label="Kelola kategori barang" className="flex h-9 w-10 items-center justify-center rounded border border-blue-500 text-blue-700"><Edit className="h-4 w-4"/></button></div>
+                      </select>{hasPermission('item:create') && <button type="button" onClick={() => openCategoryModal()} title="Kategori Baru" aria-label="Tambah kategori barang" className="flex h-9 w-10 items-center justify-center rounded border border-blue-500 text-blue-700 hover:bg-blue-50"><Plus className="h-4 w-4"/></button>}</div>
                       <label>Jenis Barang</label>
                       <select disabled={itemTypeLocked} value={itemForm.type} onChange={(e) => handleItemTypeChange(e.target.value as ItemType)} className="h-9 rounded border border-slate-300 bg-white px-2 disabled:bg-slate-100">
                         {allItemTypes.map((type) => <option key={type} value={type}>{type}</option>)}
                       </select>
                       <label>Merek Barang</label>
-                      <div className="flex gap-2"><select disabled={itemForm.type==='Jasa'||itemForm.type==='Group'} value={itemForm.itemBrandId} onChange={e=>{const selected=itemBrands.find(row=>row.id===e.target.value);setItemForm({...itemForm,itemBrandId:e.target.value,brand:selected?.name||''});}} className="h-9 min-w-0 flex-1 rounded border border-slate-300 bg-white px-2 disabled:bg-slate-100"><option value="">Tanpa merek</option>{itemBrands.filter(row=>row.isActive||row.id===itemForm.itemBrandId).map(row=><option key={row.id} value={row.id}>{row.code} - {row.name} ({row.usageCount||0})</option>)}</select><button type="button" onClick={()=>setShowBrandModal(true)} title="Kelola merek barang" aria-label="Kelola merek barang" className="flex h-9 w-10 items-center justify-center rounded border border-blue-500 text-blue-700"><Edit className="h-4 w-4"/></button></div>
+                      <div className="flex gap-2"><select disabled={itemForm.type==='Jasa'||itemForm.type==='Group'} value={itemForm.itemBrandId} onChange={e=>{const selected=itemBrands.find(row=>row.id===e.target.value);setItemForm({...itemForm,itemBrandId:e.target.value,brand:selected?.name||''});}} className="h-9 min-w-0 flex-1 rounded border border-slate-300 bg-white px-2 disabled:bg-slate-100"><option value="">Tanpa merek</option>{itemBrands.filter(row=>row.isActive||row.id===itemForm.itemBrandId).map(row=><option key={row.id} value={row.id}>{row.code} - {row.name} ({row.usageCount||0})</option>)}</select>{hasPermission('item:create') && <button type="button" disabled={itemForm.type==='Jasa'||itemForm.type==='Group'} onClick={()=>openBrandEditor()} title="Merek Baru" aria-label="Tambah merek barang" className="flex h-9 w-10 items-center justify-center rounded border border-blue-500 text-blue-700 hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-40"><Plus className="h-4 w-4"/></button>}</div>
                       <label>Kode Barang <span className="text-red-600">*</span></label>
                       <input readOnly value={editingItem ? itemForm.code : nextItemCode()} className="h-9 rounded border border-slate-300 bg-slate-100 px-3 font-mono font-semibold uppercase text-blue-700" />
                       <label>UPC/Barcode</label>
@@ -2090,22 +2091,23 @@ export default function ItemsAndServices() {
               <button type="button" onClick={closeBrandModal} className="rounded border px-5 py-2">Tutup</button>
             </footer>
           </div>
-          {brandEditorOpen && (
-            <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-label={brandForm.id ? 'Ubah Merek' : 'Merek Baru'}>
-              <form data-item-brand-master-form onSubmit={saveItemBrand} className="w-full max-w-sm space-y-3 rounded-xl bg-white p-5 shadow-2xl">
-                <h4 className="text-base font-bold">{brandForm.id ? `Ubah Merek ${brandForm.code}` : 'Merek Baru'}</h4>
-                <label className="block text-sm">Nama Merek<input required autoFocus value={brandForm.name} onChange={e => setBrandForm({...brandForm,name:e.target.value})} className="mt-1 h-9 w-full rounded border px-3 uppercase" /></label>
-                <label className="block text-sm">Urutan<input type="text" inputMode="numeric" maxLength={4} value={brandOrder} disabled={brandOrderMode !== 'manual'} onChange={e => setBrandOrder(e.target.value.replace(/\D/g, ''))} placeholder={brandOrderMode === 'manual' ? 'Paling bawah' : 'Otomatis'} className="mt-1 h-9 w-24 rounded border px-3 disabled:bg-slate-100 disabled:text-slate-500" />
-                  {brandOrderMode !== 'manual' && <span className="mt-1 block text-xs text-slate-500">Pilih “Urutan manual” untuk mengubah nomor.</span>}</label>
-                <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={brandForm.isActive} onChange={e => setBrandForm({...brandForm,isActive:e.target.checked})} />Aktif</label>
-                <div className="flex items-center gap-2 pt-1">
-                  {brandForm.id && hasPermission('item:delete') && <button type="button" onClick={() => { const row = itemBrands.find(entry => entry.id === brandForm.id); if (row) void removeItemBrand(row); }} className="flex items-center gap-1 rounded border border-red-300 px-3 py-2 text-red-600"><Trash2 className="h-4 w-4" />Hapus</button>}
-                  <button type="button" onClick={() => setBrandEditorOpen(false)} className="ml-auto rounded border px-4 py-2">Batal</button>
-                  {(brandForm.id ? hasPermission('item:edit') : hasPermission('item:create')) && <button type="submit" className="rounded bg-blue-600 px-4 py-2 font-semibold text-white hover:bg-blue-700">Simpan</button>}
-                </div>
-              </form>
+        </div>
+      )}
+
+      {brandEditorOpen && (
+        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-label={brandForm.id ? 'Ubah Merek' : 'Merek Baru'}>
+          <form data-item-brand-master-form onSubmit={saveItemBrand} className="w-full max-w-sm space-y-3 rounded-xl bg-white p-5 shadow-2xl">
+            <h4 className="text-base font-bold">{brandForm.id ? `Ubah Merek ${brandForm.code}` : 'Merek Baru'}</h4>
+            <label className="block text-sm">Nama Merek<input required autoFocus value={brandForm.name} onChange={e => setBrandForm({...brandForm,name:e.target.value})} className="mt-1 h-9 w-full rounded border px-3 uppercase" /></label>
+            <label className="block text-sm">Urutan<input type="text" inputMode="numeric" maxLength={4} value={brandOrder} disabled={brandOrderMode !== 'manual'} onChange={e => setBrandOrder(e.target.value.replace(/\D/g, ''))} placeholder={brandOrderMode === 'manual' ? 'Paling bawah' : 'Otomatis'} className="mt-1 h-9 w-24 rounded border px-3 disabled:bg-slate-100 disabled:text-slate-500" />
+              {brandOrderMode !== 'manual' && <span className="mt-1 block text-xs text-slate-500">Pilih “Urutan manual” untuk mengubah nomor.</span>}</label>
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={brandForm.isActive} onChange={e => setBrandForm({...brandForm,isActive:e.target.checked})} />Aktif</label>
+            <div className="flex items-center gap-2 pt-1">
+              {brandForm.id && hasPermission('item:delete') && <button type="button" onClick={() => { const row = itemBrands.find(entry => entry.id === brandForm.id); if (row) void removeItemBrand(row); }} className="flex items-center gap-1 rounded border border-red-300 px-3 py-2 text-red-600"><Trash2 className="h-4 w-4" />Hapus</button>}
+              <button type="button" onClick={() => setBrandEditorOpen(false)} className="ml-auto rounded border px-4 py-2">Batal</button>
+              {(brandForm.id ? hasPermission('item:edit') : hasPermission('item:create')) && <button type="submit" className="rounded bg-blue-600 px-4 py-2 font-semibold text-white hover:bg-blue-700">Simpan</button>}
             </div>
-          )}
+          </form>
         </div>
       )}
 
