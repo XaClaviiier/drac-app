@@ -14,7 +14,7 @@ interface WorkOrderColumnPickerProps {
 /** Tombol + panel pilih kolom daftar WO; tertutup saat fokus keluar dari panel. */
 export default function WorkOrderColumnPicker({ open, isColumnVisible, onToggleOpen, onClose, onToggleColumn, onShowColumns, onResetLayout }: WorkOrderColumnPickerProps) {
   return (
-    <div className="relative flex-shrink-0" tabIndex={-1} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) onClose(); }}>
+    <div data-wo-column-picker className="relative flex-shrink-0" tabIndex={-1} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) onClose(); }}>
       <button type="button" onClick={onToggleOpen} aria-expanded={open} aria-label="Atur kolom Order Kerja" className="stock-movement-tool-button" title="Pilih kolom">
         <SlidersHorizontal size={18} />
       </button>

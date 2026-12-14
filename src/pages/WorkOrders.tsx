@@ -81,7 +81,7 @@ const DEFAULT_WORK_ORDER_DOCUMENT_TAB: AccurateDocumentTab = 'details';
 
 // Kontrak UI WO ini disengaja: tampilan WO baru, buka, dan edit memakai satu
 // kanvas baku. Ubah versinya hanya jika perubahan standar WO memang disetujui.
-const WORK_ORDER_UI_STANDARD_VERSION = 'wo-canonical-2026-12-10b';
+const WORK_ORDER_UI_STANDARD_VERSION = 'wo-canonical-2026-12-14';
 const WO_ENTRY_GUIDANCE_ISSUES = ['Pelanggan harus diisi', 'Kendaraan harus diisi', 'Keluhan pelanggan harus diisi'] as const;
 const OPERATIONAL_TIMELINE_STAGES = {
   diagnosis: { title: 'Diagnosa', tone: 'bg-orange-500' },

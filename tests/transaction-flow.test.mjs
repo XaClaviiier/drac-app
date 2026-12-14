@@ -1231,7 +1231,7 @@ test('modul WO dikunci pada kontrak tampilan kanvas baku', () => {
   const tabs = source('src/components/AccurateDocumentSideTabs.tsx');
   const rail = source('src/components/AccurateFormActionRail.tsx');
 
-  assert.match(page, /const WORK_ORDER_UI_STANDARD_VERSION = 'wo-canonical-2026-12-10b'/);
+  assert.match(page, /const WORK_ORDER_UI_STANDARD_VERSION = 'wo-canonical-2026-12-14'/);
   assert.match(page, /data-wo-ui-standard=\{WORK_ORDER_UI_STANDARD_VERSION\}/);
   assert.match(page, /const DEFAULT_WORK_ORDER_DOCUMENT_TAB: AccurateDocumentTab = 'details'/);
   assert.match(page, /const \[showQuickServices, setShowQuickServices\] = useState\(false\)/);
