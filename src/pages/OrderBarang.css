@@ -136,3 +136,7 @@
   .order-barang-rail, .order-barang-mobile-actions, .order-barang-hint { display:none !important; }
   .order-barang-form { padding:0; background:white; }
 }
+.order-barang-inline-input { width:100%; min-width:0; height:32px; padding:0 8px; border:1px solid #cbd5e1; border-radius:4px; background:#fff; color:#1f2937; }
+.order-barang-inline-input:focus { border-color:#2563eb; outline:none; box-shadow:0 0 0 1px #2563eb; }
+.order-barang-inline-input[aria-invalid=true] { border-color:#dc2626; }
+.order-barang-inline-qty { width:88px; text-align:right; font-variant-numeric:tabular-nums; }
