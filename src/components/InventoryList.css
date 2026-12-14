@@ -27,11 +27,14 @@
 }
 /* Panel filter bisa digulir, jadi daftar pilihan mendorong isi panel, bukan menimpa dan terpotong. */
 .inventory-list-toolbar .stock-movement-advanced-filters .searchable-multi { min-width:0; flex:none; }
+/* Lebar bawaan input tidak boleh ikut melebarkan panel. */
+.inventory-list-toolbar .stock-movement-advanced-filters .searchable-multi input { width:0; }
+.inventory-list-toolbar .stock-movement-advanced-filters { grid-template-columns:minmax(0,1fr); }
 .inventory-list-toolbar .stock-movement-advanced-filters .searchable-multi-panel { position:static; margin-top:2px; }
 .inventory-list-toolbar .stock-movement-advanced-filters select { width:100%; max-width:none; height:36px; }
 .item-filter-days { display:flex; align-items:center; gap:6px; }
 .inventory-list-toolbar .stock-movement-advanced-filters .item-filter-days input { width:64px; height:36px; text-align:right; }
-.inventory-list-toolbar .stock-movement-advanced-filters .item-filter-row { display:grid; grid-template-columns:96px minmax(0,1fr); align-items:center; gap:10px; flex:none; font-size:12px; color:#475569; }
+.inventory-list-toolbar .stock-movement-advanced-filters .item-filter-row { display:grid; grid-template-columns:64px minmax(0,1fr); align-items:center; gap:10px; flex:none; width:100%; min-width:0; font-size:12px; color:#475569; }
 .inventory-list-toolbar .stock-movement-column-menu { left:auto; right:0; max-height:50dvh; overflow:auto; }
 .inventory-list-toolbar .stock-movement-column-menu > button { padding:6px; color:#1d4ed8; font-size:12px; }
 .inventory-list-toolbar .stock-movement-quick-search { flex:auto; width:clamp(160px,16vw,280px); }
