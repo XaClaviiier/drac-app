@@ -192,7 +192,7 @@ function OrderBarangView() {
   </div>;
 }
 
-type ShortageState = { fromShortage?: { lines?: OrderLine[] } } | null;
+type ShortageState = { fromShortage?: { lines?: OrderLine[]; source?: 'items' } } | null;
 
 /** Order Barang baru: form seperti Terima Barang. Kosong dari +, atau terisi dari Stok Kurang. */
 function NewOrderBarang() {
@@ -202,7 +202,7 @@ function NewOrderBarang() {
   const location = useLocation();
   const branchChosen = currentBranchId !== 'ALL';
   const [lines, setLines] = useState<OrderLine[]>([]);
-  const [fromShortage, setFromShortage] = useState(false);
+  const [fromShortage, setFromShortage] = useState<'' | 'shortage' | 'items'>('');
   const [requestedById, setRequestedById] = useState(currentUser?.id ?? '');
   const [notes, setNotes] = useState('');
   const [date, setDate] = useState(localDateKey);
@@ -216,7 +216,7 @@ function NewOrderBarang() {
     if (!incoming?.length || handledShortage.current === location.key) return;
     handledShortage.current = location.key;
     setLines(incoming);
-    setFromShortage(true);
+    setFromShortage((location.state as ShortageState)?.fromShortage?.source || 'shortage');
     navigate(location.pathname, { replace: true, state: null });
   }, [location.key, location.state, location.pathname, navigate]);
 
@@ -245,7 +245,7 @@ function NewOrderBarang() {
     <div className="app-module-panel !block !p-0">
       <div className="order-barang-form">
         {!branchChosen && <p role="status" className="order-barang-notice">Pilih satu cabang di bagian atas untuk membuat Order Barang.</p>}
-        {fromShortage && <p role="status" className="goods-receipt-order-banner">Dari Stok Kurang · jumlah terisi saran pesan atau isian Anda. Ubah atau tambah barang sebelum menyimpan.</p>}
+        {fromShortage && <p role="status" className="goods-receipt-order-banner">{fromShortage === 'items' ? 'Dari Barang & Jasa · jumlah terisi sampai target stok, atau 1.' : 'Dari Stok Kurang · jumlah terisi saran pesan atau isian Anda.'} Ubah atau tambah barang sebelum menyimpan.</p>}
         <div className="order-barang-header">
           <label><span>Cabang</span><input readOnly value={branchName}/></label>
           <label className="order-barang-header-date"><span>Tanggal</span><IndonesianDateInput required ariaLabel="Tanggal Order Barang" value={date} onChange={setDate} disabled={disabled} max={localDateKey()}/></label>

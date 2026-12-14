@@ -3,7 +3,7 @@ import { alignRailTable } from '../lib/alignRailTable';
 import DocumentTabBar from '../components/DocumentTabBar';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import type { MouseEvent as ReactMouseEvent } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Boxes, ChevronDown, ChevronUp, Download, Edit, FolderTree, Layers, Plus, Save, Search, Trash2, Upload, X, Tags, AlertCircle, CheckCircle2, FileText, RefreshCw, Printer, List, Star } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import type { Item, ItemCategory, ItemType, GroupMember, StockMovement, ItemVehicleCompatibility, ItemSubstitute } from '../types';
@@ -20,6 +20,7 @@ import SearchableMultiSelect from '../components/SearchableMultiSelect';
 import { combineVehicleBrandIds, itemVehicleBrandIds } from '../lib/itemVehicleBrands';
 import VehicleBrandPicker from '../components/VehicleBrandPicker';
 import { previewItemCode } from '../lib/itemCode';
+import { orderLinesFromItems } from '../lib/orderBarangLines';
 import { itemVehicleFilterOptions, matchesItemVehicle } from '../lib/itemVehicleFilter';
 import ItemFitmentSummary from '../components/ItemFitmentSummary';
 import VehicleCompatibilityPicker, { type VehicleCatalogBrandOption } from '../components/VehicleCompatibilityPicker';
@@ -331,6 +332,31 @@ export default function ItemsAndServices() {
 
   const carOptions = useMemo(() => itemVehicleFilterOptions(data.items, { brandIds: filterCarBrandIds, models: filterCarModels }), [data.items, filterCarBrandIds, filterCarModels]);
   const carBrandName = (id: string) => vehicleBrands.find(brand => brand.id === id)?.name || id;
+
+  // Pilih barang untuk Order Barang; jumlahnya diisi di form order.
+  const navigate = useNavigate();
+  const [orderItemIds, setOrderItemIds] = useState<string[]>([]);
+  const canOrder = !stockCardMode && hasPermission('request:create');
+  const orderBranchChosen = Boolean(currentBranchId) && currentBranchId !== 'ALL';
+  const orderItems = data.items.filter(item => orderItemIds.includes(item.id));
+  const isOrderable = (item: Item) => item.type === 'Persediaan' && item.isActive && item.verificationStatus !== 'Merged';
+  const toggleOrderItem = (id: string) => setOrderItemIds(current => current.includes(id) ? current.filter(row => row !== id) : [...current, id]);
+  const createOrder = () => {
+    if (!orderBranchChosen || !orderItems.length) return;
+    const lines = orderLinesFromItems(orderItems.map(item => ({ id: item.id, code: item.code, name: item.name, unit: item.unit, stock: itemStockForBranch(item, currentBranchId), target: effectiveMinimum(item, currentBranchId).target })));
+    setOrderItemIds([]);
+    navigate('/requests/new', { state: { fromShortage: { lines, source: 'items' } } });
+  };
+  const orderButton = (item: Item, compact = false) => {
+    if (!canOrder || !isOrderable(item)) return null;
+    const picked = orderItemIds.includes(item.id);
+    return <button type="button" disabled={!orderBranchChosen} aria-pressed={picked} aria-label={`Order ${item.name}`}
+      title={!orderBranchChosen ? 'Pilih satu cabang dulu' : picked ? 'Batal pilih' : 'Pilih untuk Order Barang'}
+      onClick={event => { event.stopPropagation(); toggleOrderItem(item.id); }}
+      className={`whitespace-nowrap rounded border text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-40 ${compact ? 'h-7 w-7' : 'h-7 px-2.5'} ${picked ? 'border-blue-600 bg-blue-600 text-white' : 'border-blue-300 bg-white text-blue-700 hover:bg-blue-50'}`}>
+      {compact ? (picked ? '✓' : '+') : picked ? '✓ Dipilih' : '+ Order'}
+    </button>;
+  };
 
   // Master barang bersifat global. Hanya saldo stok yang mengikuti cabang aktif.
   const warehouseQuantity = useMemo(() => new Map(data.warehouseStocks.map(row => [`${row.warehouseId}|${row.itemId}`, row.quantity])), [data.warehouseStocks]);
@@ -1500,25 +1526,26 @@ export default function ItemsAndServices() {
                 <div className="min-w-0"><p className="line-clamp-2 font-semibold leading-4 text-slate-900">{item.name}</p><p className="mt-0.5 truncate font-mono text-[10px] text-slate-500">{item.code}</p>{itemTableColumns.includes('barcode') && <p className="truncate font-mono text-[10px] text-slate-600" title={item.barcode || 'Belum ada barcode'}>Barcode: {item.barcode || '—'}</p>}</div>
                 <div className="text-center font-semibold tabular-nums"><span className={stockColor(item)}>{item.type === 'Persediaan' ? displayStock(item) : '—'}</span><span className="ml-1 text-[10px] font-normal text-slate-500">{item.unit}</span>{itemTableColumns.includes('minimumStock') && <p className="text-[10px] font-normal text-slate-600">Min: {item.type === 'Persediaan' ? branchMinimum(item) : '—'}</p>}</div>
                 <div className="truncate text-[10px] text-slate-600" title={item.categoryName}>{item.categoryName}</div>
-                <div className="flex justify-center" onClick={(event) => event.stopPropagation()}>{hasPermission('item:edit') && <button type="button" onClick={() => openItemModal(item)} aria-label={`Edit ${item.name}`} className="rounded p-1.5 text-blue-600 hover:bg-blue-100"><Edit className="h-4 w-4" /></button>}</div>
+                <div className="flex flex-col items-center gap-1" onClick={(event) => event.stopPropagation()}>{hasPermission('item:edit') && <button type="button" onClick={() => openItemModal(item)} aria-label={`Edit ${item.name}`} className="rounded p-1.5 text-blue-600 hover:bg-blue-100"><Edit className="h-4 w-4" /></button>}{orderButton(item, true)}</div>
               </div>
             ))}
           </div>
         </div>
       )}
       <div className={`app-table-scroll app-table-scroll--fill inventory-report-table stock-movement-paper inventory-document-table${compactMobile ? ' hidden lg:block' : ''}`}>
-        <table style={{minWidth: tableMinWidth}}>
-          <colgroup><col style={{width: 40}}/>{itemTableColumns.map(column => <col key={column} style={{width: columnWidths[column]}}/>)}</colgroup>
+        <table style={{minWidth: tableMinWidth + (canOrder ? 104 : 0)}}>
+          <colgroup><col style={{width: 40}}/>{itemTableColumns.map(column => <col key={column} style={{width: columnWidths[column]}}/>)}{canOrder && <col style={{width: 104}}/>}</colgroup>
           <thead><tr><th scope="col" aria-label="Isi paket"/>
             {itemTableColumns.map(column => <InventoryColumnHeader key={column} column={column} label={column === 'code' ? 'Kode Barang' : column === 'used90d' ? `Terjual/Terpakai${usagePeriodSuffix}` : columnLabel(column)}
               className={['price', 'purchasePrice', 'stock', 'minimumStock', 'used90d'].includes(column) || column.startsWith('stock@') ? 'numeric' : undefined}
               sort={sortConfig} onMove={moveColumn} onResize={beginColumnResize} onResetWidth={resetColumnWidth}
               onSort={column === 'actions' ? undefined : key => setSortConfig(current => ({key, direction: current.key === key && current.direction === 'asc' ? 'desc' : 'asc'}))}/>)}
+            {canOrder && <th scope="col" className="sticky right-0 z-10 text-center">Order</th>}
           </tr></thead>
             <tbody className="divide-y divide-gray-200">
               {filteredItems.length === 0 ? (
                 <tr>
-                  <td colSpan={itemTableColumns.length + 1} className="px-6 py-12 text-center text-gray-500">
+                  <td colSpan={itemTableColumns.length + (canOrder ? 2 : 1)} className="px-6 py-12 text-center text-gray-500">
                     <Boxes className="mx-auto mb-3 h-12 w-12 text-gray-300" />
                     Tidak ada barang/jasa ditemukan
                   </td>
@@ -1553,10 +1580,11 @@ export default function ItemsAndServices() {
                           if (column === 'price') return <td key={column} className={`${base} text-right font-medium`}>{formatCurrency(item.sellingPrice)}</td>;
                           return <td key={column} className={`${base} text-center`} onClick={event => event.stopPropagation()}>{hasPermission('item:edit') && <button onClick={() => openItemModal(item)} className="p-1 text-blue-600 hover:bg-blue-100" title="Edit"><Edit className="h-4 w-4" /></button>}{hasPermission('item:delete') && <button onClick={() => removeItem(item)} className="p-1 text-red-600 hover:bg-red-100" title="Hapus"><Trash2 className="h-4 w-4" /></button>}</td>;
                         })}
+                        {canOrder && <td className="sticky right-0 bg-inherit text-center">{orderButton(item)}</td>}
                     </tr>
                       {/* Expanded group members */}
                       {isGroup && expanded && (
-                        <tr><td colSpan={itemTableColumns.length + 1} className="border-t border-purple-100 bg-purple-50/40">
+                        <tr><td colSpan={itemTableColumns.length + (canOrder ? 2 : 1)} className="border-t border-purple-100 bg-purple-50/40">
                           <div className="app-table-scroll px-14 py-2">
                             <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-purple-600">Isi Group / Paket</p>
                             <table className="w-full text-sm">
@@ -1602,6 +1630,13 @@ export default function ItemsAndServices() {
             </tbody>
           </table>
         </div>
+        {canOrder && orderItems.length > 0 && <div data-item-order-bar className="sticky bottom-0 z-20 flex flex-wrap items-center justify-between gap-2 border-t border-slate-300 bg-white px-3 py-2 shadow-[0_-4px_12px_rgba(15,23,42,.08)] print:hidden">
+          <p className="text-sm text-slate-700"><b className="text-blue-700">{orderItems.length}</b> barang dipilih{!orderBranchChosen && <span className="ml-2 text-amber-700">Pilih satu cabang dulu.</span>}</p>
+          <div className="flex gap-2">
+            <button type="button" onClick={() => setOrderItemIds([])} className="h-9 rounded border border-slate-300 bg-white px-4 text-sm text-slate-700 hover:bg-slate-100">Batal Pilih</button>
+            <button type="button" onClick={createOrder} disabled={!orderBranchChosen} className="h-9 rounded bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-700 disabled:bg-slate-300">Buat Order</button>
+          </div>
+        </div>}
         {itemPage.navigation}
       </div>
       </div>}

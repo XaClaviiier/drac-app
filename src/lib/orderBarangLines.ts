@@ -43,6 +43,14 @@ export function orderLinesFromShortage(short: ShortageLine[], edited: Record<str
   return { ok: true, lines };
 }
 
+/** Barang yang dipilih di Barang & Jasa: jumlah awal mengisi sampai target cabang, atau 1 bila tanpa target atau stok sudah cukup. */
+export function orderLinesFromItems(items: Array<OrderableItem & { stock: number; target: number | null }>): OrderLine[] {
+  return items.map((item, index) => ({
+    id: `BJ-${index + 1}-${item.id}`, itemId: item.id, code: item.code, name: item.name, unit: item.unit,
+    quantity: String(Math.min(ORDER_LINE_MAX_QUANTITY, Math.max(1, item.target === null ? 1 : item.target - item.stock))), note: '',
+  }));
+}
+
 /** Isi permintaan ke API. Gagal menunjuk baris pertama yang jumlahnya tidak valid. */
 export function orderRequestItems(lines: OrderLine[]):
   | { ok: true; items: Array<{ itemId: string; quantity: number; note: string }> }
