@@ -110,7 +110,7 @@ test('kontrak TypeScript membawa metadata barang dan detail kompatibilitas', () 
   assert.match(types, /technicalNotes\?/);
 });
 
-test('Master Barang menyediakan tab kompatibilitas dan picker teknis', () => {
+test('Master Barang mengelola kendaraan dan part pengganti lewat modal dari tab Umum', () => {
   const page = source('src/pages/ItemsAndServices.tsx');
   const picker = source('src/components/VehicleCompatibilityPicker.tsx');
   assert.match(page, /VehicleCompatibilityPicker/);
@@ -119,7 +119,9 @@ test('Master Barang menyediakan tab kompatibilitas dan picker teknis', () => {
   assert.match(picker, /canVerifyFitment\?statuses:\['Pending'\]/);
   assert.match(picker, /resetGenerationDerivedState/);
   assert.match(page, /row\.categoryId===itemForm\.categoryId/);
-  assert.match(page, /Kompatibilitas Kendaraan/);
+  assert.match(page, /title="Kelola Kendaraan yang Cocok"/);
+  assert.match(page, /title="Kelola Part Pengganti"/);
+  assert.doesNotMatch(page, /'compatibility'/);
   assert.match(page, /oemPartNumber/);
   assert.match(page, /alternatePartNumbers/);
   assert.match(page, /technicalNotes/);

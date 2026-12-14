@@ -1,7 +1,7 @@
 import type { ItemVehicleCompatibility } from '../types';
 
 /**
- * Merek kendaraan barang diambil dari tab Kompatibilitas; yang pertama menentukan kode barang otomatis.
+ * Merek kendaraan barang diambil dari daftar Kendaraan yang Cocok; yang pertama menentukan kode barang otomatis.
  * Tanpa kecocokan, merek yang sudah tersimpan dipertahankan.
  */
 export function itemVehicleBrandIds(rows: ItemVehicleCompatibility[], brands: Array<{ id: string; isActive: boolean }>, fallback: string[]): string[] {
