@@ -31,7 +31,7 @@ export default function SearchableMultiSelect({ label, allLabel, values, options
 
   const toggle = (option: string) => {
     onChange(values.includes(option) ? values.filter(value => value !== option) : [...values, option]);
-    setQuery('');
+    // Kata pencarian dipertahankan supaya beberapa hasil bisa dicentang berurutan.
     inputRef.current?.focus();
   };
   const openList = () => { setOpen(true); inputRef.current?.focus(); };
