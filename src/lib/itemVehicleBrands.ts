@@ -9,3 +9,12 @@ export function itemVehicleBrandIds(rows: ItemVehicleCompatibility[], brands: Ar
   const ids = [...new Set(rows.filter(row => row.fitmentStatus !== 'Rejected' && active.has(row.brandId)).map(row => row.brandId))];
   return ids.length ? ids : fallback;
 }
+
+/**
+ * Gabungan merek dari Kendaraan yang Cocok dan pilihan tangan.
+ * Barang baru: pilihan tangan di depan karena merek pertama menentukan kode.
+ * Barang lama: kode sudah tetap, jadi urutan dari kendaraan dipertahankan.
+ */
+export function combineVehicleBrandIds(picked: string[], fromFitment: string[], isNew: boolean): string[] {
+  return [...new Set(isNew ? [...picked, ...fromFitment] : [...fromFitment, ...picked])];
+}
