@@ -4,7 +4,7 @@ import DocumentTabBar from '../components/DocumentTabBar';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import type { MouseEvent as ReactMouseEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Boxes, ChevronDown, ChevronUp, Download, Edit, FolderTree, Layers, Plus, Save, Search, Trash2, Upload, X, Tags, AlertCircle, CheckCircle2, FileText, RefreshCw, Printer, List } from 'lucide-react';
+import { Boxes, ChevronDown, ChevronUp, Download, Edit, FolderTree, Layers, Plus, Save, Search, Trash2, Upload, X, Tags, AlertCircle, CheckCircle2, FileText, RefreshCw, Printer, List, Star } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import type { Item, ItemCategory, ItemType, GroupMember, StockMovement, ItemVehicleCompatibility, ItemSubstitute } from '../types';
 import { failSystemProcess, finishSystemProcess, startSystemProcess, updateSystemProcess } from '../lib/processQueue';
@@ -176,7 +176,6 @@ export default function ItemsAndServices() {
   const [brandSearch,setBrandSearch]=useState('');
   const [showCategoryList,setShowCategoryList]=useState(false);
   const [categorySearch,setCategorySearch]=useState('');
-  const [categoryOrder,setCategoryOrder]=useState('');
   const [brandEditorOpen,setBrandEditorOpen]=useState(false);
   const [brandOrder,setBrandOrder]=useState('');
   const [itemBrands,setItemBrands]=useState<ItemBrandMaster[]>([]);
@@ -524,7 +523,6 @@ export default function ItemsAndServices() {
   }, [searchParams, setSearchParams]);
 
   const openCategoryModal = (category?: ItemCategory) => {
-    setCategoryOrder(category ? String(category.sortOrder || '') : '');
     if (category) {
       setEditingCategory(category);
       setCategoryForm({
@@ -739,7 +737,6 @@ export default function ItemsAndServices() {
       type: 'Semua',
       code,
       name,
-      sortOrder: Number(categoryOrder) || 0,
     };
     setShowCategoryModal(false);
     if (editingCategory) await updateItemCategory(editingCategory.id, payload);
@@ -748,10 +745,11 @@ export default function ItemsAndServices() {
   };
 
   const categoryItemCount = (categoryId: string) => data.items.filter(item => item.categoryId === categoryId).length;
-  const categoryOrderMode = data.itemCategories[0]?.orderMode || 'auto';
-  const changeCategoryOrderMode = async (orderMode: string) => {
-    const result = await api.update('item-categories', 'order-mode', { orderMode });
-    if (!result.success) return window.alert(result.message || 'Urutan gagal diubah');
+  // Urutan dari server: maksimal 5 favorit, sisanya A-Z.
+  const favoriteCategoryCount = data.itemCategories.filter(category => category.isFavorite).length;
+  const toggleFavoriteCategory = async (category: ItemCategory) => {
+    const result = await api.update('item-categories', 'favorite', { categoryId: category.id, favorite: !category.isFavorite });
+    if (!result.success) return window.alert(result.message || 'Favorit gagal diubah');
     await refreshData();
   };
   const categoryKeyword = categorySearch.trim().toLowerCase();
@@ -1991,19 +1989,18 @@ export default function ItemsAndServices() {
         <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="category-master-title">
           <div className="w-full max-w-2xl overflow-hidden rounded-xl bg-white shadow-2xl">
             <header className="flex items-center justify-between border-b px-5 py-4">
-              <div><h3 id="category-master-title" className="text-lg font-bold">Master Kategori Barang</h3><p className="text-sm text-slate-500">{categoryOrderMode === 'manual' ? 'Urutan diatur sendiri. Klik kategori untuk mengubah nomornya.' : 'Urutan otomatis dari kategori yang paling banyak digunakan.'}</p></div>
+              <div><h3 id="category-master-title" className="text-lg font-bold">Master Kategori Barang</h3><p className="text-sm text-slate-500">Favorit tampil paling atas ({favoriteCategoryCount}/5), sisanya menurut abjad.</p></div>
               <button type="button" onClick={closeCategoryList} aria-label="Tutup Master Kategori Barang"><X /></button>
             </header>
             <div className="flex items-center gap-2 border-b bg-slate-50 p-4">
               <label className="relative min-w-0 flex-1"><Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" /><input value={categorySearch} onChange={e => setCategorySearch(e.target.value)} aria-label="Cari kategori" placeholder="Cari nama atau kode kategori…" className="h-9 w-full rounded border bg-white pl-9 pr-3" /></label>
               {hasPermission('item:create') && <button type="button" onClick={() => openCategoryModal()} title="Kategori Baru" aria-label="Kategori Baru" className="grid h-9 w-9 place-items-center rounded bg-blue-600 text-white hover:bg-blue-700"><Plus className="h-5 w-5" /></button>}
-              <select value={categoryOrderMode} disabled={!hasPermission('item:edit')} onChange={e => void changeCategoryOrderMode(e.target.value)} aria-label="Cara mengurutkan kategori" className="h-9 rounded border bg-white px-2 text-sm"><option value="auto">Urutan otomatis</option><option value="manual">Urutan manual</option></select>
             </div>
             <div className="app-table-scroll max-h-[50vh] overflow-y-auto">
               <table className="w-full text-sm">
-                <thead className="sticky top-0 bg-slate-600 text-white"><tr><th className="p-3 text-left">Kode</th><th className="text-left">Nama Kategori</th><th>Barang</th><th>Status</th></tr></thead>
-                <tbody>{shownCategories.map(row => <tr key={row.id} onClick={() => openCategoryModal(row)} className="cursor-pointer border-b hover:bg-blue-50"><td className="p-3 font-mono">{row.code}</td><td><button type="button" className="text-left" aria-label={`Ubah kategori ${row.name}`}>{row.name}</button></td><td className="text-center font-semibold">{categoryItemCount(row.id)}</td><td className="text-center">{row.isActive ? 'Aktif' : 'Nonaktif'}</td></tr>)}
-                  {!shownCategories.length && <tr><td colSpan={4} className="p-6 text-center text-slate-500">Kategori tidak ditemukan.</td></tr>}</tbody>
+                <thead className="sticky top-0 bg-slate-600 text-white"><tr><th className="w-12 p-3"><span className="sr-only">Favorit</span></th><th className="p-3 text-left">Kode</th><th className="text-left">Nama Kategori</th><th>Barang</th><th>Status</th></tr></thead>
+                <tbody>{shownCategories.map(row => <tr key={row.id} onClick={() => openCategoryModal(row)} className="cursor-pointer border-b hover:bg-blue-50"><td className="text-center">{!row.name.toUpperCase().startsWith('LAIN') && <button type="button" disabled={!hasPermission('item:edit') || (!row.isFavorite && favoriteCategoryCount >= 5)} onClick={event => { event.stopPropagation(); void toggleFavoriteCategory(row); }} aria-pressed={Boolean(row.isFavorite)} aria-label={`Favorit ${row.name}`} title={row.isFavorite ? 'Hapus dari favorit' : favoriteCategoryCount >= 5 ? 'Sudah 5 favorit' : 'Jadikan favorit'} className="rounded p-1.5 text-slate-400 hover:text-amber-500 disabled:cursor-not-allowed disabled:opacity-40"><Star className={`h-4 w-4 ${row.isFavorite ? 'fill-amber-400 text-amber-500' : ''}`} /></button>}</td><td className="p-3 font-mono">{row.code}</td><td><button type="button" className="text-left" aria-label={`Ubah kategori ${row.name}`}>{row.name}</button></td><td className="text-center font-semibold">{categoryItemCount(row.id)}</td><td className="text-center">{row.isActive ? 'Aktif' : 'Nonaktif'}</td></tr>)}
+                  {!shownCategories.length && <tr><td colSpan={5} className="p-6 text-center text-slate-500">Kategori tidak ditemukan.</td></tr>}</tbody>
               </table>
             </div>
             <footer className="flex justify-end border-t p-4">
@@ -2018,8 +2015,6 @@ export default function ItemsAndServices() {
           <form onSubmit={saveCategory} className="w-full max-w-sm space-y-3 rounded-xl bg-white p-5 shadow-2xl">
             <h4 className="text-base font-bold">{editingCategory ? `Ubah Kategori ${editingCategory.code}` : 'Kategori Baru'}</h4>
             <label className="block text-sm">Nama Kategori<input required autoFocus value={categoryForm.name} onChange={e => setCategoryForm({ ...categoryForm, name: e.target.value })} className="mt-1 h-9 w-full rounded border px-3" /></label>
-            <label className="block text-sm">Urutan<input type="text" inputMode="numeric" maxLength={4} value={categoryOrder} disabled={categoryOrderMode !== 'manual'} onChange={e => setCategoryOrder(e.target.value.replace(/\D/g, ''))} placeholder={categoryOrderMode === 'manual' ? 'Paling bawah' : 'Otomatis'} className="mt-1 h-9 w-24 rounded border px-3 disabled:bg-slate-100 disabled:text-slate-500" />
-              {categoryOrderMode !== 'manual' && <span className="mt-1 block text-xs text-slate-500">Pilih “Urutan manual” untuk mengubah nomor.</span>}</label>
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={categoryForm.isActive} onChange={e => setCategoryForm({ ...categoryForm, isActive: e.target.checked })} />Aktif</label>
             <div className="flex items-center gap-2 pt-1">
               {editingCategory && hasPermission('item:delete') && <button type="button" onClick={() => void removeCategory(editingCategory)} className="flex items-center gap-1 rounded border border-red-300 px-3 py-2 text-red-600"><Trash2 className="h-4 w-4" />Hapus</button>}
