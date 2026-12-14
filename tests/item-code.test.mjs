@@ -32,7 +32,8 @@ test('form barang baru menampilkan pilihan merek untuk kode', () => {
   const receipt = source('src/pages/GoodsReceiptEntry.tsx');
   assert.match(page, /brandField=\{hasOwnVehicleBrands[\s\S]*?htmlFor="item-vehicle-brand">Merek Kendaraan/);
   assert.match(page, /<VehicleBrandPicker /);
-  assert.match(page, /onClick=\{\(\) => setShowCategoryList\(true\)\} title="Kelola kategori barang"/);
+  assert.match(page, /onClick=\{\(\) => openCategoryModal\(\)\} title="Kategori Baru" aria-label="Tambah kategori barang"/);
+  assert.match(page, /onClick=\{\(\)=>openBrandEditor\(\)\} title="Merek Baru" aria-label="Tambah merek barang"/);
   assert.match(page, /combineVehicleBrandIds\(pickedVehicleBrandIds, fitmentVehicleBrandIds, !editingItem\)/);
   assert.match(receipt, /htmlFor="quick-item-code-brand">Merek untuk Kode/);
   assert.match(receipt, /withCodeBrandFirst\(\[\.\.\.new Set\(effectiveCompatibilities\.map\(row=>row\.brandId\)\)\],quickCodeBrand\?\.id\|\|''\)/);
