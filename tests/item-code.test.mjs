@@ -30,7 +30,7 @@ test('merek untuk kode diletakkan pertama tanpa duplikat', () => {
 test('form barang baru menampilkan pilihan merek untuk kode', () => {
   const page = source('src/pages/ItemsAndServices.tsx');
   const receipt = source('src/pages/GoodsReceiptEntry.tsx');
-  assert.match(page, /htmlFor="item-vehicle-brand">Merek Kendaraan/);
+  assert.match(page, /brandField=\{hasOwnVehicleBrands[\s\S]*?htmlFor="item-vehicle-brand">Merek Kendaraan/);
   assert.match(page, /<VehicleBrandPicker /);
   assert.match(page, /onClick=\{\(\) => setShowCategoryList\(true\)\} title="Kelola kategori barang"/);
   assert.match(page, /combineVehicleBrandIds\(pickedVehicleBrandIds, fitmentVehicleBrandIds, !editingItem\)/);

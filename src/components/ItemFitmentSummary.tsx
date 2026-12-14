@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { Item, ItemSubstitute, ItemVehicleCompatibility } from '../types';
 import { groupTwinRows, isUniversalCompatibility, type VehicleCatalogBrandOption } from '../lib/vehicleCompatibilityEditing';
 import { vehicleCompatibilityDetails } from './VehicleCompatibilityPicker';
@@ -10,6 +11,8 @@ type Props = {
   vehicles: ItemVehicleCompatibility[];
   onEditSubstitutes: () => void;
   onEditVehicles: () => void;
+  /** Isian Merek Kendaraan, disatukan dalam kotak yang sama dengan daftar kendaraan. */
+  brandField?: ReactNode;
 };
 
 const fitLabels: Record<ItemSubstitute['fitType'], [string, string]> = {
@@ -22,7 +25,7 @@ const headingClass = 'mb-3 flex items-baseline justify-between gap-3 border-b bo
 const badgeClass = 'shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold';
 const listClass = 'max-h-72 divide-y divide-slate-200 overflow-y-auto rounded border border-slate-300 text-sm';
 
-export default function ItemFitmentSummary({ items, catalog, substitutes, vehicles, onEditSubstitutes, onEditVehicles }: Props) {
+export default function ItemFitmentSummary({ items, catalog, substitutes, vehicles, onEditSubstitutes, onEditVehicles, brandField }: Props) {
   const itemById = new Map(items.map(item => [item.id, item]));
   const fitting = vehicles.filter(row => row.fitmentStatus !== 'Rejected');
   const groups = groupTwinRows(fitting, catalog);
@@ -49,7 +52,9 @@ export default function ItemFitmentSummary({ items, catalog, substitutes, vehicl
     </div>}
     <div>
       <div className={headingClass}><h4 className="text-lg font-medium text-blue-600">Kendaraan yang Cocok</h4>{editButton(onEditVehicles, 'Kelola kendaraan yang cocok')}</div>
-      {groups.length ? <ul className={listClass}>{groups.map(group => {
+      <div className={brandField ? 'rounded border border-slate-300' : undefined}>
+      {brandField && <div className="rounded-t border-b border-slate-200 bg-slate-50 p-3">{brandField}</div>}
+      {groups.length ? <ul className={brandField ? 'max-h-72 divide-y divide-slate-200 overflow-y-auto text-sm' : listClass}>{groups.map(group => {
         const row = fitting[group[0]];
         const name = isUniversalCompatibility(row) ? 'Semua mobil' : group.map(i => `${fitting[i].brandName || 'Semua merek'} ${fitting[i].modelName || 'Semua model'}`).join(' / ');
         const details = vehicleCompatibilityDetails(row);
@@ -58,7 +63,8 @@ export default function ItemFitmentSummary({ items, catalog, substitutes, vehicl
           <p className="min-w-0"><b className="font-semibold text-slate-800">{name}</b>{details && <span className="text-slate-600"> · {details}</span>}</p>
           <span className={`${badgeClass} ${verified ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800'}`}>{verified ? 'Terverifikasi' : 'Perlu Verifikasi'}</span>
         </li>;
-      })}</ul> : emptyAction(onEditVehicles, 'Belum ada data kendaraan.', '+ Tambah kendaraan')}
+      })}</ul> : <div className={brandField ? 'px-3 py-2' : undefined}>{emptyAction(onEditVehicles, 'Belum ada data kendaraan.', '+ Tambah kendaraan')}</div>}
+      </div>
     </div>
   </>;
 }

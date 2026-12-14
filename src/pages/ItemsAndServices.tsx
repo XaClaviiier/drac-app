@@ -1677,11 +1677,11 @@ export default function ItemsAndServices() {
                     </div>
                   </section>
                   <section>
-                    {hasOwnVehicleBrands && <div className="mb-6">
-                      <h4 className="mb-3 border-b border-slate-300 pb-2 text-lg font-medium text-blue-600"><label htmlFor="item-vehicle-brand">Merek Kendaraan</label></h4>
-                      <VehicleBrandPicker brands={vehicleBrands} orderedIds={listedVehicleBrandIds.length ? listedVehicleBrandIds : codeVehicleBrand ? [codeVehicleBrand.id] : []} pickedIds={pickedVehicleBrandIds} onChange={setPickedVehicleBrandIds} marksCodeBrand={!editingItem} />
-                    </div>}
                     <ItemFitmentSummary items={data.items} catalog={vehicleCatalog} substitutes={itemForm.type === 'Jasa' || itemForm.type === 'Group' ? null : itemForm.substitutes} vehicles={itemForm.vehicleCompatibilities}
+                      brandField={hasOwnVehicleBrands ? <>
+                        <label htmlFor="item-vehicle-brand">Merek Kendaraan</label>
+                        <div className="mt-1"><VehicleBrandPicker brands={vehicleBrands} orderedIds={listedVehicleBrandIds.length ? listedVehicleBrandIds : codeVehicleBrand ? [codeVehicleBrand.id] : []} pickedIds={pickedVehicleBrandIds} onChange={setPickedVehicleBrandIds} marksCodeBrand={!editingItem} /></div>
+                      </> : undefined}
                       onEditSubstitutes={() => setFitmentEditor({ kind: 'substitutes', draft: itemForm.substitutes })}
                       onEditVehicles={() => setFitmentEditor({ kind: 'vehicles', draft: itemForm.vehicleCompatibilities })} />
                     <div className="mt-6">
