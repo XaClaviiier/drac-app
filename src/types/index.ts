@@ -229,8 +229,7 @@ export interface ItemCategory {
   type: ItemType | 'Semua';
   description: string;
   isActive: boolean;
-  sortOrder?: number;
-  orderMode?: 'auto' | 'manual';
+  isFavorite?: boolean;
 }
 
 export interface ItemVehicleCompatibility {
