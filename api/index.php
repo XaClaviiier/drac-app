@@ -10,6 +10,7 @@ require_once 'item-usage.php';
 require_once 'inventory-revaluation.php';
 require_once 'billing-treatment.php';
 require_once 'stock-opname-journal.php';
+require_once 'team-board.php';
 // Seluruh audit operasional memakai WITA. Berkas router ini ikut deployment,
 // sedangkan config.php sengaja tidak ditimpa agar kredensial hosting tetap aman.
 try {
@@ -30,6 +31,7 @@ try {
     runVersionedApiBootstrap($pdo, 'api_support_20261116_inventory_revaluation_v1', 'ensureInventoryRevaluationSchema');
     runVersionedApiBootstrap($pdo, 'api_support_20261117_billing_treatment_v1', 'ensureBillingTreatmentSchema');
     runVersionedApiBootstrap($pdo, 'api_support_20261124_report_permissions_v1', 'grantInitialReportPermissions');
+    runVersionedApiBootstrap($pdo, 'api_support_20261215_team_board_v1', 'ensureTeamBoardSchema');
     runVersionedApiBootstrap($pdo, 'api_support_20261129_work_order_notes_v1', static function(PDO $pdo): void {
         $pdo->exec("CREATE TABLE IF NOT EXISTS work_order_notes (
             id VARCHAR(64) NOT NULL PRIMARY KEY,
@@ -230,6 +232,10 @@ if ($requestUser && $resource === 'transaction-backup' && empty($requestUser['is
             break;
 
         // ----- BRANCHES -----
+        case 'team-board':
+            require 'endpoints/team-board.php';
+            break;
+
         case 'branches':
             require 'endpoints/branches.php';
             break;

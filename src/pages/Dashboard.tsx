@@ -7,6 +7,9 @@ import { useMinuteClock } from '../hooks/useMinuteClock';
 import { buildWorkOrderAttentionItems, countWorkOrderAttentionByKind } from '../lib/workOrderAttention';
 import { buildDashboardMetrics, dashboardDays, getDashboardRange, getDashboardComparisonRange, isDashboardRangeValid, type DashboardPeriod, type DashboardComparison, type DashboardRange } from '../lib/dashboardMetrics';
 import type { BranchMonthlyTargets } from '../lib/branchPerformance';
+import TeamBoard from '../components/TeamBoard';
+import TechnicianDashboard from '../components/TechnicianDashboard';
+import { isTechnicianRole } from '../lib/teamBoard';
 import { SummaryCard, ActionCard, SectionTitle, SalesChart, BranchTable, Unavailable, SalesChange, money, compact, shortDate, rangeLabel, panelClass } from '../components/DashboardPanels';
 
 type Payment = { id: string; date: string; amount: number; paymentMethod: string; branchId: string };
@@ -21,6 +24,13 @@ const periods: Array<{ value: DashboardPeriod; label: string }> = [
 const fieldClass = 'h-10 min-w-0 rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-700 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100';
 
 export default function Dashboard() {
+  const { data, currentUser } = useApp();
+  const role = data.roles.find(row => row.id === currentUser?.roleId);
+  const technician = !currentUser?.isOwner && isTechnicianRole(role?.code, role?.name || currentUser?.roleName);
+  return technician ? <TechnicianDashboard /> : <ManagementDashboard />;
+}
+
+function ManagementDashboard() {
   const { data, currentUser, currentBranchId, setCurrentBranchId, hasPermission, hasLoadedData, isLoading, dataLoadError, dataUpdatedAt, refreshData } = useApp();
   const clock = useMinuteClock();
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Makassar', year: 'numeric', month: '2-digit', day: '2-digit' }).format(clock);
@@ -151,6 +161,7 @@ export default function Dashboard() {
         {canViewFinancial && <ActionCard label="Tunai belum disetor" value={dataReady && unsubmitted !== null ? compact(unsubmitted) : financeLoading ? 'Memuat…' : unavailable} note="Saldo saat ini · semua periode" warning={dataReady && unsubmitted !== null && unsubmitted > 0} available={dataReady && unsubmitted !== null} to="/branch-deposits" />}
       </div>
     </section>
+    <TeamBoard branchId={currentBranchId} />
     {canViewBranchPerformance && <section className={panelClass} id="dashboard-branches">
       <div className="p-4 sm:p-5"><SectionTitle title={currentBranchId === 'ALL' ? 'Performa cabang' : `Performa ${branchName}`} subtitle={`Realisasi berdasarkan tanggal faktur · ${rangeLabel(range)}`} aside={<span className="text-xs font-medium text-slate-500">{metrics.rows.length} cabang</span>} /></div>
       {!invoicesReady ? <Unavailable loading={pending} /> : <>
