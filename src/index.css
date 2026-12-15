@@ -63,6 +63,9 @@ body {
   --app-table-head: #637c93;
   --app-row-alt: #f5f5f5;
   --app-dialog-header: #0d3264;
+  --app-dash-bg: #031a35;
+  --app-dash-surface: #0b294a;
+  --app-dash-nav: #092542;
 }
 
 /* Lebar navigasi desktop dikendalikan dari satu token global agar sidebar,
