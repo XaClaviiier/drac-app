@@ -1,4 +1,5 @@
-import { History, Pencil } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+import { ChevronDown, History, Pencil } from 'lucide-react';
 import type { Item, ItemVehicleCompatibility } from '../types';
 import { groupTwinRows, isUniversalCompatibility, type VehicleCatalogBrandOption } from '../lib/vehicleCompatibilityEditing';
 import { vehicleCompatibilityDetails } from './VehicleCompatibilityPicker';
@@ -22,6 +23,18 @@ const Field = ({ label, value, end }: { label: string; value: string; end?: bool
     <dd className="mt-0.5 break-words text-sm font-medium text-slate-900">{value}</dd>
   </div>
 );
+
+/** Bagian yang bisa dilipat: judul + ringkasan di kiri, panah di kanan. */
+function Fold({ title, summary, defaultOpen, children }: { title: string; summary?: string; defaultOpen: boolean; children: ReactNode }) {
+  const [open, setOpen] = useState(defaultOpen);
+  return <section className="bg-white">
+    <button type="button" aria-expanded={open} onClick={() => setOpen(value => !value)} className="flex min-h-[48px] w-full items-center justify-between gap-3 px-4 text-left">
+      <span className="min-w-0"><span className="text-sm font-semibold text-slate-900">{title}</span>{summary && <span className="ml-2 text-xs text-slate-500">{summary}</span>}</span>
+      <ChevronDown className={`h-5 w-5 shrink-0 text-slate-500 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
+    </button>
+    {open && <div className="px-4 pb-4">{children}</div>}
+  </section>;
+}
 
 /** HP: rincian barang baca saja; form baru terbuka lewat tombol Ubah. */
 export default function ItemInfoPhone({ item, brandName, warehouses, vehicles, catalog, onEdit, onHistory }: Props) {
@@ -47,18 +60,16 @@ export default function ItemInfoPhone({ item, brandName, warehouses, vehicles, c
         {stocked && available !== total && <p className="mt-2 text-right text-xs text-slate-600">Dapat dijual {available} {item.unit}</p>}
       </section>
 
-      {stocked && <section className="bg-white p-4">
-        <h4 className="mb-2 text-sm font-semibold text-slate-900">Stok per Gudang</h4>
+      {stocked && <Fold title="Stok per Gudang" summary={warehouses.length ? `${warehouses.length} gudang` : undefined} defaultOpen>
         {warehouses.length ? <ul className="divide-y divide-slate-100 text-sm">
           {warehouses.map(row => <li key={row.warehouse.id} className="flex justify-between gap-3 py-2">
             <span className="min-w-0 break-words text-slate-700">{row.warehouse.name}</span>
             <span className={`shrink-0 font-medium tabular-nums ${row.quantity < 0 ? 'text-red-600' : 'text-slate-900'}`}>{row.quantity} {item.unit}</span>
           </li>)}
         </ul> : <p className="text-sm text-slate-500">Belum ada gudang aktif.</p>}
-      </section>}
+      </Fold>}
 
-      {stocked && <section className="bg-white p-4">
-        <h4 className="mb-2 text-sm font-semibold text-slate-900">Mobil yang Memakai</h4>
+      {stocked && <Fold title="Mobil yang Memakai" summary={groups.length ? `${groups.length} mobil` : undefined} defaultOpen={false}>
         {groups.length ? <ul className="divide-y divide-slate-100 text-sm">
           {groups.map(group => {
             const row = fitting[group[0]];
@@ -67,7 +78,7 @@ export default function ItemInfoPhone({ item, brandName, warehouses, vehicles, c
             return <li key={group[0]} className="py-2"><p className="break-words font-medium text-slate-900">{name}</p>{details && <p className="text-xs text-slate-600">{details}</p>}{row.fitmentStatus !== 'Verified' && <p className="text-xs text-amber-700">Perlu verifikasi</p>}</li>;
           })}
         </ul> : <p className="text-sm text-slate-500">Belum ada data mobil.</p>}
-      </section>}
+      </Fold>}
 
       <div className="fixed inset-x-3 bottom-[calc(76px+env(safe-area-inset-bottom))] z-30 mx-auto flex max-w-md gap-2 rounded-lg border border-slate-300 bg-white p-2 shadow-lg">
         <button type="button" onClick={onHistory} className="flex h-11 flex-1 items-center justify-center gap-2 rounded border border-slate-300 bg-white text-sm font-semibold text-slate-700">
