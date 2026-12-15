@@ -6,6 +6,8 @@ import { vehicleCompatibilityDetails } from './VehicleCompatibilityPicker';
 
 type WarehouseRow = { warehouse: { id: string; name: string }; quantity: number; available: number };
 
+const numberFormat = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 3 });
+
 type Props = {
   item: Item;
   brandName?: string;
@@ -40,6 +42,10 @@ function Fold({ title, summary, defaultOpen, children }: { title: string; summar
 export default function ItemInfoPhone({ item, brandName, warehouses, vehicles, catalog, onEdit, onHistory }: Props) {
   const fitting = vehicles.filter(row => row.fitmentStatus !== 'Rejected');
   const groups = groupTwinRows(fitting, catalog);
+  const [showEmptyWarehouses, setShowEmptyWarehouses] = useState(false);
+  const filledWarehouses = warehouses.filter(row => row.quantity !== 0);
+  const emptyWarehouses = warehouses.filter(row => row.quantity === 0);
+  const shownWarehouses = showEmptyWarehouses || !filledWarehouses.length ? warehouses : filledWarehouses;
   const stocked = item.type !== 'Jasa' && item.type !== 'Group';
   const total = warehouses.reduce((sum, row) => sum + row.quantity, 0);
   const available = warehouses.reduce((sum, row) => sum + row.available, 0);
@@ -60,13 +66,25 @@ export default function ItemInfoPhone({ item, brandName, warehouses, vehicles, c
         {stocked && available !== total && <p className="mt-2 text-right text-xs text-slate-600">Dapat dijual {available} {item.unit}</p>}
       </section>
 
-      {stocked && <Fold title="Stok per Gudang" summary={warehouses.length ? `${warehouses.length} gudang` : undefined} defaultOpen>
-        {warehouses.length ? <ul className="divide-y divide-slate-100 text-sm">
-          {warehouses.map(row => <li key={row.warehouse.id} className="flex justify-between gap-3 py-2">
-            <span className="min-w-0 break-words text-slate-700">{row.warehouse.name}</span>
-            <span className={`shrink-0 font-medium tabular-nums ${row.quantity < 0 ? 'text-red-600' : 'text-slate-900'}`}>{row.quantity} {item.unit}</span>
-          </li>)}
-        </ul> : <p className="text-sm text-slate-500">Belum ada gudang aktif.</p>}
+      {stocked && <Fold title="Stok per Gudang" summary={warehouses.length ? `${filledWarehouses.length} dari ${warehouses.length} gudang berisi` : undefined} defaultOpen>
+        {warehouses.length ? <>
+          <ul className="divide-y divide-slate-100 text-sm">
+            {shownWarehouses.map(row => {
+              const reserved = row.quantity - row.available;
+              return <li key={row.warehouse.id} className="flex justify-between gap-3 py-2">
+                <span className="min-w-0 break-words text-slate-700">{row.warehouse.name}</span>
+                <span className="shrink-0 text-right">
+                  <span className={`block font-medium tabular-nums ${row.quantity < 0 ? 'text-red-600' : row.quantity === 0 ? 'text-slate-400' : 'text-slate-900'}`}>{numberFormat.format(row.quantity)} {item.unit}</span>
+                  {reserved > 0 && <span className="block text-xs text-slate-500">Dapat dijual {numberFormat.format(row.available)}</span>}
+                </span>
+              </li>;
+            })}
+          </ul>
+          {filledWarehouses.length > 0 && emptyWarehouses.length > 0 && <button type="button" onClick={() => setShowEmptyWarehouses(value => !value)} className="mt-1 flex min-h-[44px] w-full items-center text-sm font-semibold text-blue-700">
+            {showEmptyWarehouses ? 'Sembunyikan gudang kosong' : `+${emptyWarehouses.length} gudang kosong`}
+          </button>}
+          <div className="mt-1 flex justify-between gap-3 border-t border-slate-200 pt-2 text-sm font-semibold text-slate-900"><span>Total</span><span className="tabular-nums">{numberFormat.format(total)} {item.unit}</span></div>
+        </> : <p className="text-sm text-slate-500">Belum ada gudang aktif.</p>}
       </Fold>}
 
       {stocked && <Fold title="Mobil yang Memakai" summary={groups.length ? `${groups.length} mobil` : undefined} defaultOpen={false}>
