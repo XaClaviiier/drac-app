@@ -34,9 +34,16 @@ test('menu Persediaan berisi transaksi dan master; laporan berada di Daftar Lapo
   for (const label of ['Penerimaan Barang', 'Transfer Antar Gudang', 'Penyesuaian Stok', 'Stok Opname', 'Order Barang']) {
     assert.match(inventory, new RegExp(`label: "${label}"[\\s\\S]*?tone: "green"`), label);
   }
-  for (const label of ['Barang & Jasa', 'Gudang', 'Kategori Barang', 'Merek Barang']) {
-    assert.match(inventory, new RegExp(`label: "${label}"[\\s\\S]*?tone: "blue"`), label);
+  assert.match(inventory, /label: "Barang & Jasa"[\s\S]*?tone: "blue"/);
+  // Menu dipangkas: master dibuka dari Barang & Jasa dan Pengaturan, analisa dari Daftar Laporan.
+  for (const label of ['Gudang', 'Kategori Barang', 'Merek Barang', 'Stok Kurang / Perlu Dipesan', 'Mutasi Barang']) {
+    assert.ok(!inventory.includes(`label: "${label}"`), label);
   }
+  for (const label of ['Stok Kurang / Perlu Dipesan', 'Mutasi Barang']) {
+    assert.ok(reports.includes(`label: '${label}'`), label);
+  }
+  assert.match(layout, /label: "Gudang",\s*path: "\/warehouses",\s*icon: Warehouse,\s*perm: "item:view"/);
+  assert.match(layout, /perms: \["report:inventory", "report:stock_movements"\]/);
   for (const label of ['Stok per Gudang', 'Kartu Stok', 'Stok Kosong / Minus']) {
     assert.ok(!inventory.includes(`label: "${label}"`), label);
     assert.ok(reports.includes(`label: '${label}'`), label);
@@ -46,7 +53,7 @@ test('menu Persediaan berisi transaksi dan master; laporan berada di Daftar Lapo
 
 test('ikon Persediaan profesional tetap mengikuti route dan permission yang ada', () => {
   const inventory = sectionBetween(layout, 'id: "inventory"', 'id: "reports"');
-  for (const icon of ['PackagePlus', 'PackageMinus', 'SlidersHorizontal', 'ArrowLeftRight', 'ClipboardCheck', 'FilePlus2', 'PackageSearch', 'Tags', 'BadgeCheck']) {
+  for (const icon of ['PackagePlus', 'PackageMinus', 'SlidersHorizontal', 'ArrowLeftRight', 'ClipboardCheck', 'FilePlus2', 'PackageSearch']) {
     assert.match(layout, new RegExp(`\\b${icon}\\b`), icon);
   }
   const routesAndPermissions = [
@@ -55,9 +62,6 @@ test('ikon Persediaan profesional tetap mengikuti route dan permission yang ada'
     ['Penyesuaian Stok', '/opening-stock', 'item:edit'],
     ['Stok Opname', '/reports/stock-count-sheet', 'stock_opname:view'],
     ['Barang & Jasa', '/items', 'item:view'],
-    ['Gudang', '/warehouses', 'item:view'],
-    ['Kategori Barang', '/items?master=item-categories', 'item:view'],
-    ['Merek Barang', '/items?master=item-brands', 'item:view'],
   ];
   for (const [label, path, permission] of routesAndPermissions) {
     const escapedPath = path.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

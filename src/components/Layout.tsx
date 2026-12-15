@@ -47,11 +47,9 @@ import {
   PackagePlus,
   PackageMinus,
   SlidersHorizontal,
-  BadgeCheck,
   ClipboardCheck,
   FilePlus2,
   PackageSearch,
-  Tags,
   ChartNoAxesColumnIncreasing,
   ClipboardPenLine,
   BookUser,
@@ -353,6 +351,13 @@ const desktopGroups = [
         tone: "orange",
       },
       {
+        label: "Gudang",
+        path: "/warehouses",
+        icon: Warehouse,
+        perm: "item:view",
+        tone: "blue",
+      },
+      {
         label: "Pengguna",
         path: "/users",
         icon: Users,
@@ -534,6 +539,7 @@ const desktopGroups = [
     label: "Persediaan",
     icon: Boxes,
     items: [
+      { label: "Order Barang", path: "/requests", icon: FilePlus2, perm: "request:view", tone: "green" },
       {
         label: "Penerimaan Barang",
         path: "/receipts",
@@ -555,6 +561,7 @@ const desktopGroups = [
         perm: "item_usage:view",
         tone: "green",
       },
+      { label: "Stok Opname", path: "/reports/stock-count-sheet", icon: ClipboardCheck, perm: "stock_opname:view", tone: "green" },
       {
         label: "Penyesuaian Stok",
         path: "/opening-stock",
@@ -563,35 +570,10 @@ const desktopGroups = [
         perms: ["stock_adjustment:hpp"],
         tone: "green",
       },
-      { label: "Stok Opname", path: "/reports/stock-count-sheet", icon: ClipboardCheck, perm: "stock_opname:view", tone: "green" },
-      { label: "Stok Kurang / Perlu Dipesan", path: "/reports/stock-reorder", icon: ShoppingCart, perm: "report:inventory", perms: ["report:view", "request:create"], tone: "green" },
-      { label: "Mutasi Barang", path: "/reports/stock-movements", icon: ArrowLeftRight, perm: "report:stock_movements", tone: "green" },
-      { label: "Order Barang", path: "/requests", icon: FilePlus2, perm: "request:view", tone: "green" },
       {
         label: "Barang & Jasa",
         path: "/items",
         icon: PackageSearch,
-        perm: "item:view",
-        tone: "blue",
-      },
-      {
-        label: "Gudang",
-        path: "/warehouses",
-        icon: Warehouse,
-        perm: "item:view",
-        tone: "blue",
-      },
-      {
-        label: "Kategori Barang",
-        path: "/items?master=item-categories",
-        icon: Tags,
-        perm: "item:view",
-        tone: "blue",
-      },
-      {
-        label: "Merek Barang",
-        path: "/items?master=item-brands",
-        icon: BadgeCheck,
         perm: "item:view",
         tone: "blue",
       },
@@ -607,6 +589,8 @@ const desktopGroups = [
         path: "/reports",
         icon: BarChart3,
         perm: "report:view",
+        // Stok Kurang dan Mutasi Barang hanya bisa dibuka dari halaman ini.
+        perms: ["report:inventory", "report:stock_movements"],
         tone: "blue",
       },
       {

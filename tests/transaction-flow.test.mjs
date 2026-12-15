@@ -640,12 +640,10 @@ test('daftar Barang dan Jasa mengikuti filter dan tabel persediaan', () => {
 });
 
 test('Master Merek Barang tersedia dari menu Barang dan Jasa serta menerima kode otomatis', () => {
-  const layout = source('src/components/Layout.tsx');
   const items = source('src/pages/ItemsAndServices.tsx');
   const endpoint = source('api/endpoints/item-brands.php');
   const saveBrand = items.match(/const saveItemBrand=async[\s\S]*?const removeItemBrand=/)?.[0] || '';
 
-  assert.match(layout, /label: "Merek Barang",\s*path: "\/items\?master=item-brands"/);
   assert.match(items, /searchParams\.get\('master'\) !== 'item-brands'/);
   assert.match(items, /data-item-brand-master-trigger/);
   assert.match(items, /data-item-brand-master-modal/);
