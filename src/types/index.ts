@@ -447,6 +447,7 @@ export type Permission =
   | 'report:view' | 'report:workorders' | 'report:sales' | 'report:purchases'
   | 'report:inventory' | 'report:stock_card' | 'report:stock_movements' | 'report:stock_opname'
   | 'report:financial' | 'report:performance' | 'report:audit'
+  | 'cash:deposit'
   | 'all_branches';
 
 export interface Role {

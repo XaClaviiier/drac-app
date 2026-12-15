@@ -51,6 +51,7 @@ function ManagementDashboard() {
   const canViewFinancial = privileged || hasPermission('report:view');
   const canUseInvoiceData = privileged || hasPermission('invoice:view') || hasPermission('payment:view');
   const canViewPayments = hasPermission('payment:view');
+  const canSeeCashDue = canViewFinancial || hasPermission('cash:deposit');
   const canViewWorkOrders = hasPermission('wo:view');
   const canViewBranchPerformance = canViewFinancial && canUseInvoiceData;
   const dataReady = hasLoadedData && Boolean(dataUpdatedAt) && !dataLoadError;
@@ -60,7 +61,14 @@ function ManagementDashboard() {
 
   const loadFinance = useCallback(async () => {
     const id = ++requestId.current;
-    if (!canViewFinancial) { setFinance(emptyFinance); setFinanceLoading(false); return; }
+    if (!canViewFinancial) {
+      // Kasir hanya mengambil tunai belum disetor, tanpa data keuangan lain.
+      const deposits = canSeeCashDue ? await api.get('branch-deposits') : null;
+      if (id !== requestId.current) return;
+      setFinance({ ...emptyFinance, deposits: deposits?.success && Array.isArray(deposits.data?.summary) ? deposits.data.summary : null });
+      setFinanceLoading(false);
+      return;
+    }
     setFinanceLoading(true);
     const [payments, accounts, deposits, targets] = await Promise.all([
       canViewPayments ? api.get('customer-payments') : Promise.resolve(null),
@@ -78,7 +86,7 @@ function ManagementDashboard() {
       errors: [canViewPayments && !validPayments ? 'pembayaran pelanggan' : '', !validAccounts ? 'saldo rekening' : '', !validDeposits ? 'setoran cabang' : '', canUseInvoiceData && !validTargets ? 'target cabang' : ''].filter(Boolean),
     });
     setFinanceLoading(false);
-  }, [currentUser?.id, canViewFinancial, canViewPayments, canUseInvoiceData]);
+  }, [currentUser?.id, canViewFinancial, canViewPayments, canUseInvoiceData, canSeeCashDue]);
   useEffect(() => { void loadFinance(); return () => { requestId.current += 1; }; }, [loadFinance]);
   useEffect(() => { setDraft({ from: range.from, to: range.to }); }, [range.from, range.to]);
 
@@ -158,7 +166,7 @@ function ManagementDashboard() {
           {canUseInvoiceData && <ActionCard label="Selesai belum faktur" value={invoicesReady ? `${attentionCounts.invoice} WO` : unavailable} note="Perlu penyelesaian penagihan" warning={invoicesReady && attentionCounts.invoice > 0} available={invoicesReady} to={link('/workorders', { attentionKind: 'invoice' }, false)} />}
         </>}
         {canViewBranchPerformance && <ActionCard label="Belum lunas >7 hari" value={invoicesReady ? `${agedInvoices.length} faktur` : unavailable} note={invoicesReady ? money(agedBalance) : 'Saldo saat ini'} warning={invoicesReady && agedInvoices.length > 0} available={invoicesReady} to={hasPermission('invoice:view') ? link('/invoices', { to: today, status: 'Belum Lunas', minAge: '8' }, false) : undefined} />}
-        {canViewFinancial && <ActionCard label="Tunai belum disetor" value={dataReady && unsubmitted !== null ? compact(unsubmitted) : financeLoading ? 'Memuat…' : unavailable} note="Saldo saat ini · semua periode" warning={dataReady && unsubmitted !== null && unsubmitted > 0} available={dataReady && unsubmitted !== null} to="/branch-deposits" />}
+        {canSeeCashDue && <ActionCard label="Tunai belum disetor" value={dataReady && unsubmitted !== null ? compact(unsubmitted) : financeLoading ? 'Memuat…' : unavailable} note="Saldo saat ini · semua periode" warning={dataReady && unsubmitted !== null && unsubmitted > 0} available={dataReady && unsubmitted !== null} to="/branch-deposits" />}
       </div>
     </section>
     <TeamBoard branchId={currentBranchId} />

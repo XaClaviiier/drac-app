@@ -164,6 +164,13 @@ run('opening balance and manual journals reconcile account, report and general l
   assert.equal(f.api('branch-deposits','PUT',{status:'Terverifikasi'},{id:sent.data.id}).success,false);
 });
 
+run('cashier without report access sees only own branch cash and destination names',t=>{
+  const f=fixture(t);f.journal([['LC',500,0],['EQ',0,500]]);
+  const r=f.api('branch-deposits','GET',{}, {restricted:true});assert.equal(r.success,true,JSON.stringify(r));
+  assert.deepEqual(r.data.summary.map(x=>x.accountId),['CASH']);assert.equal(r.data.summary[0].unsubmitted,500);
+  assert.deepEqual(r.data.destinations,[{id:'BANK',name:'Bank Pusat',branchId:null}]);
+});
+
 run('rejected deposit releases reserved cash without a journal or report movement',t=>{
   const f=fixture(t);f.journal([['LC',500,0],['EQ',0,500]]);
   const sent=f.api('branch-deposits','POST',{branchId:'B1',sourceAccountId:'CASH',destinationAccountId:'BANK',amount:200,date:f.today});assert.equal(sent.success,true);

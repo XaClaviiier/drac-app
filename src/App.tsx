@@ -103,7 +103,7 @@ function AppRoutes() {
         <Route path="vehicles" element={protectedPage('vehicle:view', <VehicleRegister />)} />
         <Route path="invoices" element={protectedPage('invoice:view', <SalesInvoice />)} />
         <Route path="customer-payments" element={protectedPage('payment:view', <CustomerPayments />)} />
-        <Route path="branch-deposits" element={protectedAnyPage(['report:view', 'report:financial'], <BranchDeposits />)} />
+        <Route path="branch-deposits" element={protectedAnyPage(['report:view', 'report:financial', 'cash:deposit'], <BranchDeposits />)} />
         <Route path="cash-accounts" element={protectedAnyPage(['report:view', 'report:financial'], <CashAccounts mode="cash" />)} />
         <Route path="bank-accounts" element={protectedAnyPage(['report:view', 'report:financial'], <CashAccounts mode="bank" />)} />
         <Route path="chart-of-accounts" element={protectedPage('settings:view', <ChartOfAccounts />)} />

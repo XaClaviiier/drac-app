@@ -26,7 +26,7 @@ type Deposit = {
   status: string;
   createdByName?: string;
 };
-type Account = { id: string; name: string; accountType: string; branchId?: string | null; isActive?: boolean; postingEnabled?: boolean };
+type Account = { id: string; name: string; branchId?: string | null };
 export default function BranchDeposits() {
   const { currentUser, currentBranchId } = useApp();
   const [summary, setSummary] = useState<Summary[]>([]),
@@ -45,15 +45,12 @@ export default function BranchDeposits() {
   });
   const load = async () => {
     setLoading(true);
-    const [d, a] = await Promise.all([
-      api.get("branch-deposits"),
-      api.get("cash-accounts"),
-    ]);
+    const d = await api.get("branch-deposits");
     if (d.success) {
       setSummary(d.data?.summary || []);
       setRows(d.data?.deposits || []);
+      setAccounts(d.data?.destinations || []);
     }
-    if (a.success) setAccounts(a.data || []);
     setLoading(false);
   };
   useEffect(() => {
@@ -62,9 +59,7 @@ export default function BranchDeposits() {
   const visible = summary.filter(
     (s) => currentBranchId === "ALL" || s.branchId === currentBranchId,
   );
-  const destinationAccounts = accounts.filter(account => account.accountType === "bank"
-    && account.isActive !== false && account.postingEnabled === true
-    && (!account.branchId || account.branchId === form.branchId));
+  const destinationAccounts = accounts.filter(account => !account.branchId || account.branchId === form.branchId);
   const open = (s: Summary) => {
     setForm({
       branchId: s.branchId,
