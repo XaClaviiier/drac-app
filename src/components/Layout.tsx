@@ -258,6 +258,15 @@ const navItems = [
     color: "from-slate-500 to-slate-700",
   },
   {
+    path: "/branches",
+    group: "Umum",
+    label: "Cabang",
+    short: "Cabang",
+    icon: Building2,
+    perm: "branch:view" as const,
+    color: "from-slate-500 to-slate-700",
+  },
+  {
     path: "/help",
     group: "Umum",
     label: "Dokumentasi Online",
@@ -297,6 +306,7 @@ const pageTitles: Record<string, string> = {
   "/purchase-invoices": "Faktur Pembelian",
   "/ai": "Asisten AI",
   "/users": "Pengguna & Akses",
+  "/branches": "Cabang",
   "/settings": "Preferensi",
   "/reports": "Daftar Laporan",
   "/reports/workorders": "Laporan WO",
@@ -357,6 +367,13 @@ const desktopGroups = [
         icon: Settings,
         perm: "settings:view",
         tone: "orange",
+      },
+      {
+        label: "Cabang",
+        path: "/branches",
+        icon: Building2,
+        perm: "branch:view",
+        tone: "blue",
       },
       {
         label: "Gudang",

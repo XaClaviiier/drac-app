@@ -53,6 +53,8 @@ final class ReceiptZeroSourcePDO extends PDO {
         if(str_contains($q,'FROM information_schema.COLUMNS'))return [[1]];
         // Skema Order Barang dianggap sudah terpasang (penanda migrasi ada).
         if(str_contains($q,'app_schema_migrations'))return [[1]];
+        // Penomoran penerimaan membaca kode dokumen cabang; tanpa baris pengaturan dipakai bawaan.
+        if($q==='SELECT settings_json FROM app_settings WHERE id = 1')return [];
         if(str_starts_with($q,'SELECT ')&&str_contains($q,' FROM roles WHERE'))return [$role];
         if(str_contains($q,'FROM user_branch_access')) {
             $rows=[];foreach($p as $uid)foreach(($uid==='receiver'?['DEST']:($this->transaction?($this->input['lockedMemberships']??$this->input['memberships']??['DEST',$this->input['source']??'0']):($this->input['memberships']??['DEST',$this->input['source']??'0']))) as $bid)$rows[]=['user_id'=>$uid,'branch_id'=>$bid];return $rows;

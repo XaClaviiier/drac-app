@@ -33,7 +33,7 @@ export default function MobileDashboard({branchPerformance,canViewBranchPerforma
   ] as const;
   const more=[
     ['Kategori',FolderTree,'/categories','item:view'],['Pembayaran',Banknote,'/customer-payments','payment:view'],
-    ['Faktur Pembelian',ReceiptText,'/purchase-invoices','purchase:view'],['Pengguna & Akses',Shield,'/users','user:view'],['Pengaturan',Settings,'/settings','settings:view'],
+    ['Faktur Pembelian',ReceiptText,'/purchase-invoices','purchase:view'],['Pengguna & Akses',Shield,'/users','user:view'],['Cabang',Building2,'/branches','branch:view'],['Pengaturan',Settings,'/settings','settings:view'],
   ] as const;
   return <div className="min-h-screen bg-[#031a35] pb-24 text-white lg:hidden">
     <div className="pointer-events-none fixed inset-0 bg-[radial-gradient(circle_at_15%_8%,rgba(14,165,233,.18),transparent_35%),radial-gradient(circle_at_90%_65%,rgba(37,99,235,.15),transparent_40%)]"/>

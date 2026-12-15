@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react';
-import { Building2, Edit, Eye, KeyRound, Plus, Save, Search, Shield, Trash2, Unlock, Users, X } from 'lucide-react';
+import { Copy, Edit, Eye, KeyRound, Plus, Save, Search, Shield, Trash2, Unlock, Users, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { localDateKey } from '../lib/date';
 import { api } from '../lib/apiClient';
 import UserSessionsTab from '../components/UserSessionsTab';
-import type { User, Role, Permission, Branch } from '../types';
+import type { User, Role, Permission } from '../types';
 import useAccurateDialogs from '../hooks/useAccurateDialogs';
+import RoleEditor, { type RoleForm } from '../components/RoleEditor';
 
 type PermissionModule = {
   id: string;
@@ -38,8 +39,6 @@ const permissionModules: PermissionModule[] = [
   { id: 'settings', name: 'Pengaturan', description: 'Konfigurasi sistem', permissions: ['settings:view', 'settings:edit'] },
 ];
 
-const allPermissions: Permission[] = permissionModules.flatMap((module) => module.permissions);
-
 const permLabels: Record<string, string> = {
   'dashboard:view': 'Lihat Dashboard',
   'ai:view': 'Akses Asisten AI',
@@ -69,10 +68,10 @@ const permLabels: Record<string, string> = {
 };
 
 export default function UsersAndRoles() {
-  const { data, addUser, updateUser, deleteUser, addRole, updateRole, deleteRole, addBranch, updateBranch, deleteBranch, currentUser, hasPermission, refreshData } = useApp();
+  const { data, addUser, updateUser, deleteUser, addRole, updateRole, deleteRole, currentUser, hasPermission, refreshData } = useApp();
   const { askAccurateConfirmation, accurateDialogs } = useAccurateDialogs();
 
-  const [activeTab, setActiveTab] = useState<'users' | 'roles' | 'branches' | 'sessions'>('users');
+  const [activeTab, setActiveTab] = useState<'users' | 'roles' | 'sessions'>('users');
   const [search, setSearch] = useState('');
 
   // User modal
@@ -83,17 +82,10 @@ export default function UsersAndRoles() {
   const [passwordUser, setPasswordUser] = useState<User | null>(null);
   const [newPassword, setNewPassword] = useState('');
 
-  // Role modal
-  const [showRoleModal, setShowRoleModal] = useState(false);
+  // Editor role
   const [editingRole, setEditingRole] = useState<Role | null>(null);
-  const [roleForm, setRoleForm] = useState({ code: '', name: '', description: '', permissions: [] as Permission[], isActive: true });
-  const [selectedPermissionModule, setSelectedPermissionModule] = useState('dashboard');
-  const [permissionSearch, setPermissionSearch] = useState('');
-
-  // Branch modal
-  const [showBranchModal, setShowBranchModal] = useState(false);
-  const [editingBranch, setEditingBranch] = useState<Branch | null>(null);
-  const [branchForm, setBranchForm] = useState({ code: '', name: '', address: '', phone: '', reviewUrl: '', isActive: true });
+  const [roleDraft, setRoleDraft] = useState<RoleForm | null>(null);
+  const [roleError, setRoleError] = useState('');
 
   const filteredUsers = useMemo(() => {
     const q = search.toLowerCase();
@@ -113,33 +105,23 @@ export default function UsersAndRoles() {
       setUserForm({ username: user.username, name: user.name, email: user.email, password: '', roleId: user.roleId, branchId: user.branchId, branchIds: user.branchIds?.length ? user.branchIds : [user.branchId], isActive: user.isActive });
     } else {
       setEditingUser(null);
-      setUserForm({ username: '', name: '', email: '', password: '', roleId: data.roles[0]?.id || '', branchId: data.branches[0]?.id || '', branchIds: data.branches[0] ? [data.branches[0].id] : [], isActive: true });
+      setUserForm({ username: '', name: '', email: '', password: '', roleId: '', branchId: data.branches[0]?.id || '', branchIds: data.branches[0] ? [data.branches[0].id] : [], isActive: true });
     }
     setShowUserModal(true);
   };
 
-  const openRoleModal = (role?: Role) => {
-    setSelectedPermissionModule('dashboard');
-    setPermissionSearch('');
-    if (role) {
-      setEditingRole(role);
-      setRoleForm({ code: role.code, name: role.name, description: role.description, permissions: [...role.permissions], isActive: role.isActive });
-    } else {
-      setEditingRole(null);
-      setRoleForm({ code: '', name: '', description: '', permissions: [], isActive: true });
-    }
-    setShowRoleModal(true);
-  };
-
-  const openBranchModal = (branch?: Branch) => {
-    if (branch) {
-      setEditingBranch(branch);
-      setBranchForm({ code: branch.code, name: branch.name, address: branch.address, phone: branch.phone, reviewUrl: branch.reviewUrl || '', isActive: branch.isActive });
-    } else {
-      setEditingBranch(null);
-      setBranchForm({ code: '', name: '', address: '', phone: '', reviewUrl: '', isActive: true });
-    }
-    setShowBranchModal(true);
+  // role = ubah; source tanpa role = salin ke role baru.
+  const openRoleEditor = (role?: Role, source: Role | undefined = role) => {
+    setEditingRole(role || null);
+    setRoleError('');
+    setRoleDraft({
+      code: role?.code || '',
+      name: role?.name || (source ? `${source.name} (Salinan)` : ''),
+      description: source?.description || '',
+      permissions: source ? [...source.permissions] : [],
+      isActive: source?.isActive ?? true,
+      userIds: [],
+    });
   };
 
   const saveUser = async (e: React.FormEvent) => {
@@ -170,69 +152,24 @@ export default function UsersAndRoles() {
     }
   };
 
-  const saveRole = (e: React.FormEvent) => {
-    e.preventDefault();
-    const isAdministratorRole = roleForm.code.trim().toUpperCase() === 'ADM' || roleForm.name.trim().toLowerCase() === 'administrator';
+  const saveRole = async (form: RoleForm) => {
+    const isAdministratorRole = form.code.trim().toUpperCase() === 'ADM' || form.name.trim().toLowerCase() === 'administrator';
     const permissions = isAdministratorRole
-      ? roleForm.permissions
-      : roleForm.permissions.filter(permission => !permission.startsWith('supplier:'));
-    const payload: Role = { id: editingRole?.id || Date.now().toString(), ...roleForm, permissions };
-    if (editingRole) updateRole(editingRole.id, payload);
-    else addRole(payload);
-    setShowRoleModal(false);
-  };
-
-  const saveBranch = (e: React.FormEvent) => {
-    e.preventDefault();
-    const payload: Branch = { id: editingBranch?.id || Date.now().toString(), ...branchForm };
-    if (editingBranch) updateBranch(editingBranch.id, payload);
-    else addBranch(payload);
-    setShowBranchModal(false);
-  };
-
-  const togglePerm = (perm: Permission) => {
-    setRoleForm((prev) => ({
-      ...prev,
-      permissions: (() => {
-        const exists = prev.permissions.includes(perm);
-        const module = permissionModules.find((item) => item.permissions.includes(perm));
-        const viewPermission = module?.permissions.find((item) => item.endsWith(':view'));
-        if (exists) {
-          if (perm === viewPermission && module) {
-            return prev.permissions.filter((item) => !module.permissions.includes(item));
-          }
-          return prev.permissions.filter((item) => item !== perm);
-        }
-        const next = [...prev.permissions, perm];
-        if (viewPermission && perm !== viewPermission && !next.includes(viewPermission)) next.push(viewPermission);
-        return next;
-      })(),
-    }));
-  };
-
-  const setModulePermissions = (module: PermissionModule, enabled: boolean) => {
-    setRoleForm((prev) => ({
-      ...prev,
-      permissions: enabled
-        ? Array.from(new Set([...prev.permissions, ...module.permissions]))
-        : prev.permissions.filter((permission) => !module.permissions.includes(permission)),
-    }));
+      ? form.permissions
+      : form.permissions.filter(permission => !permission.startsWith('supplier:'));
+    const payload: Role = { id: editingRole?.id || Date.now().toString(), ...form, permissions, userIds: form.userIds.length ? form.userIds : undefined };
+    setRoleError('');
+    try {
+      if (editingRole) await updateRole(editingRole.id, payload);
+      else await addRole(payload);
+      setRoleDraft(null);
+    } catch (error) {
+      setRoleError(error instanceof Error ? error.message : 'Role gagal disimpan');
+    }
   };
 
   const canEdit = hasPermission('user:edit');
   const canDelete = hasPermission('user:delete');
-  const displayedPermissionModules = permissionModules.filter((module) => {
-    const isAdministratorRole = roleForm.code.trim().toUpperCase() === 'ADM' || roleForm.name.trim().toLowerCase() === 'administrator';
-    if (module.id === 'supplier' && !isAdministratorRole) return false;
-    const query = permissionSearch.trim().toLowerCase();
-    if (!query) return true;
-    return module.name.toLowerCase().includes(query)
-      || module.description.toLowerCase().includes(query)
-      || module.permissions.some((permission) => (permLabels[permission] || permission).toLowerCase().includes(query));
-  });
-  const activePermissionModule = displayedPermissionModules.find((module) => module.id === selectedPermissionModule)
-    || displayedPermissionModules[0]
-    || permissionModules[0];
 
   return (
     <div className="space-y-3 lg:-mt-5">
@@ -241,8 +178,7 @@ export default function UsersAndRoles() {
       <div className="flex gap-2 border-b border-gray-200">
         {[
           { key: 'users' as const, label: 'Pengguna', icon: Users },
-          { key: 'roles' as const, label: 'Grup Akses (Role)', icon: Shield },
-          { key: 'branches' as const, label: 'Cabang', icon: Building2 },
+          { key: 'roles' as const, label: 'Grup Akses', icon: Shield },
           ...(currentUser?.isOwner ? [{ key: 'sessions' as const, label: 'Sesi Pengguna', icon: KeyRound }] : []),
         ].map((tab) => {
           const Icon = tab.icon;
@@ -316,85 +252,50 @@ export default function UsersAndRoles() {
       )}
 
       {/* ========== ROLES TAB ========== */}
-      {activeTab === 'roles' && (
+      {activeTab === 'roles' && roleDraft && (
+        <RoleEditor
+          key={editingRole?.id || 'new'}
+          title={editingRole ? `Ubah Grup Akses — ${editingRole.name}` : 'Grup Akses Baru'}
+          roleId={editingRole?.id || null}
+          users={data.users}
+          canAssign={!!currentUser?.isOwner}
+          initial={roleDraft}
+          modules={permissionModules}
+          labels={permLabels}
+          saveError={roleError}
+          onSave={saveRole}
+          onCancel={() => setRoleDraft(null)}
+        />
+      )}
+      {activeTab === 'roles' && !roleDraft && (
         <>
           <div className="flex justify-end">
             {hasPermission('role:create') && (
-              <button onClick={() => openRoleModal()} className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 font-medium text-white shadow-lg shadow-blue-600/20 hover:bg-blue-700">
-                <Plus className="h-4 w-4" /> Role Baru
+              <button type="button" onClick={() => openRoleEditor()} className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 font-medium text-white hover:bg-blue-700">
+                <Plus className="h-4 w-4" /> Grup Akses Baru
               </button>
             )}
           </div>
-          <div className="grid gap-4 md:grid-cols-2">
-            {data.roles.map((role) => (
-              <div key={role.id} className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-                <div className="flex items-start justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-gradient-to-br from-orange-500 to-red-600 text-white">
-                      <Shield className="h-5 w-5" />
-                    </div>
-                    <div>
-                      <p className="font-semibold text-gray-900">{role.name}</p>
-                      <p className="font-mono text-xs text-blue-600">{role.code}</p>
-                    </div>
+          <div className="overflow-hidden rounded-xl border border-gray-200 bg-white">
+            {data.roles.map((role) => {
+              const userCount = data.users.filter(user => user.roleId === role.id).length;
+              return (
+                <div key={role.id} className="flex flex-wrap items-center gap-3 border-t border-gray-100 px-4 py-3 first:border-0">
+                  <div className="min-w-48 flex-1">
+                    <p className="font-semibold text-gray-900">{role.name} <span className="font-mono text-xs text-blue-700">{role.code}</span>{!role.isActive && <span className="ml-2 text-xs text-gray-500">Nonaktif</span>}</p>
+                    <p className="text-xs text-gray-500">{role.description || '-'}</p>
                   </div>
+                  <span className="text-sm text-gray-600">{role.permissions.length} hak akses</span>
+                  {hasPermission('user:view') && <span className="w-28 text-sm text-gray-600">{userCount} pengguna</span>}
                   <div className="flex gap-1">
-                    {hasPermission('role:edit') && <button onClick={() => openRoleModal(role)} className="rounded p-1.5 text-blue-600 hover:bg-blue-100"><Edit className="h-4 w-4" /></button>}
-                    {hasPermission('role:delete') && <button onClick={async () => { if (await askAccurateConfirmation({ title: 'Konfirmasi Penghapusan', message: `Hapus role ${role.name}?`, confirmLabel: 'Hapus', destructive: true })) deleteRole(role.id); }} className="rounded p-1.5 text-red-600 hover:bg-red-100"><Trash2 className="h-4 w-4" /></button>}
+                    {hasPermission('role:create') && <button type="button" title="Salin role" aria-label={`Salin role ${role.name}`} onClick={() => openRoleEditor(undefined, role)} className="rounded p-1.5 text-gray-600 hover:bg-gray-100"><Copy className="h-4 w-4" /></button>}
+                    {hasPermission('role:edit') && <button type="button" title="Ubah role" aria-label={`Ubah role ${role.name}`} onClick={() => openRoleEditor(role)} className="rounded p-1.5 text-blue-600 hover:bg-blue-100"><Edit className="h-4 w-4" /></button>}
+                    {hasPermission('role:delete') && <button type="button" title="Hapus role" aria-label={`Hapus role ${role.name}`} onClick={async () => { if (await askAccurateConfirmation({ title: 'Konfirmasi Penghapusan', message: `Hapus role ${role.name}?`, confirmLabel: 'Hapus', destructive: true })) await deleteRole(role.id).catch((error: Error) => window.alert(error.message)); }} className="rounded p-1.5 text-red-600 hover:bg-red-100"><Trash2 className="h-4 w-4" /></button>}
                   </div>
                 </div>
-                <p className="mt-2 text-sm text-gray-500">{role.description || '-'}</p>
-                <div className="mt-3 flex flex-wrap gap-1">
-                  {role.permissions.slice(0, 6).map((perm) => (
-                    <span key={perm} className="rounded bg-gray-100 px-2 py-0.5 text-[10px] text-gray-600">{permLabels[perm] || perm}</span>
-                  ))}
-                  {role.permissions.length > 6 && <span className="rounded bg-gray-100 px-2 py-0.5 text-[10px] text-gray-600">+{role.permissions.length - 6}</span>}
-                </div>
-              </div>
-            ))}
-          </div>
-        </>
-      )}
-
-      {/* ========== BRANCHES TAB ========== */}
-      {activeTab === 'branches' && (
-        <>
-          <div className="flex justify-end">
-            {hasPermission('branch:create') && (
-              <button onClick={() => openBranchModal()} className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 font-medium text-white shadow-lg shadow-blue-600/20 hover:bg-blue-700">
-                <Plus className="h-4 w-4" /> Cabang Baru
-              </button>
-            )}
-          </div>
-          <div className="grid gap-4 md:grid-cols-3">
-            {data.branches.map((branch) => (
-              <div key={branch.id} className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-                <div className="flex items-start justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-gradient-to-br from-green-500 to-emerald-600 text-white">
-                      <Building2 className="h-5 w-5" />
-                    </div>
-                    <div>
-                      <p className="font-semibold text-gray-900">{branch.name}</p>
-                      <p className="font-mono text-xs text-blue-600">{branch.code}</p>
-                    </div>
-                  </div>
-                  <div className="flex gap-1">
-                    {hasPermission('branch:edit') && <button onClick={() => openBranchModal(branch)} className="rounded p-1.5 text-blue-600 hover:bg-blue-100"><Edit className="h-4 w-4" /></button>}
-                    {hasPermission('branch:delete') && <button onClick={async () => { if (await askAccurateConfirmation({ title: 'Konfirmasi Penghapusan', message: `Hapus cabang ${branch.name}?`, confirmLabel: 'Hapus', destructive: true })) deleteBranch(branch.id); }} className="rounded p-1.5 text-red-600 hover:bg-red-100"><Trash2 className="h-4 w-4" /></button>}
-                  </div>
-                </div>
-                <div className="mt-3 space-y-1 text-sm text-gray-600">
-                  <p><span className="text-gray-400">Alamat:</span> {branch.address}</p>
-                  <p><span className="text-gray-400">Telepon:</span> {branch.phone}</p>
-                </div>
-                <div className="mt-3">
-                  <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${branch.isActive ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-600'}`}>
-                    {branch.isActive ? 'Aktif' : 'Nonaktif'}
-                  </span>
-                </div>
-              </div>
-            ))}
+              );
+            })}
+            {!data.roles.length && <p className="p-6 text-center text-sm text-gray-500">Belum ada role.</p>}
           </div>
         </>
       )}
@@ -431,6 +332,7 @@ export default function UsersAndRoles() {
                 <div>
                   <label className="mb-1 block text-sm font-medium text-gray-700">Role *</label>
                   <select required value={userForm.roleId} onChange={(e) => setUserForm({ ...userForm, roleId: e.target.value })} className="w-full rounded-lg border border-gray-300 px-4 py-2.5 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500">
+                    <option value="">Pilih role...</option>
                     {data.roles.filter((r) => r.isActive).map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
                   </select>
                 </div>
@@ -457,187 +359,6 @@ export default function UsersAndRoles() {
 
       {passwordUser && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"><form onSubmit={async e=>{e.preventDefault();const r=await api.update('users',passwordUser.id+'/password',{newPassword});if(r.success){setPasswordUser(null);alert('Password berhasil diubah')}else alert(r.message)}} className="w-full max-w-sm space-y-4 rounded-xl bg-white p-6"><h3 className="font-semibold">Ubah Password — {passwordUser.name}</h3><input required minLength={6} type="password" value={newPassword} onChange={e=>setNewPassword(e.target.value)} placeholder="Password baru, minimal 6 karakter" className="w-full rounded-lg border px-3 py-2"/><div className="flex justify-end gap-2"><button type="button" onClick={()=>setPasswordUser(null)} className="rounded-lg border px-4 py-2">Batal</button><button className="rounded-lg bg-blue-600 px-4 py-2 text-white">Simpan</button></div></form></div>}
 
-      {/* ========== ROLE MODAL ========== */}
-      {showRoleModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="flex max-h-[94vh] w-full max-w-6xl flex-col overflow-hidden rounded-xl bg-white shadow-2xl">
-            <div className="flex items-center justify-between border-b border-gray-200 bg-white px-6 py-4">
-              <div>
-                <h3 className="text-lg font-semibold text-gray-900">{editingRole ? 'Edit Role' : 'Role Baru'}</h3>
-                <p className="text-xs text-gray-500">{roleForm.permissions.length} dari {allPermissions.length} hak akses dipilih</p>
-              </div>
-              <button onClick={() => setShowRoleModal(false)} className="rounded-lg p-2 hover:bg-gray-100"><X className="h-5 w-5 text-gray-500" /></button>
-            </div>
-            <form onSubmit={saveRole} className="flex min-h-0 flex-1 flex-col">
-              <div className="min-h-0 flex-1 overflow-y-auto p-6">
-                <div className="grid gap-4 md:grid-cols-2">
-                  <div>
-                    <label className="mb-1 block text-sm font-medium text-gray-700">Kode Role *</label>
-                    <input required value={roleForm.code} onChange={(e) => setRoleForm({ ...roleForm, code: e.target.value.toUpperCase() })} className="w-full rounded-lg border border-gray-300 px-4 py-2.5 font-mono uppercase outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500" />
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-sm font-medium text-gray-700">Nama Role *</label>
-                    <input required value={roleForm.name} onChange={(e) => setRoleForm({ ...roleForm, name: e.target.value })} className="w-full rounded-lg border border-gray-300 px-4 py-2.5 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500" />
-                  </div>
-                </div>
-                <div className="mt-4">
-                  <label className="mb-1 block text-sm font-medium text-gray-700">Keterangan</label>
-                  <input value={roleForm.description} onChange={(e) => setRoleForm({ ...roleForm, description: e.target.value })} className="w-full rounded-lg border border-gray-300 px-4 py-2.5 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500" />
-                </div>
-
-                <div className="mt-5 overflow-hidden rounded-xl border border-gray-200">
-                  <div className="flex flex-col gap-3 border-b border-gray-200 bg-gray-50 p-4 sm:flex-row sm:items-center sm:justify-between">
-                    <div className="relative flex-1 sm:max-w-md">
-                      <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
-                      <input
-                        value={permissionSearch}
-                        onChange={(event) => setPermissionSearch(event.target.value)}
-                        placeholder="Cari modul atau hak akses..."
-                        className="w-full rounded-lg border border-gray-300 bg-white py-2 pl-9 pr-3 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
-                      />
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                      <button type="button" onClick={() => setRoleForm((prev) => ({ ...prev, permissions: [...allPermissions] }))} className="rounded-lg border border-blue-200 bg-white px-3 py-2 text-xs font-semibold text-blue-700 hover:bg-blue-50">Aktifkan Semua</button>
-                      <button type="button" onClick={() => setRoleForm((prev) => ({ ...prev, permissions: [] }))} className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-xs font-semibold text-gray-600 hover:bg-gray-100">Kosongkan</button>
-                    </div>
-                  </div>
-
-                  <div className="grid min-h-[360px] grid-cols-1 md:grid-cols-[270px_1fr]">
-                    <div className="border-b border-gray-200 bg-gray-50/70 p-2 md:border-b-0 md:border-r">
-                      <div className="flex gap-2 overflow-x-auto md:block md:max-h-[420px] md:space-y-1 md:overflow-y-auto">
-                        {displayedPermissionModules.map((module) => {
-                          const activeCount = module.permissions.filter((permission) => roleForm.permissions.includes(permission)).length;
-                          const isSelected = activePermissionModule.id === module.id;
-                          return (
-                            <button
-                              key={module.id}
-                              type="button"
-                              onClick={() => setSelectedPermissionModule(module.id)}
-                              className={`min-w-[190px] rounded-lg px-3 py-2.5 text-left transition-colors md:min-w-0 md:w-full ${
-                                isSelected ? 'bg-blue-600 text-white shadow-sm' : 'text-gray-700 hover:bg-white'
-                              }`}
-                            >
-                              <span className="flex items-center justify-between gap-2">
-                                <span className="text-sm font-semibold">{module.name}</span>
-                                <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${isSelected ? 'bg-white/20 text-white' : 'bg-gray-200 text-gray-600'}`}>
-                                  {activeCount}/{module.permissions.length}
-                                </span>
-                              </span>
-                              <span className={`mt-0.5 block truncate text-[10px] ${isSelected ? 'text-blue-100' : 'text-gray-400'}`}>{module.description}</span>
-                            </button>
-                          );
-                        })}
-                        {displayedPermissionModules.length === 0 && <p className="p-4 text-center text-sm text-gray-500">Modul tidak ditemukan</p>}
-                      </div>
-                    </div>
-
-                    <div className="min-w-0 p-4 md:p-5">
-                      {displayedPermissionModules.length > 0 && (
-                        <>
-                          <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                            <div>
-                              <h4 className="font-semibold text-gray-900">{activePermissionModule.name}</h4>
-                              <p className="text-xs text-gray-500">{activePermissionModule.description}</p>
-                            </div>
-                            <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-700">
-                              <input
-                                type="checkbox"
-                                checked={activePermissionModule.permissions.every((permission) => roleForm.permissions.includes(permission))}
-                                onChange={(event) => setModulePermissions(activePermissionModule, event.target.checked)}
-                                className="h-4 w-4 rounded text-blue-600"
-                              />
-                              Pilih Semua Modul
-                            </label>
-                          </div>
-
-                          <div className="overflow-hidden rounded-lg border border-gray-200">
-                            <div className="grid grid-cols-[1fr_74px] bg-slate-700 px-4 py-2.5 text-xs font-semibold uppercase tracking-wide text-white">
-                              <span>Hak Akses</span>
-                              <span className="text-center">Aktif</span>
-                            </div>
-                            <div className="divide-y divide-gray-100">
-                              {activePermissionModule.permissions.map((permission) => {
-                                const destructive = permission.endsWith(':delete') || permission === 'all_branches';
-                                return (
-                                  <label key={permission} className={`grid cursor-pointer grid-cols-[1fr_74px] items-center px-4 py-3 transition-colors hover:bg-gray-50 ${destructive ? 'bg-red-50/40' : ''}`}>
-                                    <span>
-                                      <span className={`block text-sm font-medium ${destructive ? 'text-red-700' : 'text-gray-800'}`}>{permLabels[permission] || permission}</span>
-                                      <span className="block font-mono text-[10px] text-gray-400">{permission}</span>
-                                    </span>
-                                    <span className="flex justify-center">
-                                      <input type="checkbox" checked={roleForm.permissions.includes(permission)} onChange={() => togglePerm(permission)} className="h-5 w-5 rounded border-gray-300 text-blue-600" />
-                                    </span>
-                                  </label>
-                                );
-                              })}
-                            </div>
-                          </div>
-                          <p className="mt-3 text-xs text-gray-500">Mengaktifkan Buat, Ubah, atau Hapus akan otomatis mengaktifkan hak Lihat pada modul yang sama.</p>
-                        </>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              </div>
-              <div className="flex flex-col gap-3 border-t border-gray-200 bg-white px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
-                <label className="flex items-center gap-2 text-sm font-medium text-gray-700">
-                  <input type="checkbox" checked={roleForm.isActive} onChange={(e) => setRoleForm({ ...roleForm, isActive: e.target.checked })} className="h-4 w-4 rounded text-blue-600" />
-                  Role Aktif
-                </label>
-                <div className="flex justify-end gap-3">
-                <button type="button" onClick={() => setShowRoleModal(false)} className="rounded-lg border border-gray-300 px-5 py-2.5 font-medium text-gray-700 hover:bg-gray-50">Batal</button>
-                <button type="submit" className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-5 py-2.5 font-medium text-white hover:bg-blue-700"><Save className="h-4 w-4" /> Simpan</button>
-                </div>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* ========== BRANCH MODAL ========== */}
-      {showBranchModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-lg rounded-xl bg-white shadow-2xl">
-            <div className="flex items-center justify-between border-b border-gray-200 px-6 py-4">
-              <h3 className="text-lg font-semibold text-gray-900">{editingBranch ? 'Edit Cabang' : 'Cabang Baru'}</h3>
-              <button onClick={() => setShowBranchModal(false)} className="rounded-lg p-2 hover:bg-gray-100"><X className="h-5 w-5 text-gray-500" /></button>
-            </div>
-            <form onSubmit={saveBranch} className="space-y-4 p-6">
-              <div className="grid gap-4 md:grid-cols-2">
-                <div>
-                  <label className="mb-1 block text-sm font-medium text-gray-700">Kode Cabang *</label>
-                  <input required value={branchForm.code} onChange={(e) => setBranchForm({ ...branchForm, code: e.target.value.toUpperCase() })} className="w-full rounded-lg border border-gray-300 px-4 py-2.5 font-mono uppercase outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500" />
-                </div>
-                <div>
-                  <label className="mb-1 block text-sm font-medium text-gray-700">Nama Cabang *</label>
-                  <input required value={branchForm.name} onChange={(e) => setBranchForm({ ...branchForm, name: e.target.value })} className="w-full rounded-lg border border-gray-300 px-4 py-2.5  outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500" />
-                </div>
-              </div>
-              <div>
-                <label className="mb-1 block text-sm font-medium text-gray-700">Alamat</label>
-                <input value={branchForm.address} onChange={(e) => setBranchForm({ ...branchForm, address: e.target.value })} className="w-full rounded-lg border border-gray-300 px-4 py-2.5 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500" />
-              </div>
-              <div>
-                <label className="mb-1 block text-sm font-medium text-gray-700">Telepon</label>
-                <input value={branchForm.phone} onChange={(e) => setBranchForm({ ...branchForm, phone: e.target.value })} className="w-full rounded-lg border border-gray-300 px-4 py-2.5 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500" />
-              </div>
-              <div>
-                <label className="mb-1 block text-sm font-medium text-gray-700">Link Google Review</label>
-                <input type="url" value={branchForm.reviewUrl} onChange={(e) => setBranchForm({ ...branchForm, reviewUrl: e.target.value })} placeholder="https://g.page/r/.../review" className="w-full rounded-lg border border-gray-300 px-4 py-2.5 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500" />
-                <p className="mt-1 text-xs text-gray-500">Dipakai pada template WhatsApp Minta Ulasan.</p>
-              </div>
-              <label className="flex items-center gap-2 text-sm text-gray-700">
-                <input type="checkbox" checked={branchForm.isActive} onChange={(e) => setBranchForm({ ...branchForm, isActive: e.target.checked })} className="h-4 w-4 rounded text-blue-600" />
-                Aktif
-              </label>
-              <div className="flex justify-end gap-3 border-t border-gray-200 pt-4">
-                <button type="button" onClick={() => setShowBranchModal(false)} className="rounded-lg border border-gray-300 px-5 py-2.5 font-medium text-gray-700 hover:bg-gray-50">Batal</button>
-                <button type="submit" className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-5 py-2.5 font-medium text-white hover:bg-blue-700"><Save className="h-4 w-4" /> Simpan</button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

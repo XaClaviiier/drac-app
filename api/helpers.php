@@ -2,6 +2,8 @@
 require_once __DIR__ . '/cash-ledger.php';
 require_once __DIR__ . '/account-ledger.php';
 require_once __DIR__ . '/inventory-cost.php';
+require_once __DIR__ . '/role-guard.php';
+require_once __DIR__ . '/branch-setup.php';
 // Helper API ditempatkan terpisah agar pembaruan fungsi tidak perlu
 // menimpa config.php yang berisi kredensial database hosting.
 
@@ -1223,25 +1225,7 @@ function ensureApiSupportTables(PDO $pdo): void {
                OR (p.payment_method<>'Tunai' AND old_a.account_type<>'bank')
         ");
     }
-    // Hak pembayaran berdiri sendiri. Role lama otomatis mewarisi hak yang
-    // setara dari modul faktur agar tidak kehilangan menu setelah pembaruan.
-    if ($pdo->query("SHOW TABLES LIKE 'roles'")->fetch()) {
-        $roleRows = $pdo->query("SELECT id,code,name,permissions FROM roles")->fetchAll();
-        $roleUpdate = $pdo->prepare("UPDATE roles SET permissions=? WHERE id=?");
-        foreach ($roleRows as $roleRow) {
-            $permissions = json_decode((string)($roleRow['permissions'] ?? '[]'), true);
-            if (!is_array($permissions)) $permissions = [];
-            $next = $permissions;
-            if (in_array('invoice:view', $permissions, true)) $next[] = 'payment:view';
-            if (in_array('invoice:create', $permissions, true) || in_array('invoice:edit', $permissions, true)) $next[] = 'payment:create';
-            if (in_array('invoice:delete', $permissions, true) || in_array('invoice:edit', $permissions, true)) $next[] = 'payment:delete';
-            $roleCode = strtoupper(trim((string)($roleRow['code'] ?? '')));
-            $roleName = strtolower(trim((string)($roleRow['name'] ?? '')));
-            if ($roleCode === 'ADM' || str_contains($roleName, 'administrator')) $next[] = 'payment:edit';
-            $next = array_values(array_unique($next));
-            if ($next !== $permissions) $roleUpdate->execute([json_encode($next), $roleRow['id']]);
-        }
-    }
+    grantInitialPaymentPermissions($pdo);
     $pdo->beginTransaction();
     try {
         lockInventoryMutation($pdo);
@@ -1766,6 +1750,22 @@ function requireAnyReportPermission(PDO $pdo, array $user, array $permissions): 
     respondError('Akun tidak memiliki izin laporan yang diminta', 403);
 }
 
+// Hak pembayaran berdiri sendiri. Role lama mewarisi hak setara dari modul
+// faktur satu kali saja, supaya hak yang dicabut tidak muncul lagi.
+function grantInitialPaymentPermissions(PDO $pdo): void {
+    if (!$pdo->query("SHOW TABLES LIKE 'roles'")->fetch()) return;
+    $marker = 'payment_permission_inherit_v1';
+    $pdo->exec("CREATE TABLE IF NOT EXISTS app_schema_migrations (migration_key VARCHAR(100) NOT NULL PRIMARY KEY, applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    $check = $pdo->prepare('SELECT COUNT(*) FROM app_schema_migrations WHERE migration_key=?');
+    $check->execute([$marker]);
+    if ((int)$check->fetchColumn() > 0) return;
+    $update = $pdo->prepare('UPDATE roles SET permissions=? WHERE id=?');
+    foreach (inheritedPaymentPermissions($pdo->query('SELECT id,code,name,permissions FROM roles')->fetchAll()) as $roleId => $permissions) {
+        $update->execute([json_encode($permissions), $roleId]);
+    }
+    $pdo->prepare('INSERT IGNORE INTO app_schema_migrations(migration_key) VALUES(?)')->execute([$marker]);
+}
+
 function grantInitialReportPermissions(PDO $pdo): void {
     if (!$pdo->query("SHOW TABLES LIKE 'roles'")->fetch()) return;
     $marker = 'api_support_20261124_report_permissions_v1';
@@ -1946,8 +1946,7 @@ if (!function_exists('nextGoodsReceiptNumber')) {
         }
 
         $year = (int)$parsedDate->format('Y');
-        $branchLetters = ['BR-001' => 'P', 'BR-002' => 'C', 'BR-003' => 'M'];
-        $branchLetter = $branchLetters[$branchId] ?? 'X';
+        $branchLetter = goodsReceiptBranchLetter($branchId, branchDocumentCodesForNumbering($pdo));
         $prefix = 'GR-' . $branchLetter . '-' . $year . '-';
 
         $pdo->prepare("INSERT IGNORE INTO goods_receipt_sequences(branch_id,receipt_year,last_number) VALUES(?,?,0)")
