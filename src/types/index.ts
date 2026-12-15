@@ -372,6 +372,12 @@ export interface Branch {
   phone: string;
   reviewUrl?: string;
   isActive: boolean;
+  personInCharge?: string;
+  // Hanya dikirim saat menyimpan; kode dokumen dibaca dari settings.
+  userIds?: string[];
+  documentCode?: string;
+  cashLedgerAccountId?: string;
+  bankLedgerAccountId?: string;
 }
 
 export interface CompanyProfile {
@@ -451,6 +457,8 @@ export type Permission =
   | 'all_branches';
 
 export interface Role {
+  // Hanya dikirim saat menyimpan: pengguna yang dipindahkan ke grup ini.
+  userIds?: string[];
   id: string;
   code: string;
   name: string;

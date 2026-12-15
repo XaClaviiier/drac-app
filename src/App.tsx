@@ -14,6 +14,7 @@ const CustomerImportPage = lazy(() => import('./pages/CustomerImportPage'));
 const WorkOrders = lazy(() => import('./pages/WorkOrders'));
 const WorkOrderTimeline = lazy(() => import('./pages/WorkOrderTimeline'));
 const ItemsAndServices = lazy(() => import('./pages/ItemsAndServices'));
+const Branches = lazy(() => import('./pages/Branches'));
 const UsersAndRoles = lazy(() => import('./pages/UsersAndRoles'));
 const GoodsReceiptPage = lazy(() => import('./pages/GoodsReceipt'));
 const GoodsReceiptEntry = lazy(() => import('./pages/GoodsReceiptEntry'));
@@ -139,6 +140,7 @@ function AppRoutes() {
         <Route path="categories" element={<Navigate to="/items?master=item-categories" replace />} />
         <Route path="ai" element={protectedPage('ai:view', <AIAssistant />)} />
         <Route path="users" element={protectedPage('user:view', <UsersAndRoles />)} />
+        <Route path="branches" element={protectedPage('branch:view', <Branches />)} />
         <Route path="settings" element={protectedPage('settings:view', <SettingsPage />)} />
         <Route path="warehouses" element={protectedPage('item:view', <Warehouses />)} />
         <Route path="warehouse-transfers" element={protectedPage('item:view', <WarehouseTransfers />)} />
