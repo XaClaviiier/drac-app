@@ -4,7 +4,7 @@ import DocumentTabBar from '../components/DocumentTabBar';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import type { MouseEvent as ReactMouseEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Boxes, ChevronDown, ChevronUp, Download, Edit, FolderTree, Layers, Plus, Save, Search, Trash2, Upload, X, Tags, AlertCircle, CheckCircle2, FileText, RefreshCw, Printer, List, Star, ScanBarcode } from 'lucide-react';
+import { Boxes, ChevronDown, ChevronUp, Download, Edit, FolderTree, Layers, Plus, Save, Search, Trash2, Upload, X, Tags, AlertCircle, CheckCircle2, FileText, RefreshCw, Printer, List, Star, ScanBarcode, Columns3 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import type { Item, ItemCategory, ItemType, GroupMember, StockMovement, ItemVehicleCompatibility, ItemSubstitute } from '../types';
 import { failSystemProcess, finishSystemProcess, startSystemProcess, updateSystemProcess } from '../lib/processQueue';
@@ -24,6 +24,7 @@ import { orderLinesFromItems } from '../lib/orderBarangLines';
 import { itemVehicleFilterOptions, matchesItemVehicle } from '../lib/itemVehicleFilter';
 import ItemFitmentSummary from '../components/ItemFitmentSummary';
 import ItemInfoPhone from '../components/ItemInfoPhone';
+import PhoneKebabMenu, { type PhoneMenuItem } from '../components/PhoneKebabMenu';
 import ItemImagePanel from '../components/ItemImagePanel';
 import BarcodeScannerDialog from '../components/BarcodeScannerDialog';
 import { findItemsByScan } from '../lib/barcodeScan';
@@ -127,6 +128,7 @@ export default function ItemsAndServices() {
   const [usagePeriod, setUsagePeriod] = useState('90');
   const [compactMobile, setCompactMobile] = useState(true);
   const [showPrintOptions, setShowPrintOptions] = useState(false);
+  const [showPhoneColumns, setShowPhoneColumns] = useState(false);
   const [printOrientation, setPrintOrientation] = useState<'portrait' | 'landscape'>('landscape');
   const [printGroupByCategory, setPrintGroupByCategory] = useState(false);
   const activeFilterCount = [filterActive !== 'all', categoryIds.length > 0, filterType, filterBrands.length > 0, filterCarBrandIds.length > 0, filterCarModels.length > 0, filterCarCcs.length > 0, warehouseId, stockLevel, search.trim()].filter(Boolean).length;
@@ -1489,6 +1491,21 @@ export default function ItemsAndServices() {
     </button>
   );
 
+  const columnMenuContent = <>
+    <div className="lg:hidden"><label><input type="checkbox" checked={compactMobile} onChange={event => setCompactMobile(event.target.checked)}/>Tampilan ringkas di ponsel</label></div>
+    {[...(Object.keys(itemColumnLabels) as ItemColumn[]), ...warehouseColumns].map(column => <label key={column}>
+      <input type="checkbox" checked={itemTableColumns.includes(column)} disabled={column === 'name'} onChange={event => setColumnVisible(column, event.target.checked)}/>{columnLabel(column)}
+    </label>)}
+    <button type="button" onClick={resetColumns}>Kembalikan default</button>
+  </>;
+  const phoneMenuItems: PhoneMenuItem[] = [
+    ...(hasPermission('item:create') ? [{ key: 'new', label: 'Barang Baru', icon: <Plus size={18}/>, onSelect: () => openItemModal() }] : []),
+    { key: 'print', label: 'Cetak', icon: <Printer size={18}/>, onSelect: () => setShowPrintOptions(true) },
+    { key: 'download', label: 'Unduh', icon: <Download size={18}/>, onSelect: exportCurrentData },
+    ...(hasPermission('item:create') ? [{ key: 'upload', label: 'Impor', icon: <Upload size={18}/>, onSelect: () => { setShowImportModal(true); setImportPreview([]); setImportErrors([]); setImportSuccess(''); } }] : []),
+    { key: 'columns', label: 'Pilih kolom', icon: <Columns3 size={18}/>, onSelect: () => setShowPhoneColumns(true) },
+  ];
+
   return (
     <div className={!showItemModal && itemListTab === 'list' ? 'app-module-page inventory-list-page' : 'app-module-page'}>
       {accurateDialogs}
@@ -1508,6 +1525,7 @@ export default function ItemsAndServices() {
             <button type="button" onClick={() => setShowItemModal(false)} className="ml-1 text-slate-500 hover:text-red-600"><X className="h-4 w-4" /></button>
           </div>
         )}
+        {!showItemModal && itemListTab === 'list' && <PhoneKebabMenu label="Menu Barang & Jasa" items={phoneMenuItems} />}
       </DocumentTabBar>
       <div className="app-module-panel app-fill-stack">
       {!showItemModal && <div className={itemListTab === 'list' ? 'app-fill-stack' : 'app-fill-stack space-y-3 px-1 lg:space-y-0 lg:px-0'}>
@@ -1528,7 +1546,7 @@ export default function ItemsAndServices() {
       <InventoryListToolbar name="Barang & Jasa" search={search} onSearch={setSearch} placeholder="Cari nama, kode, part… atau stok =0, <0, >1, <=min"
         searchHint="Contoh pencarian stok: =0, <0, >1, !=0, <=min, =min, >=min. Pisahkan dengan koma untuk mencari beberapa kondisi."
         count={filteredItems.length} filterCount={activeFilterCount} clearFilters={resetItemFilters}
-        compact={{ badge: canVerifyItems ? pendingItems.length : 0 }}
+        compact={{ badge: canVerifyItems ? pendingItems.length : 0, hideColumns: true }}
         primaryFilters={<div className="item-master-primary-filters">{primaryFilterFields}</div>}
         filters={<>
             <div className="item-filter-mobile">{primaryFilterFields}</div>
@@ -1541,7 +1559,7 @@ export default function ItemsAndServices() {
             <label className="item-filter-row">Periode<span className="item-filter-days"><input type="text" inputMode="numeric" maxLength={3} aria-label="Periode terjual (hari)" value={usagePeriod} onChange={(e) => setUsagePeriod(e.target.value.replace(/\D/g, ''))}/>hari</span></label>
         </>}
         actions={<>
-          {hasPermission('item:create') && <button type="button" className="stock-movement-tool-button mobile-primary-tool" title="Barang Baru" aria-label="Barang Baru" onClick={() => openItemModal()}><Plus size={20}/></button>}
+          {hasPermission('item:create') && <button type="button" className="stock-movement-tool-button mobile-primary-tool phone-hidden" title="Barang Baru" aria-label="Barang Baru" onClick={() => openItemModal()}><Plus size={20}/></button>}
         </>}
         searchAddon={<button type="button" className="stock-movement-tool-button mobile-primary-tool" title="Scan barcode" aria-label="Scan barcode" onClick={() => { setScanMiss(null); setShowScanner(true); }}><ScanBarcode size={20}/></button>}
         actionsAfterSearch={<>
@@ -1551,19 +1569,14 @@ export default function ItemsAndServices() {
           {canVerifyItems && <button type="button" className="stock-movement-tool-button item-verify-tool" title={`Menunggu Verifikasi (${pendingItems.length})`} aria-label={`Menunggu Verifikasi, ${pendingItems.length} barang`} onClick={() => setItemListTab('verification')}><CheckCircle2 size={18}/>{pendingItems.length > 0 && <span className="item-verify-count">{pendingItems.length}</span>}</button>}
         </>}
         tools={<>
-          <button type="button" className="stock-movement-tool-button" title="Cetak / Simpan PDF sesuai filter" onClick={() => setShowPrintOptions(true)}><Printer size={18}/></button>
-          <button type="button" className="stock-movement-tool-button" title="Ekspor seluruh master barang dan jasa (CSV, tanpa paket)" onClick={exportCurrentData}><Download size={18}/></button>
+          <button type="button" className="stock-movement-tool-button phone-hidden" title="Cetak / Simpan PDF sesuai filter" onClick={() => setShowPrintOptions(true)}><Printer size={18}/></button>
+          <button type="button" className="stock-movement-tool-button phone-hidden" title="Ekspor seluruh master barang dan jasa (CSV, tanpa paket)" onClick={exportCurrentData}><Download size={18}/></button>
           {hasPermission('item:create') && <>
-            <button type="button" className="stock-movement-tool-button" title="Impor barang dan jasa" onClick={() => { setShowImportModal(true); setImportPreview([]); setImportErrors([]); setImportSuccess(''); }}><Upload size={18}/></button>
+            <button type="button" className="stock-movement-tool-button phone-hidden" title="Impor barang dan jasa" onClick={() => { setShowImportModal(true); setImportPreview([]); setImportErrors([]); setImportSuccess(''); }}><Upload size={18}/></button>
           </>}
         </>}
-        columns={<>
-          <div className="lg:hidden"><label><input type="checkbox" checked={compactMobile} onChange={event => setCompactMobile(event.target.checked)}/>Tampilan ringkas di ponsel</label></div>
-          {[...(Object.keys(itemColumnLabels) as ItemColumn[]), ...warehouseColumns].map(column => <label key={column}>
-            <input type="checkbox" checked={itemTableColumns.includes(column)} disabled={column === 'name'} onChange={event => setColumnVisible(column, event.target.checked)}/>{columnLabel(column)}
-          </label>)}
-          <button type="button" onClick={resetColumns}>Kembalikan default</button>
-        </>}/>
+        columns={columnMenuContent}/>
+      {showPhoneColumns && <div className="fixed inset-0 z-[70] flex items-end bg-black/40 sm:hidden" onClick={() => setShowPhoneColumns(false)}><div role="dialog" aria-label="Pilih kolom" className="stock-movement-column-menu max-h-[70dvh] w-full overflow-y-auto rounded-t-xl bg-white p-4" style={{ position: 'static' }} onClick={event => event.stopPropagation()}><div className="mb-2 flex items-center justify-between"><b>Pilih kolom</b><button type="button" onClick={() => setShowPhoneColumns(false)} aria-label="Tutup"><X size={18}/></button></div>{columnMenuContent}</div></div>}
       {compactMobile && (
         <div className="inventory-list-cards lg:hidden">
           <div className="grid grid-cols-[minmax(0,1fr)_64px_44px] items-center gap-2 bg-[#60778e] px-2 py-2 text-[10px] font-semibold uppercase text-white">
