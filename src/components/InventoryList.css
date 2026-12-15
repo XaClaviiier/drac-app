@@ -129,3 +129,6 @@
 
 /* Tombol scan barcode di samping kotak cari: ikon biru agar mudah dikenali. */
 .inventory-list-toolbar .inventory-list-search-tools .stock-movement-tool-button { color:#2563eb; }
+
+/* Aksi yang pindah ke menu titik tiga di HP tidak perlu ada di toolbar. */
+@media (max-width:640px) { .inventory-list-toolbar .phone-hidden { display:none !important; } }
