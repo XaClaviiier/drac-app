@@ -108,9 +108,7 @@ export default function MobileAppMenu({ items, userKey, userName, branches, bran
           {favoriteItems.map(item => <li key={item.path}>
             <button type="button" aria-current={currentPath === item.path ? "page" : undefined} onClick={() => onNavigate(item.path)}
               className={`flex aspect-square min-h-24 w-full flex-col items-center justify-center gap-2 rounded-2xl border px-1.5 py-2 text-center shadow-sm active:scale-[.97] ${currentPath === item.path ? "border-cyan-500 bg-cyan-50" : "border-slate-200 bg-white"}`}>
-              <span className={`grid size-11 place-items-center rounded-full bg-gradient-to-br p-1 text-white ${item.color}`}>
-                <span className="grid size-full place-items-center rounded-full bg-slate-900/80"><item.icon size={18}/></span>
-              </span>
+              <span className={`grid size-11 place-items-center rounded-lg bg-gradient-to-br text-white ${item.color}`}><item.icon size={22}/></span>
               <span className="text-xs font-semibold leading-tight">{item.label}</span>
             </button>
           </li>)}
