@@ -49,7 +49,7 @@ type ToolbarProps = (DateFields | { [K in keyof DateFields]?: never }) & {
    * Toolbar ringkas di ponsel: cari, Filter, tombol berkelas `mobile-primary-tool`, dan Alat lainnya.
    * `badge` tampil di Alat lainnya; `hideColumns` untuk daftar yang kartu ponselnya tanpa kolom.
    */
-  compact?: { badge?: number; hideColumns?: boolean };
+  compact?: { badge?: number; hideColumns?: boolean; /** Tanpa tombol Alat lainnya: semua aksi dipindah ke menu lain di HP. */ hideMore?: boolean };
 };
 
 export function InventoryListToolbar(props: ToolbarProps) {
@@ -74,7 +74,7 @@ export function InventoryListToolbar(props: ToolbarProps) {
   const [moreOpen, setMoreOpen] = useState(false);
   const { compact } = props;
   const compactClass = compact ? ` mobile-compact${moreOpen ? ' mobile-tools-open' : ''}${compact.hideColumns ? ' mobile-no-columns' : ''}` : '';
-  const moreButton = compact && <button type="button" className="stock-movement-tool-button mobile-primary-tool mobile-more-tool" title="Alat lainnya" aria-label="Alat lainnya" aria-expanded={moreOpen} onClick={() => setMoreOpen(open => !open)}><MoreHorizontal size={20}/>{!!compact.badge && <span className="item-verify-count">{compact.badge}</span>}</button>;
+  const moreButton = compact && !compact.hideMore && <button type="button" className="stock-movement-tool-button mobile-primary-tool mobile-more-tool" title="Alat lainnya" aria-label="Alat lainnya" aria-expanded={moreOpen} onClick={() => setMoreOpen(open => !open)}><MoreHorizontal size={20}/>{!!compact.badge && <span className="item-verify-count">{compact.badge}</span>}</button>;
   const recordCount = <output className="stock-movement-record-count" aria-label="Jumlah hasil">{props.count.toLocaleString('id-ID')}</output>;
   const searchTools = <div className="inventory-list-search-tools">
           <label className="stock-movement-quick-search"><Search size={17}/><input aria-label={`Cari ${props.name}`} title={props.searchHint} placeholder={props.placeholder} value={props.search} onChange={event => props.onSearch(event.target.value)}/>{props.actionsAfterSearch != null && recordCount}</label>
