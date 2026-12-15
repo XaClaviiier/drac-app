@@ -132,3 +132,6 @@
 
 /* Aksi yang pindah ke menu titik tiga di HP tidak perlu ada di toolbar. */
 @media (max-width:640px) { .inventory-list-toolbar .phone-hidden { display:none !important; } }
+
+/* HP: Kategori | Merek mobil tepat di bawah kotak cari. */
+.item-phone-filters { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:8px; padding:0 0 8px; }

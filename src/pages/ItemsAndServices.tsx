@@ -1580,6 +1580,10 @@ export default function ItemsAndServices() {
           </>}
         </>}
         columns={columnMenuContent}/>
+      <div className="item-phone-filters sm:hidden">
+        <SearchableMultiSelect label="Kategori" allLabel="Semua Kategori" values={categoryIds} options={data.itemCategories.map(category => category.id)} optionLabel={id => data.itemCategories.find(category => category.id === id)?.name || id} onChange={setCategoryIds}/>
+        <SearchableMultiSelect label="Merek mobil" allLabel="Semua mobil" values={filterCarBrandIds} options={carOptions.brandIds} optionLabel={carBrandName} onChange={values => { setFilterCarBrandIds(values); setFilterCarModels([]); setFilterCarCcs([]); }}/>
+      </div>
       {showPhoneColumns && <div className="fixed inset-0 z-[70] flex items-end bg-black/40 sm:hidden" onClick={() => setShowPhoneColumns(false)}><div role="dialog" aria-label="Pilih kolom" className="stock-movement-column-menu max-h-[70dvh] w-full overflow-y-auto rounded-t-xl bg-white p-4" style={{ position: 'static' }} onClick={event => event.stopPropagation()}><div className="mb-2 flex items-center justify-between"><b>Pilih kolom</b><button type="button" onClick={() => setShowPhoneColumns(false)} aria-label="Tutup"><X size={18}/></button></div>{columnMenuContent}</div></div>}
       {compactMobile && (
         <div className="inventory-list-cards lg:hidden">
@@ -1715,6 +1719,8 @@ export default function ItemsAndServices() {
         item={editingItem}
         brandName={itemBrands.find(row => row.id === editingItem.itemBrandId)?.name}
         warehouses={itemWarehouseRows}
+        vehicles={editingItem.vehicleCompatibilities ?? []}
+        catalog={vehicleCatalog}
         onEdit={hasPermission('item:edit') ? () => setShowItemInfo(false) : undefined}
         onHistory={() => { setItemFormTab('movement'); setShowItemInfo(false); }}
       />}

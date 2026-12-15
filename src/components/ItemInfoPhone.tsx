@@ -1,5 +1,7 @@
 import { History, Pencil } from 'lucide-react';
-import type { Item } from '../types';
+import type { Item, ItemVehicleCompatibility } from '../types';
+import { groupTwinRows, isUniversalCompatibility, type VehicleCatalogBrandOption } from '../lib/vehicleCompatibilityEditing';
+import { vehicleCompatibilityDetails } from './VehicleCompatibilityPicker';
 
 type WarehouseRow = { warehouse: { id: string; name: string }; quantity: number; available: number };
 
@@ -7,6 +9,8 @@ type Props = {
   item: Item;
   brandName?: string;
   warehouses: WarehouseRow[];
+  vehicles: ItemVehicleCompatibility[];
+  catalog: VehicleCatalogBrandOption[];
   /** Kosong = pengguna tidak boleh mengubah barang. */
   onEdit?: () => void;
   onHistory: () => void;
@@ -20,7 +24,9 @@ const Field = ({ label, value, end }: { label: string; value: string; end?: bool
 );
 
 /** HP: rincian barang baca saja; form baru terbuka lewat tombol Ubah. */
-export default function ItemInfoPhone({ item, brandName, warehouses, onEdit, onHistory }: Props) {
+export default function ItemInfoPhone({ item, brandName, warehouses, vehicles, catalog, onEdit, onHistory }: Props) {
+  const fitting = vehicles.filter(row => row.fitmentStatus !== 'Rejected');
+  const groups = groupTwinRows(fitting, catalog);
   const stocked = item.type !== 'Jasa' && item.type !== 'Group';
   const total = warehouses.reduce((sum, row) => sum + row.quantity, 0);
   const available = warehouses.reduce((sum, row) => sum + row.available, 0);
@@ -49,6 +55,18 @@ export default function ItemInfoPhone({ item, brandName, warehouses, onEdit, onH
             <span className={`shrink-0 font-medium tabular-nums ${row.quantity < 0 ? 'text-red-600' : 'text-slate-900'}`}>{row.quantity} {item.unit}</span>
           </li>)}
         </ul> : <p className="text-sm text-slate-500">Belum ada gudang aktif.</p>}
+      </section>}
+
+      {stocked && <section className="bg-white p-4">
+        <h4 className="mb-2 text-sm font-semibold text-slate-900">Mobil yang Memakai</h4>
+        {groups.length ? <ul className="divide-y divide-slate-100 text-sm">
+          {groups.map(group => {
+            const row = fitting[group[0]];
+            const name = isUniversalCompatibility(row) ? 'Semua mobil' : group.map(i => `${fitting[i].brandName || 'Semua merek'} ${fitting[i].modelName || 'Semua model'}`).join(' / ');
+            const details = vehicleCompatibilityDetails(row);
+            return <li key={group[0]} className="py-2"><p className="break-words font-medium text-slate-900">{name}</p>{details && <p className="text-xs text-slate-600">{details}</p>}{row.fitmentStatus !== 'Verified' && <p className="text-xs text-amber-700">Perlu verifikasi</p>}</li>;
+          })}
+        </ul> : <p className="text-sm text-slate-500">Belum ada data mobil.</p>}
       </section>}
 
       <div className="fixed inset-x-3 bottom-[calc(76px+env(safe-area-inset-bottom))] z-30 mx-auto flex max-w-md gap-2 rounded-lg border border-slate-300 bg-white p-2 shadow-lg">
