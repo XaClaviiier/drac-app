@@ -4,7 +4,7 @@ import DocumentTabBar from '../components/DocumentTabBar';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import type { MouseEvent as ReactMouseEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Boxes, ChevronDown, ChevronUp, Download, Edit, FolderTree, Layers, Plus, Save, Search, Trash2, Upload, X, Tags, AlertCircle, CheckCircle2, FileText, RefreshCw, Printer, List, Star } from 'lucide-react';
+import { Boxes, ChevronDown, ChevronUp, Download, Edit, FolderTree, Layers, Plus, Save, Search, Trash2, Upload, X, Tags, AlertCircle, AlertTriangle, CheckCircle2, FileText, RefreshCw, Printer, List, Star } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import type { Item, ItemCategory, ItemType, GroupMember, StockMovement, ItemVehicleCompatibility, ItemSubstitute } from '../types';
 import { failSystemProcess, finishSystemProcess, startSystemProcess, updateSystemProcess } from '../lib/processQueue';
@@ -401,7 +401,7 @@ export default function ItemsAndServices() {
       const warehouseMatch = !warehouseId || (item.type === 'Persediaan' && (selectedStocks.length > 0 || quantityAt(item, warehouseId) !== 0));
       const stockMatch = selectedStocks.length === 0 || (
         item.type === 'Persediaan'
-        && selectedStocks.some(condition => matchesStockSearch(warehouseId ? quantityAt(item, warehouseId) : displayStock(item), condition.operator, condition.value))
+        && selectedStocks.some(condition => matchesStockSearch(warehouseId ? quantityAt(item, warehouseId) : displayStock(item), condition.operator, condition.value, branchMinimum(item)))
       );
       const searchMatch =
         item.code.toLowerCase().includes(q) ||
@@ -1455,6 +1455,11 @@ export default function ItemsAndServices() {
     <select aria-label="Gudang" value={warehouseId} onChange={event => setWarehouseId(event.target.value)}><option value="">Semua gudang</option>{stockWarehouses.map(warehouse => <option key={warehouse.id} value={warehouse.id}>{warehouse.name}</option>)}</select>
   </>;
 
+  const stockSearch = parseItemStockSearch(search);
+  const belowMinimumOnly = stockSearch.stocks?.length === 1 && stockSearch.stock?.operator === '<=' && stockSearch.stock.value === 'min';
+  const toggleBelowMinimum = () => setSearch(belowMinimumOnly ? stockSearch.text : `${stockSearch.text} <=min`.trim());
+  const belowMinimumCount = data.items.filter(item => item.isActive && isBelowBranchMinimum(item, currentBranchId, displayStock(item))).length;
+
   const stockHidden = openSections.stock ? '' : 'max-sm:hidden';
   const moreHidden = openSections.more ? '' : 'max-sm:hidden';
   const sectionToggle = (key: 'stock' | 'more', title: string, order: string) => (
@@ -1499,8 +1504,8 @@ export default function ItemsAndServices() {
         </div>
       </section>}
       <div className={`app-fill-stack item-master-list ${itemListTab === 'list' ? '' : 'hidden'}`}>
-      <InventoryListToolbar name="Barang & Jasa" search={search} onSearch={setSearch} placeholder="Cari nama, kode, part… atau stok =0, <0, >1"
-        searchHint="Contoh pencarian stok: =0, <0, >1, !=0. Pisahkan dengan koma untuk mencari beberapa kondisi."
+      <InventoryListToolbar name="Barang & Jasa" search={search} onSearch={setSearch} placeholder="Cari nama, kode, part… atau stok =0, <0, >1, <=min"
+        searchHint="Contoh pencarian stok: =0, <0, >1, !=0, <=min, =min, >=min. Pisahkan dengan koma untuk mencari beberapa kondisi."
         count={filteredItems.length} filterCount={activeFilterCount} clearFilters={resetItemFilters}
         compact={{ badge: canVerifyItems ? pendingItems.length : 0 }}
         primaryFilters={<div className="item-master-primary-filters">{primaryFilterFields}</div>}
@@ -1519,6 +1524,7 @@ export default function ItemsAndServices() {
         </>}
         actionsAfterSearch={<>
           <button type="button" className="stock-movement-tool-button" title="Muat ulang daftar" onClick={() => void refreshData()}><RefreshCw size={18}/></button>
+          <button type="button" className="stock-movement-tool-button item-minimum-tool" title={`Stok di bawah minimum (${belowMinimumCount})`} aria-label={`Tampilkan stok di bawah minimum, ${belowMinimumCount} barang`} aria-pressed={belowMinimumOnly} onClick={toggleBelowMinimum}><AlertTriangle size={18}/>{belowMinimumCount > 0 && <span className="item-verify-count">{belowMinimumCount}</span>}</button>
           <button type="button" className="stock-movement-tool-button" title="Kelola kategori" aria-label="Kelola kategori" onClick={() => setShowCategoryList(true)}><FolderTree size={18}/></button>
           <button type="button" className="stock-movement-tool-button" title="Kelola merek" aria-label="Kelola merek" data-item-brand-master-trigger onClick={() => setShowBrandModal(true)}><Tags size={18}/></button>
           {canVerifyItems && <button type="button" className="stock-movement-tool-button item-verify-tool" title={`Menunggu Verifikasi (${pendingItems.length})`} aria-label={`Menunggu Verifikasi, ${pendingItems.length} barang`} onClick={() => setItemListTab('verification')}><CheckCircle2 size={18}/>{pendingItems.length > 0 && <span className="item-verify-count">{pendingItems.length}</span>}</button>}

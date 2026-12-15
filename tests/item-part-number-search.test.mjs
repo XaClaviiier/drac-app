@@ -24,3 +24,14 @@ test('nomor part tidak cocok untuk kata lain, query tanpa huruf angka, atau gabu
 test('daftar Barang dan Jasa memakai pencarian nomor part', () => {
   assert.match(fs.readFileSync('src/pages/ItemsAndServices.tsx', 'utf8'), /matchesPartNumber\(item, q\)/);
 });
+
+test('pencarian stok mengenal kata min', async () => {
+  const { parseItemStockSearch, matchesStockSearch } = await import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].text).toString('base64')}`);
+  assert.deepEqual(parseItemStockSearch('freon <=min').stocks, [{ operator: '<=', value: 'min' }]);
+  assert.equal(parseItemStockSearch('freon <=min').text, 'freon');
+  assert.deepEqual(parseItemStockSearch('stok=min, =0').stocks.map(row => row.value), ['min', 0]);
+  assert.equal(parseItemStockSearch('<minyak').stocks, undefined);
+  assert.equal(matchesStockSearch(2, '<=', 'min', 2), true);
+  assert.equal(matchesStockSearch(3, '>=', 'min', 2), true);
+  assert.equal(matchesStockSearch(0, '<=', 'min', 0), false);
+});
