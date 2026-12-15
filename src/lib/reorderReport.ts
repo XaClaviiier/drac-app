@@ -101,8 +101,8 @@ export function buildReorderLines(
     if (line.minStock > 0) {
       if (isReorderNeeded(line.minStock, line.quantity)) line.suggestedQty = suggestedOrderQty(line.minStock, line.targetStock, line.quantity, line.onOrder);
       else if (!options.includeAll) return false;
-    } else if (options.includeAll ? !line.hasStockRecord : line.quantity > 0 || !line.hasStockRecord) {
-      // Barang tanpa minimum hanya tampil bila kosong dan pernah tercatat di gudang; jumlah diisi sendiri.
+    } else if (options.includeAll ? !line.hasStockRecord : !options.onlyEmpty || !line.hasStockRecord) {
+      // Barang tanpa minimum hanya tampil saat "Stok kosong" dipilih dan pernah tercatat di gudang; jumlah diisi sendiri.
       return false;
     }
     if (options.categoryNames?.length && !options.categoryNames.includes(categoryOf(line))) return false;
