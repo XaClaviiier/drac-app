@@ -63,7 +63,7 @@ export default function WorkOrderDetailView({
         <div className="flex flex-shrink-0 items-center justify-between gap-3 border-b border-gray-200 px-4 py-3 sm:px-6 lg:px-3 lg:py-2.5">
           <div className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-1">
             <span className="text-xs text-gray-500">Nomor: <strong className="font-mono text-gray-900">{detailWO.woNumber}</strong></span>
-            <button type="button" title="Cetak Order Kerja" aria-label="Cetak Order Kerja" onClick={() => printWorkOrder(detailWO)} className="rounded p-2 text-gray-600 hover:bg-blue-50"><Printer className="h-4 w-4" /></button>
+            <button type="button" title="Cetak Order Kerja" aria-label="Cetak Order Kerja" onClick={() => printWorkOrder(detailWO)} className="rounded p-3 text-gray-600 hover:bg-blue-50"><Printer className="h-4 w-4" /></button>
             <span className="text-xs text-gray-500">Cabang: <strong className="text-gray-900">{branchName}</strong></span>
             <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${isTransferredWorkOrder(detailWO) ? 'bg-violet-100 text-violet-800' : statusColors[detailWO.status] || 'bg-gray-100 text-gray-700'}`}>{workOrderDocumentStatus(detailWO)}</span>
             {(detailWO.invoiceId || detailWO.invoiceNumber) && hasPermission('invoice:view') && (
@@ -86,7 +86,7 @@ export default function WorkOrderDetailView({
             <button type="button" disabled={Boolean(detailWO.invoiceId) || !canEditWorkOrderInActiveBranch(detailWO)} onClick={() => handleOpenModal(detailWO, true)} className="inline-flex h-9 items-center gap-1.5 rounded-md bg-blue-600 px-3 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-gray-300"><Save className="h-4 w-4" /> Simpan</button>
             <button onClick={() => closeDetailTab(detailWO.id)} className="rounded-lg p-2 text-gray-500 hover:bg-gray-100" title="Tutup tab WO"><X className="h-5 w-5" /></button>
           </div>
-          <button onClick={() => closeDetailTab(detailWO.id)} className="rounded-lg p-2 text-gray-500 hover:bg-gray-100 lg:hidden" title="Tutup tab WO"><X className="h-5 w-5" /></button>
+          <button onClick={() => closeDetailTab(detailWO.id)} className="rounded-lg p-3 text-gray-500 hover:bg-gray-100 lg:hidden" title="Tutup tab WO"><X className="h-5 w-5" /></button>
         </div>
         <div className="flex-1 space-y-3 overflow-y-auto p-4 sm:p-6 lg:p-3">
           <div className="grid grid-cols-1 gap-3 rounded border border-gray-200 p-3 lg:grid-cols-[minmax(210px,1fr)_minmax(210px,1fr)_230px]">
@@ -112,8 +112,8 @@ export default function WorkOrderDetailView({
             <div className="divide-y divide-gray-100 sm:hidden">
               {detailWO.services.filter(service => !isPackageMemberService(service)).map(service => (
                 <div key={service.id} className="flex items-center justify-between px-4 py-3 text-sm">
-                  <button type="button" onClick={() => openLinkedItem(service)} className="min-w-0 text-left text-blue-700 hover:underline"><strong>{serviceReceiptName(service)}</strong> <span className="text-gray-500">×{service.qty}</span></button>
-                  <span className="font-medium">Rp {(service.price * service.qty).toLocaleString('id-ID')}</span>
+                  <button type="button" onClick={() => openLinkedItem(service)} className="min-w-0 py-1 text-left text-blue-700 hover:underline"><strong className="block break-words">{serviceReceiptName(service)}</strong>{serviceItemCode(service) && <span className="block font-mono text-xs text-gray-500">{serviceItemCode(service)}</span>}<span className="block text-xs text-gray-500">{service.qty} × Rp {service.price.toLocaleString('id-ID')}</span></button>
+                  <span className="ml-3 shrink-0 font-semibold tabular-nums">Rp {(service.price * service.qty).toLocaleString('id-ID')}</span>
                 </div>
               ))}
             </div>
@@ -170,17 +170,17 @@ export default function WorkOrderDetailView({
         <div className="flex flex-shrink-0 flex-wrap justify-end gap-2 border-t border-gray-200 bg-gray-50 px-4 py-3 sm:px-6 sm:py-4 lg:hidden">
           {canEditWorkOrderInActiveBranch(detailWO) && detailWO.status === 'Register' && !detailWO.continuedToWoId && (
             <>
-              <button onClick={() => { handleOpenDiagnosis(detailWO); setDetailWO(null); }} className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700">{detailWO.services.length ? 'Edit Layanan' : '+ Tambah Layanan'}</button>
-              {detailWO.services.length > 0 && validBillingTotal(detailWO.total, detailWO.billingTreatment) && <button onClick={() => requestStartProcessing(detailWO)} className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700">Setuju · Dikerjakan</button>}
+              <button onClick={() => { handleOpenDiagnosis(detailWO); setDetailWO(null); }} className="rounded-lg bg-blue-600 min-h-11 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700">{detailWO.services.length ? 'Edit Layanan' : '+ Tambah Layanan'}</button>
+              {detailWO.services.length > 0 && validBillingTotal(detailWO.total, detailWO.billingTreatment) && <button onClick={() => requestStartProcessing(detailWO)} className="rounded-lg bg-indigo-600 min-h-11 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700">Setuju · Dikerjakan</button>}
             </>
           )}
           {canEditWorkOrderInActiveBranch(detailWO) && detailWO.status === 'Proses' && (
             <>
-              <button onClick={() => { handleOpenModal(detailWO, true); setDetailWO(null); }} className="rounded-lg border border-blue-300 bg-white px-4 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-50">Tambah/Edit Layanan</button>
-              <button onClick={() => openCompletionModal(detailWO)} className="rounded-lg bg-green-600 px-4 py-2 text-sm font-semibold text-white hover:bg-green-700">Tandai Selesai</button>
+              <button onClick={() => { handleOpenModal(detailWO, true); setDetailWO(null); }} className="rounded-lg border border-blue-300 bg-white min-h-11 px-4 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-50">Tambah/Edit Layanan</button>
+              <button onClick={() => openCompletionModal(detailWO)} className="rounded-lg bg-green-600 min-h-11 px-4 py-2 text-sm font-semibold text-white hover:bg-green-700">Tandai Selesai</button>
               <button
                 onClick={() => { requestStatusChange(detailWO, 'Closed'); setDetailWO(null); }}
-                className="rounded-lg border border-red-700 bg-red-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-red-700"
+                className="rounded-lg border border-red-700 bg-red-600 min-h-11 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-red-700"
                 style={{ backgroundColor: '#dc2626', borderColor: '#b91c1c', color: '#ffffff' }}
               >
                 Batalkan Pekerjaan
@@ -188,24 +188,24 @@ export default function WorkOrderDetailView({
             </>
           )}
           {hasPermission('invoice:create') && canEditWorkOrderInActiveBranch(detailWO) && detailWO.status === 'Selesai' && !detailWO.invoiceId && validBillingTotal(detailWO.total, detailWO.billingTreatment) && (
-            <button onClick={() => { handleOpenInvoiceModal(detailWO); setDetailWO(null); }} className="rounded-lg bg-green-600 px-4 py-2 text-sm font-semibold text-white hover:bg-green-700">Buat Faktur</button>
+            <button onClick={() => { handleOpenInvoiceModal(detailWO); setDetailWO(null); }} className="rounded-lg bg-green-600 min-h-11 px-4 py-2 text-sm font-semibold text-white hover:bg-green-700">Buat Faktur</button>
           )}
           {canEditWorkOrderInActiveBranch(detailWO) && detailWO.status === 'Selesai' && !detailWO.invoiceId && (
-            <button onClick={() => { requestStatusChange(detailWO, 'Closed'); setDetailWO(null); }} className="rounded-lg bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700">Batalkan / Lost Sales</button>
+            <button onClick={() => { requestStatusChange(detailWO, 'Closed'); setDetailWO(null); }} className="rounded-lg bg-rose-600 min-h-11 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700">Batalkan / Lost Sales</button>
           )}
           {canEditWorkOrderInActiveBranch(detailWO) && detailWO.status === 'Closed' && !detailWO.continuedToWoId && hasPermission('wo:create') && (
-            <button onClick={() => setLostSalesFollowUp(detailWO)} className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700">Tindak Lanjut</button>
+            <button onClick={() => setLostSalesFollowUp(detailWO)} className="rounded-lg bg-blue-600 min-h-11 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700">Tindak Lanjut</button>
           )}
-          {canEditWorkOrderInActiveBranch(detailWO) && detailWO.status === 'Register' && <button onClick={() => { handleOpenModal(detailWO); setDetailWO(null); }} className="rounded-lg border border-blue-300 bg-white px-4 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-50">Edit WO</button>}
-          {canShowAdminRowActions && canEditWorkOrderInActiveBranch(detailWO) && detailWO.status === 'Closed' && !detailWO.invoiceId && <button onClick={() => { handleOpenModal(detailWO); setDetailWO(null); }} className="rounded-lg border border-blue-300 bg-white px-4 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-50">Koreksi Customer/Kendaraan</button>}
-          <button onClick={() => closeDetailTab(detailWO.id)} className="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-100">Tutup</button>
+          {canEditWorkOrderInActiveBranch(detailWO) && detailWO.status === 'Register' && <button onClick={() => { handleOpenModal(detailWO); setDetailWO(null); }} className="rounded-lg border border-blue-300 bg-white min-h-11 px-4 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-50">Edit WO</button>}
+          {canShowAdminRowActions && canEditWorkOrderInActiveBranch(detailWO) && detailWO.status === 'Closed' && !detailWO.invoiceId && <button onClick={() => { handleOpenModal(detailWO); setDetailWO(null); }} className="rounded-lg border border-blue-300 bg-white min-h-11 px-4 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-50">Koreksi Customer/Kendaraan</button>}
+          <button onClick={() => closeDetailTab(detailWO.id)} className="rounded-lg border border-gray-300 bg-white min-h-11 px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-100">Tutup</button>
           {canEditWorkOrderInActiveBranch(detailWO) && detailWO.status === 'Selesai' && !detailWO.invoiceId && (
             <button onClick={() => { const selected = detailWO; setDetailWO(null); void handleReopenCompletedWorkOrder(selected); }} className="inline-flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg border border-orange-300 bg-white text-orange-700 hover:bg-orange-50" title="Kembali ke Dikerjakan" aria-label={`Kembalikan ${detailWO.woNumber} ke Dikerjakan`}><Undo2 className="h-5 w-5" /></button>
           )}
           {canEditWorkOrderInActiveBranch(detailWO) && detailWO.status === 'Register' && !detailWO.continuedToWoId && (
             <button
               onClick={() => { requestStatusChange(detailWO, 'Closed'); setDetailWO(null); }}
-              className="rounded-lg border border-red-700 bg-red-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-red-700"
+              className="rounded-lg border border-red-700 bg-red-600 min-h-11 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-red-700"
               style={{ backgroundColor: '#dc2626', borderColor: '#b91c1c', color: '#ffffff' }}
             >
               Lost Sales
