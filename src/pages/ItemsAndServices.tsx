@@ -176,6 +176,7 @@ export default function ItemsAndServices() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [editingItem, setEditingItem] = useState<Item | null>(null);
   const [showScanner, setShowScanner] = useState(false);
+  const [scanMiss, setScanMiss] = useState<{ text: string; round: number } | null>(null);
   const [editingCategory, setEditingCategory] = useState<ItemCategory | null>(null);
   const [itemForm, setItemForm] = useState(emptyItem);
   const [branchMinimumForm, setBranchMinimumForm] = useState<BranchMinimumInput[]>([]);
@@ -486,12 +487,13 @@ export default function ItemsAndServices() {
     return () => { active = false; };
   }, [currentUser?.id, data.items.length, usagePeriod]);
 
+  const closeScanner = () => { setShowScanner(false); setScanMiss(null); };
+
   const handleScanned = (text: string) => {
-    setShowScanner(false);
     const matches = findItemsByScan(data.items, text);
-    if (matches.length === 1) { openItemModal(matches[0]); return; }
-    setSearch(text);
-    if (!matches.length) window.alert(`Barcode "${text}" belum terdaftar di data barang.`);
+    if (!matches.length) { setScanMiss(current => ({ text, round: (current?.round ?? 0) + 1 })); return; }
+    closeScanner();
+    if (matches.length === 1) openItemModal(matches[0]); else setSearch(text);
   };
 
   const openItemModal = (item?: Item) => {
@@ -1541,7 +1543,7 @@ export default function ItemsAndServices() {
         actions={<>
           {hasPermission('item:create') && <button type="button" className="stock-movement-tool-button mobile-primary-tool" title="Barang Baru" aria-label="Barang Baru" onClick={() => openItemModal()}><Plus size={20}/></button>}
         </>}
-        searchAddon={<button type="button" className="stock-movement-tool-button mobile-primary-tool" title="Scan barcode" aria-label="Scan barcode" onClick={() => setShowScanner(true)}><ScanBarcode size={20}/></button>}
+        searchAddon={<button type="button" className="stock-movement-tool-button mobile-primary-tool" title="Scan barcode" aria-label="Scan barcode" onClick={() => { setScanMiss(null); setShowScanner(true); }}><ScanBarcode size={20}/></button>}
         actionsAfterSearch={<>
           <button type="button" className="stock-movement-tool-button" title="Muat ulang daftar" onClick={() => void refreshData()}><RefreshCw size={18}/></button>
           <button type="button" className="stock-movement-tool-button" title="Kelola kategori" aria-label="Kelola kategori" onClick={() => setShowCategoryList(true)}><FolderTree size={18}/></button>
@@ -1689,7 +1691,7 @@ export default function ItemsAndServices() {
       </div>
       </div>}
 
-      {showScanner && <BarcodeScannerDialog onClose={() => setShowScanner(false)} onDetected={handleScanned} />}
+      {showScanner && <BarcodeScannerDialog key={scanMiss?.round ?? 0} notice={scanMiss?.text} onSearchNotice={() => { if (scanMiss) setSearch(scanMiss.text); closeScanner(); }} onClose={closeScanner} onDetected={handleScanned} />}
 
       {/* ========== Item Modal ========== */}
       {showItemModal && showItemInfo && editingItem && <ItemInfoPhone
