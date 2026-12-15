@@ -320,6 +320,11 @@ const pageTitles: Record<string, string> = {
   "/historical-entry": "Input Cepat Historis",
 };
 
+// Tab yang dibuka dibatasi supaya halaman yang dipertahankan tidak membebani memori.
+const MAX_WORKSPACE_TABS = 10;
+// Halaman dengan draf yang dijaga: tidak ditutup otomatis, dan ditampilkan dulu sebelum ditutup.
+const GUARDED_TAB_PATHS = new Set(["/workorders", "/invoices"]);
+
 const workspacePathFor = (path: string) =>
   path.startsWith("/receipts/") ? "/receipts" : path.startsWith("/requests/") ? "/requests" : path;
 
@@ -703,13 +708,21 @@ export default function Layout() {
   } = useApp();
 
   const outlet = useOutlet();
-  const invoiceActive = location.pathname === '/invoices';
-  const invoiceTabOpen = workspaceTabs.some(tab => tab.path === '/invoices');
-  const lastInvoiceOutlet = useRef<ReactElement | null>(null);
+  // Semua tab yang terbuka tetap terpasang (tersembunyi) seperti Accurate, sehingga
+  // filter, posisi gulir, dan isian tidak hilang saat pindah tab.
+  const activeTabPath = workspacePathFor(location.pathname);
+  const tabPages = useRef(new Map<string, ReactElement | null>());
+  const pendingClose = useRef<string | null>(null);
   useLayoutEffect(() => {
-    if (invoiceActive) lastInvoiceOutlet.current = outlet;
-    else if (!invoiceTabOpen) lastInvoiceOutlet.current = null;
-  }, [outlet, invoiceActive, invoiceTabOpen]);
+    tabPages.current.set(activeTabPath, outlet);
+    for (const path of tabPages.current.keys()) {
+      if (path !== activeTabPath && !workspaceTabs.some(tab => tab.path === path)) tabPages.current.delete(path);
+    }
+  }, [outlet, activeTabPath, workspaceTabs]);
+  const mountedTabPaths = workspaceTabs
+    .map(tab => tab.path)
+    .filter(path => path === activeTabPath || tabPages.current.has(path));
+  if (!mountedTabPaths.includes(activeTabPath)) mountedTabPaths.push(activeTabPath);
 
   const isAll = currentBranchId === "ALL";
   const activeBranches = data.branches.filter((branch) => branch.isActive);
@@ -778,6 +791,12 @@ export default function Layout() {
   };
 
   const closeWorkspaceTab = async (path: string) => {
+    // Draf di tab tersembunyi hanya bisa ditanyakan setelah halamannya tampil.
+    if (workspacePathFor(location.pathname) !== path && GUARDED_TAB_PATHS.has(path) && tabPages.current.has(path)) {
+      pendingClose.current = path;
+      await navigateWithEditorGuard(path);
+      return;
+    }
     const index = workspaceTabs.findIndex((tab) => tab.path === path);
     const remaining = workspaceTabs.filter((tab) => tab.path !== path);
     if (workspacePathFor(location.pathname) === path) {
@@ -800,6 +819,12 @@ export default function Layout() {
     setMobileMenuOpen(false);
     setDesktopMenuOpen(null);
   }, [location.pathname]);
+  useEffect(() => {
+    const path = pendingClose.current;
+    if (!path || path !== workspacePathFor(location.pathname)) return;
+    pendingClose.current = null;
+    void closeWorkspaceTab(path);
+  }, [location.pathname]);
   const canMapReceiptSupplier = hasPermission('receipt:supplier');
   useEffect(() => {
     const path = workspacePathFor(location.pathname);
@@ -814,7 +839,15 @@ export default function Layout() {
           ? accessibleTabs.filter((tab) => !tab.path.startsWith("/receipts/"))
           : accessibleTabs;
       const existing = withoutReceiptChildren.find((tab) => tab.path === path);
-      if (!existing) return [...withoutReceiptChildren, { path, label }];
+      if (!existing) {
+        const next = [...withoutReceiptChildren, { path, label }];
+        while (next.length > MAX_WORKSPACE_TABS) {
+          const oldest = next.findIndex((tab) => tab.path !== path && !GUARDED_TAB_PATHS.has(tab.path));
+          if (oldest < 0) break;
+          next.splice(oldest, 1);
+        }
+        return next;
+      }
       if (existing.label === label) return withoutReceiptChildren;
       return withoutReceiptChildren.map((tab) =>
         tab.path === path ? { ...tab, label } : tab,
@@ -1476,13 +1509,14 @@ export default function Layout() {
         >
           <div className="app-module-content">
             <EditorGuardProvider registry={editorGuard}>
-            <Suspense fallback={<p className="px-4 py-6 text-sm text-gray-500" role="status">Memuat halaman…</p>}>
-            {(invoiceActive || (invoiceTabOpen && lastInvoiceOutlet.current)) && (
-              <ReactActivity key={currentUser?.id + ':' + currentBranchId} mode={invoiceActive ? 'visible' : 'hidden'}>
-                {invoiceActive ? outlet : lastInvoiceOutlet.current}
+            <Suspense fallback={null}>
+            {mountedTabPaths.map(path => (
+              <ReactActivity key={currentUser?.id + ':' + currentBranchId + ':' + path} mode={path === activeTabPath ? 'visible' : 'hidden'}>
+                <Suspense fallback={<p className="px-4 py-6 text-sm text-gray-500" role="status">Memuat halaman…</p>}>
+                  {path === activeTabPath ? outlet : tabPages.current.get(path)}
+                </Suspense>
               </ReactActivity>
-            )}
-            {!invoiceActive && outlet}
+            ))}
             </Suspense>
             </EditorGuardProvider>
           </div>
