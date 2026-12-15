@@ -15,6 +15,7 @@ import {
   Settings,
   Menu,
   Bell,
+  TriangleAlert,
   User,
   ChevronDown,
   ChevronLeft,
@@ -60,7 +61,7 @@ import {
 } from "lucide-react";
 import { Activity as ReactActivity, Suspense, useState, useEffect, useLayoutEffect, useRef, type ReactElement, useCallback } from "react";
 import { useApp } from "../context/AppContext";
-import { buildWorkOrderAttentionItems, countWorkOrderAttentionByKind } from "../lib/workOrderAttention";
+import { buildWorkOrderAttentionItems } from "../lib/workOrderAttention";
 import { localDateKey } from "../lib/date";
 import {
   PROCESS_QUEUE_EVENT,
@@ -68,6 +69,7 @@ import {
   clearFinishedSystemProcesses,
   readProcessQueue,
 } from "../lib/processQueue";
+import { useWarningLamp } from "../hooks/useWarningLamp";
 import { createEditorGuardRegistry } from "../lib/editorGuardRegistry";
 import { EditorGuardProvider } from "../hooks/useUnsavedEditorGuard";
 
@@ -739,7 +741,11 @@ export default function Layout() {
     data.invoices,
     localDateKey(),
   );
-  const workOrderAttentionCounts = countWorkOrderAttentionByKind(workOrderAttentionItems);
+  const warning = useWarningLamp(workOrderAttentionItems, localDateKey());
+  const openWarning = (to: string) => {
+    setNotificationMenuOpen(false);
+    void navigateWithEditorGuard(to);
+  };
   const openWorkOrderAttention = () => {
     setNotificationMenuOpen(false);
     void navigateWithEditorGuard('/workorders?attention=1');
@@ -1101,7 +1107,7 @@ export default function Layout() {
       <div className="flex flex-1 flex-col overflow-hidden lg:pt-10">
         {/* Header */}
         <header
-          className={`${location.pathname === "/ai" ? "hidden lg:flex" : "flex"} ${branchMenuOpen ? "z-[80]" : ""} app-brand-header relative flex-shrink-0 items-center justify-between border-b border-blue-300/30 px-3 py-2.5 shadow-sm sm:px-5 sm:py-2 lg:fixed lg:inset-x-0 lg:top-0 lg:z-[75] lg:h-12 lg:py-1`}
+          className={`${location.pathname === "/ai" ? "hidden lg:flex" : "flex"} ${branchMenuOpen || notificationMenuOpen ? "z-[80]" : ""} app-brand-header relative flex-shrink-0 items-center justify-between border-b border-blue-300/30 px-3 py-2.5 shadow-sm sm:px-5 sm:py-2 lg:fixed lg:inset-x-0 lg:top-0 lg:z-[75] lg:h-12 lg:py-1`}
         >
           <div className="hidden items-center gap-2.5 lg:flex">
             <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-cyan-400 to-blue-500 shadow-sm">
@@ -1324,53 +1330,49 @@ export default function Layout() {
               )}
             </div>
 
-            <div className="relative hidden sm:block">
+            <div className="relative">
               <button
                 type="button"
                 onClick={() => setNotificationMenuOpen(value => !value)}
                 className="relative flex h-9 w-9 items-center justify-center rounded-lg text-blue-100 transition-colors hover:bg-white/15 hover:text-white lg:h-8 lg:w-8"
-                title={`${workOrderAttentionItems.length} pekerjaan perlu tindakan`}
-                aria-label={`Notifikasi, ${workOrderAttentionItems.length} perlu tindakan`}
+                title={`${warning.total} perlu tindakan`}
+                aria-label={`Peringatan, ${warning.total} perlu tindakan`}
               >
-                <Bell className="h-4 w-4" />
-                {workOrderAttentionItems.length > 0 && (
-                  <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[9px] font-bold leading-none text-white">
-                    {workOrderAttentionItems.length > 99 ? '99+' : workOrderAttentionItems.length}
+                {warning.level
+                  ? <TriangleAlert className={`h-5 w-5 ${warning.level === 'red' ? 'text-red-400' : 'text-amber-300'}`} />
+                  : <Bell className="h-4 w-4" />}
+                {warning.total > 0 && (
+                  <span className={`absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[9px] font-bold leading-none ${warning.level === 'red' ? 'bg-red-500 text-white' : 'bg-amber-400 text-slate-900'}`}>
+                    {warning.total > 99 ? '99+' : warning.total}
                   </span>
                 )}
               </button>
               {notificationMenuOpen && (
                 <>
                   <button type="button" className="fixed inset-0 z-40 cursor-default" onClick={() => setNotificationMenuOpen(false)} aria-label="Tutup notifikasi" />
-                  <div className="absolute right-0 z-50 mt-2 w-80 overflow-hidden rounded-lg border border-gray-200 bg-white text-gray-800 shadow-xl">
-                    <div className="flex items-center justify-between border-b border-gray-100 px-4 py-3">
-                      <div>
-                        <p className="text-sm font-semibold">Perlu Tindakan</p>
-                        <p className="text-xs text-gray-500">{workOrderAttentionItems.length} pekerjaan perlu ditangani</p>
-                      </div>
-                      <Bell className="h-4 w-4 text-blue-600" />
+                  <div className="absolute right-0 z-50 mt-2 w-80 overflow-hidden rounded-lg border border-gray-200 bg-white text-gray-800 shadow-xl max-sm:fixed max-sm:left-3 max-sm:right-3 max-sm:top-[56px] max-sm:w-auto">
+                    <div className="border-b border-gray-100 px-4 py-3">
+                      <p className="text-sm font-semibold">Perlu Tindakan</p>
+                      <p className="text-xs text-gray-500">Merah: segera. Kuning: urus hari ini.</p>
                     </div>
-                    {workOrderAttentionItems.length === 0 ? (
-                      <p className="px-4 py-8 text-center text-sm text-gray-500">Tidak ada pekerjaan tertunda.</p>
+                    {warning.rows.length === 0 ? (
+                      <p className="px-4 py-8 text-center text-sm text-gray-500">Semua aman.</p>
                     ) : (
                       <div className="divide-y divide-gray-100">
-                        <button type="button" onClick={openWorkOrderAttention} className="flex w-full items-center justify-between px-4 py-2.5 text-left text-sm hover:bg-amber-50">
-                          <span>Register Mengambang</span><strong className="text-amber-700">{workOrderAttentionCounts.register}</strong>
-                        </button>
-                        <button type="button" onClick={openWorkOrderAttention} className="flex w-full items-center justify-between px-4 py-2.5 text-left text-sm hover:bg-orange-50">
-                          <span>Dikerjakan Terlambat</span><strong className="text-orange-700">{workOrderAttentionCounts.process}</strong>
-                        </button>
-                        <button type="button" onClick={openWorkOrderAttention} className="flex w-full items-center justify-between px-4 py-2.5 text-left text-sm hover:bg-blue-50">
-                          <span>Selesai Belum Faktur</span><strong className="text-blue-700">{workOrderAttentionCounts.invoice}</strong>
-                        </button>
-                        <button type="button" onClick={openWorkOrderAttention} className="flex w-full items-center justify-between px-4 py-2.5 text-left text-sm hover:bg-rose-50">
-                          <span>Faktur Belum Lunas</span><strong className="text-rose-700">{workOrderAttentionCounts.payment}</strong>
-                        </button>
+                        {warning.rows.map(row => (
+                          <button key={row.key} type="button" onClick={() => openWarning(row.to)} className="flex min-h-11 w-full items-center gap-3 px-4 py-2.5 text-left text-sm hover:bg-slate-50">
+                            <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${row.level === 'red' ? 'bg-red-500' : 'bg-amber-400'}`} aria-label={row.level === 'red' ? 'Merah' : 'Kuning'} role="img" />
+                            <span className="min-w-0 flex-1">{row.label}</span>
+                            <strong className="shrink-0">{row.value ?? row.count}</strong>
+                          </button>
+                        ))}
                       </div>
                     )}
-                    <button type="button" onClick={openWorkOrderAttention} className="w-full border-t border-gray-100 px-4 py-3 text-sm font-semibold text-blue-700 hover:bg-blue-50">
-                      Buka semua tindakan
-                    </button>
+                    {workOrderAttentionItems.length > 0 && (
+                      <button type="button" onClick={openWorkOrderAttention} className="w-full border-t border-gray-100 px-4 py-3 text-sm font-semibold text-blue-700 hover:bg-blue-50">
+                        Buka semua tindakan WO
+                      </button>
+                    )}
                   </div>
                 </>
               )}
