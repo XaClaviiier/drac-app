@@ -3,11 +3,14 @@ import { Keyboard, X } from 'lucide-react';
 
 type Props = {
   onDetected: (text: string) => void;
+  /** Pesan hasil scan sebelumnya (mis. barcode belum terdaftar); kamera tetap terbuka untuk scan lagi. */
+  notice?: string;
+  onSearchNotice?: () => void;
   onClose: () => void;
 };
 
 /** Scan barcode lewat kamera belakang HP. Library dimuat hanya saat dialog dibuka. */
-export default function BarcodeScannerDialog({ onDetected, onClose }: Props) {
+export default function BarcodeScannerDialog({ onDetected, onClose, notice, onSearchNotice }: Props) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const detectedRef = useRef(onDetected);
   const [status, setStatus] = useState<'starting' | 'scanning' | 'error'>('starting');
@@ -105,6 +108,7 @@ export default function BarcodeScannerDialog({ onDetected, onClose }: Props) {
           </div>
         )}
         {status === 'starting' && <p className="absolute inset-x-0 top-6 text-center text-sm text-white">Membuka kamera…</p>}
+        {notice && <div role="status" className="absolute inset-x-4 top-4 rounded-lg bg-white p-3 shadow-lg"><p className="text-sm font-semibold text-slate-900">Barcode belum terdaftar</p><p className="mt-0.5 break-all font-mono text-xs text-slate-600">{notice}</p><div className="mt-2 flex items-center justify-between gap-2"><span className="text-xs text-slate-500">Scan barang lain, atau</span>{onSearchNotice && <button type="button" onClick={onSearchNotice} className="h-9 rounded border border-blue-600 px-3 text-sm font-semibold text-blue-600">Cari di daftar</button>}</div></div>}
         {status === 'scanning' && <p className="absolute inset-x-0 bottom-6 text-center text-sm text-white">Arahkan barcode ke dalam kotak</p>}
         {status === 'error' && <p role="alert" className="absolute inset-x-4 top-6 rounded bg-white p-3 text-sm text-slate-800">{message}</p>}
       </div>
