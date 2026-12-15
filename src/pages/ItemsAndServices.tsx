@@ -23,6 +23,7 @@ import { previewItemCode } from '../lib/itemCode';
 import { orderLinesFromItems } from '../lib/orderBarangLines';
 import { itemVehicleFilterOptions, matchesItemVehicle } from '../lib/itemVehicleFilter';
 import ItemFitmentSummary from '../components/ItemFitmentSummary';
+import ItemInfoPhone from '../components/ItemInfoPhone';
 import VehicleCompatibilityPicker, { type VehicleCatalogBrandOption } from '../components/VehicleCompatibilityPicker';
 import ItemSubstituteTable from '../components/ItemSubstituteTable';
 import ItemFitmentModal from '../components/ItemFitmentModal';
@@ -143,8 +144,9 @@ export default function ItemsAndServices() {
   const [showItemModal, setShowItemModal] = useState(false);
   useAccurateDocumentCanvas(showItemModal);
   const [itemFormTab, setItemFormTab] = useState<'general' | 'account' | 'image' | 'other' | 'movement' | 'warehouse'>('general');
-  // HP: form ringkas (isian yang sering dipakai) sampai pengguna minta lengkap.
-  const [showAllItemFields, setShowAllItemFields] = useState(false);
+  // HP: barang lama dibuka sebagai rincian; form dibagi bagian lipat.
+  const [showItemInfo, setShowItemInfo] = useState(false);
+  const [openSections, setOpenSections] = useState({ stock: false, more: false });
   // Merek kendaraan yang dipilih tangan, di luar yang datang dari Kendaraan yang Cocok.
   const [pickedVehicleBrandIds, setPickedVehicleBrandIds] = useState<string[]>([]);
   // Part pengganti dan kendaraan yang cocok diedit lewat modal dari tab Umum, sebagai draf sampai Terapkan.
@@ -474,7 +476,8 @@ export default function ItemsAndServices() {
   const openItemModal = (item?: Item) => {
     setItemFormTab(item && stockCardMode ? 'movement' : 'general');
     setFitmentEditor(null);
-    setShowAllItemFields(false);
+    setOpenSections({ stock: false, more: false });
+    setShowItemInfo(Boolean(item) && !stockCardMode);
     setPickedVehicleBrandIds(item ? (item.vehicleBrandIds?.length ? item.vehicleBrandIds : item.vehicleBrandId ? [item.vehicleBrandId] : []).filter(id => !item.vehicleCompatibilities?.some(row => row.brandId === id)) : []);
     if (item) {
       setEditingItem(item);
@@ -1452,8 +1455,13 @@ export default function ItemsAndServices() {
     <select aria-label="Gudang" value={warehouseId} onChange={event => setWarehouseId(event.target.value)}><option value="">Semua gudang</option>{stockWarehouses.map(warehouse => <option key={warehouse.id} value={warehouse.id}>{warehouse.name}</option>)}</select>
   </>;
 
-  const compactItemForm = !showAllItemFields && itemFormTab === 'general';
-  const phoneHidden = compactItemForm ? 'max-sm:hidden' : '';
+  const stockHidden = openSections.stock ? '' : 'max-sm:hidden';
+  const moreHidden = openSections.more ? '' : 'max-sm:hidden';
+  const sectionToggle = (key: 'stock' | 'more', title: string, order: string) => (
+    <button type="button" aria-expanded={openSections[key]} onClick={() => setOpenSections(current => ({ ...current, [key]: !current[key] }))} className={`${order} mt-4 flex h-11 w-full items-center justify-between border-t border-slate-200 text-sm font-semibold text-slate-900 sm:hidden`}>
+      {title}<ChevronDown className={`h-4 w-4 text-blue-600 ${openSections[key] ? 'rotate-180' : ''}`} />
+    </button>
+  );
 
   return (
     <div className={!showItemModal && itemListTab === 'list' ? 'app-module-page inventory-list-page' : 'app-module-page'}>
@@ -1657,10 +1665,17 @@ export default function ItemsAndServices() {
       </div>}
 
       {/* ========== Item Modal ========== */}
+      {showItemModal && showItemInfo && editingItem && <ItemInfoPhone
+        item={editingItem}
+        brandName={itemBrands.find(row => row.id === editingItem.itemBrandId)?.name}
+        warehouses={itemWarehouseRows}
+        onEdit={hasPermission('item:edit') ? () => setShowItemInfo(false) : undefined}
+        onHistory={() => { setItemFormTab('movement'); setShowItemInfo(false); }}
+      />}
       {showItemModal && (
-        <div className="min-h-[calc(100vh-175px)] bg-[#f4f4f4]">
+        <div className={`${showItemInfo ? 'max-sm:hidden ' : ''}min-h-[calc(100vh-175px)] bg-[#f4f4f4]`}>
           <div className="flex min-h-[calc(100vh-175px)] w-full flex-col overflow-hidden border border-slate-300 bg-[#f4f4f4] shadow-sm">
-            <div className={`${compactItemForm ? 'max-sm:hidden ' : ''}flex flex-shrink-0 items-end justify-between gap-1 border-b border-slate-400 bg-[#f4f4f4] px-4 pt-1 max-sm:overflow-x-auto max-sm:px-2 max-sm:[&_button]:min-h-11 max-sm:[&_button]:whitespace-nowrap max-sm:[&>div]:shrink-0`}>
+            <div className={`${itemFormTab === 'general' && !openSections.more ? 'max-sm:hidden ' : ''}flex flex-shrink-0 items-end justify-between gap-1 border-b border-slate-400 bg-[#f4f4f4] px-4 pt-1 max-sm:overflow-x-auto max-sm:px-2 max-sm:[&_button]:min-h-11 max-sm:[&_button]:whitespace-nowrap max-sm:[&>div]:shrink-0`}>
               <div className="flex items-end gap-1">{([
                   ['general', 'Umum'],
                   ['account', 'Akun'], ['image', 'Gambar'], ['other', 'Lain-lain'],
@@ -1672,7 +1687,7 @@ export default function ItemsAndServices() {
                 <button type="button" onClick={() => setItemFormTab('warehouse')} className={`rounded-t border border-b-0 px-5 py-2 text-sm ${itemFormTab === 'warehouse' ? 'border-t-2 border-t-blue-600 bg-white font-semibold text-slate-900' : 'bg-[#d6d6d6] text-slate-600 hover:bg-[#e2e2e2]'}`}>Gudang</button>
               </div>}
             </div>
-            <form id="item-entry-form" onSubmit={saveItem} className="relative min-h-0 flex-1 overflow-y-auto bg-[#f4f4f4] p-2 sm:p-3 lg:pr-[var(--app-form-action-inset)]">
+            <form id="item-entry-form" onSubmit={saveItem} className="relative min-h-0 flex-1 overflow-y-auto bg-[#f4f4f4] p-2 max-sm:pb-20 sm:p-3 lg:pr-[var(--app-form-action-inset)]">
               <AccurateFormActionRail
                 ariaLabel="Aksi Barang dan Jasa"
                 className={ui.documentRail}
@@ -1682,65 +1697,67 @@ export default function ItemsAndServices() {
                 more={{ onClick: () => setItemFormTab('other'), title: 'Buka informasi lain-lain' }}
                 remove={editingItem && hasPermission('item:delete') ? { onClick: () => removeItem(editingItem), title: 'Hapus barang/jasa' } : undefined}
               />
-              {itemFormTab === 'general' && <div className="min-h-[520px] rounded border border-slate-300 bg-white p-4 shadow-sm">
-                <div className="grid gap-8 lg:grid-cols-2 lg:gap-10 xl:gap-12">
+              {itemFormTab === 'general' && <div className="min-h-[520px] rounded border border-slate-300 bg-white p-4 shadow-sm max-sm:min-h-0">
+                <div className="grid gap-8 max-sm:gap-4 lg:grid-cols-2 lg:gap-10 xl:gap-12">
                   <section>
                     <h4 className="mb-3 border-b border-slate-300 pb-2 text-lg font-medium text-blue-600">Informasi Barang &amp; Jasa</h4>
                     <div className="grid grid-cols-[minmax(0,1fr)] items-center gap-x-4 gap-y-1 text-sm sm:grid-cols-[150px_minmax(0,1fr)] sm:gap-y-3 max-sm:[&>label]:mt-2">
-                      <label>Nama Barang <span className="text-red-600">*</span></label>
-                      <input autoFocus required value={itemForm.name} onChange={(e) => setItemForm({ ...itemForm, name: e.target.value })} className={`h-9 rounded border border-slate-300 bg-white px-3 ${isItemNameUpper(data.settings) ? "uppercase" : ""} outline-none focus:border-blue-500 focus:shadow-[0_0_5px_rgba(59,130,246,.45)]`} />
-                      <label htmlFor="item-receipt-description" className={phoneHidden}>Deskripsi Nota</label>
-                      <input id="item-receipt-description" value={itemForm.receiptDescription} onChange={(e) => setItemForm({ ...itemForm, receiptDescription: e.target.value })} placeholder="Nama/keterangan pada WO dan faktur" className={`${phoneHidden} h-9 rounded border border-slate-300 bg-white px-3`} />
-                      <label>Kategori Barang <span className="text-red-600">*</span></label>
-                      <div className="flex gap-2"><select required value={itemForm.categoryId} onChange={(e) => setItemForm({ ...itemForm, categoryId: e.target.value })} className="h-9 min-w-0 flex-1 rounded border border-slate-300 bg-white px-2 outline-none focus:border-blue-500">
+                      <label className="max-sm:order-2">Nama Barang <span className="text-red-600">*</span></label>
+                      <input autoFocus required value={itemForm.name} onChange={(e) => setItemForm({ ...itemForm, name: e.target.value })} className={`max-sm:order-2 h-9 rounded border border-slate-300 bg-white px-3 ${isItemNameUpper(data.settings) ? "uppercase" : ""} outline-none focus:border-blue-500 focus:shadow-[0_0_5px_rgba(59,130,246,.45)]`} />
+                      <label htmlFor="item-receipt-description" className={`max-sm:order-[13] ${moreHidden}`}>Deskripsi Nota</label>
+                      <input id="item-receipt-description" value={itemForm.receiptDescription} onChange={(e) => setItemForm({ ...itemForm, receiptDescription: e.target.value })} placeholder="Nama/keterangan pada WO dan faktur" className={`max-sm:order-[13] ${moreHidden} h-9 rounded border border-slate-300 bg-white px-3`} />
+                      <label className="max-sm:order-3">Kategori Barang <span className="text-red-600">*</span></label>
+                      <div className="flex gap-2 max-sm:order-3"><select required value={itemForm.categoryId} onChange={(e) => setItemForm({ ...itemForm, categoryId: e.target.value })} className="h-9 min-w-0 flex-1 rounded border border-slate-300 bg-white px-2 outline-none focus:border-blue-500">
                         <option value="">Pilih kategori</option>
                         {data.itemCategories.filter((cat) => cat.isActive).map((cat) => <option key={cat.id} value={cat.id}>{cat.name}</option>)}
                       </select>{hasPermission('item:create') && <button type="button" onClick={() => openCategoryModal()} title="Kategori Baru" aria-label="Tambah kategori barang" className="flex h-9 w-10 items-center justify-center rounded border border-blue-500 text-blue-700 hover:bg-blue-50"><Plus className="h-4 w-4"/></button>}</div>
-                      <label className={editingItem ? phoneHidden : ''}>Jenis Barang</label>
-                      <select disabled={itemTypeLocked} value={itemForm.type} onChange={(e) => handleItemTypeChange(e.target.value as ItemType)} className={`${editingItem ? phoneHidden : ''} h-9 rounded border border-slate-300 bg-white px-2 disabled:bg-slate-100`}>
+                      <label className="max-sm:order-1">Jenis Barang</label>
+                      <select disabled={itemTypeLocked} value={itemForm.type} onChange={(e) => handleItemTypeChange(e.target.value as ItemType)} className={`max-sm:order-1 h-9 rounded border border-slate-300 bg-white px-2 disabled:bg-slate-100`}>
                         {allItemTypes.map((type) => <option key={type} value={type}>{type}</option>)}
                       </select>
-                      <label>Merek Barang</label>
-                      <div className="flex gap-2"><select disabled={itemForm.type==='Jasa'||itemForm.type==='Group'} value={itemForm.itemBrandId} onChange={e=>{const selected=itemBrands.find(row=>row.id===e.target.value);setItemForm({...itemForm,itemBrandId:e.target.value,brand:selected?.name||''});}} className="h-9 min-w-0 flex-1 rounded border border-slate-300 bg-white px-2 disabled:bg-slate-100"><option value="">Tanpa merek</option>{itemBrands.filter(row=>row.isActive||row.id===itemForm.itemBrandId).map(row=><option key={row.id} value={row.id}>{row.code} - {row.name} ({row.usageCount||0})</option>)}</select>{hasPermission('item:create') && <button type="button" disabled={itemForm.type==='Jasa'||itemForm.type==='Group'} onClick={()=>openBrandEditor()} title="Merek Baru" aria-label="Tambah merek barang" className="flex h-9 w-10 items-center justify-center rounded border border-blue-500 text-blue-700 hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-40"><Plus className="h-4 w-4"/></button>}</div>
-                      <label>Kode Barang <span className="text-red-600">*</span></label>
-                      <input readOnly value={editingItem ? itemForm.code : nextItemCode()} className="h-9 rounded border border-slate-300 bg-slate-100 px-3 font-mono font-semibold uppercase text-blue-700" />
-                      <label className={phoneHidden}>UPC/Barcode</label>
-                      <input disabled={itemForm.type === 'Jasa' || itemForm.type === 'Group'} value={itemForm.barcode} onChange={(e) => setItemForm({ ...itemForm, barcode: e.target.value.trim() })} placeholder="Scan atau ketik barcode" className={`${phoneHidden} h-9 rounded border border-slate-300 bg-white px-3 font-mono outline-none disabled:bg-slate-100`} />
-                      <label>Satuan <span className="text-red-600">*</span></label>
-                      <select value={itemForm.unit} onChange={(e) => setItemForm({ ...itemForm, unit: e.target.value })} className="h-9 rounded border border-slate-300 bg-white px-2">
+                      <label className="max-sm:order-4">Merek Barang</label>
+                      <div className="flex gap-2 max-sm:order-4"><select disabled={itemForm.type==='Jasa'||itemForm.type==='Group'} value={itemForm.itemBrandId} onChange={e=>{const selected=itemBrands.find(row=>row.id===e.target.value);setItemForm({...itemForm,itemBrandId:e.target.value,brand:selected?.name||''});}} className="h-9 min-w-0 flex-1 rounded border border-slate-300 bg-white px-2 disabled:bg-slate-100"><option value="">Tanpa merek</option>{itemBrands.filter(row=>row.isActive||row.id===itemForm.itemBrandId).map(row=><option key={row.id} value={row.id}>{row.code} - {row.name} ({row.usageCount||0})</option>)}</select>{hasPermission('item:create') && <button type="button" disabled={itemForm.type==='Jasa'||itemForm.type==='Group'} onClick={()=>openBrandEditor()} title="Merek Baru" aria-label="Tambah merek barang" className="flex h-9 w-10 items-center justify-center rounded border border-blue-500 text-blue-700 hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-40"><Plus className="h-4 w-4"/></button>}</div>
+                      <label className="max-sm:order-5">Kode Barang <span className="text-red-600">*</span></label>
+                      <input readOnly value={editingItem ? itemForm.code : nextItemCode()} className="max-sm:order-5 h-9 rounded border border-slate-300 bg-slate-100 px-3 font-mono font-semibold uppercase text-blue-700" />
+                      <label className={`max-sm:order-[10] ${stockHidden}`}>UPC/Barcode</label>
+                      <input disabled={itemForm.type === 'Jasa' || itemForm.type === 'Group'} value={itemForm.barcode} onChange={(e) => setItemForm({ ...itemForm, barcode: e.target.value.trim() })} placeholder="Scan atau ketik barcode" className={`max-sm:order-[10] ${stockHidden} h-9 rounded border border-slate-300 bg-white px-3 font-mono outline-none disabled:bg-slate-100`} />
+                      <label className="max-sm:order-7">Satuan <span className="text-red-600">*</span></label>
+                      <select value={itemForm.unit} onChange={(e) => setItemForm({ ...itemForm, unit: e.target.value })} className="max-sm:order-7 h-9 rounded border border-slate-300 bg-white px-2">
                         {units.map((unit) => <option key={unit} value={unit}>{unit}</option>)}
                       </select>
-                      <label htmlFor="item-selling-price">Harga Jual (opsional)</label>
-                      <div className="relative"><span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-slate-500">Rp</span><input id="item-selling-price" type="text" inputMode="numeric" value={formatNumericInput(itemForm.sellingPrice)} onChange={(e) => setItemForm({ ...itemForm, sellingPrice: parseNumericInput(e.target.value) })} placeholder="0" className="h-9 w-full rounded border border-slate-300 bg-white pl-10 pr-3 text-right font-semibold tabular-nums" /></div>
+                      <label htmlFor="item-selling-price" className="max-sm:order-8">Harga Jual (opsional)</label>
+                      <div className="relative max-sm:order-8"><span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-slate-500">Rp</span><input id="item-selling-price" type="text" inputMode="numeric" value={formatNumericInput(itemForm.sellingPrice)} onChange={(e) => setItemForm({ ...itemForm, sellingPrice: parseNumericInput(e.target.value) })} placeholder="0" className="h-9 w-full rounded border border-slate-300 bg-white pl-10 pr-3 text-right font-semibold tabular-nums" /></div>
                       {itemForm.type === 'Persediaan' && <>
-                        <label htmlFor="item-minimum-stock" className={`${phoneHidden} flex items-center self-start sm:h-9`}>Stok Minimum (default)</label>
-                        <div className={phoneHidden}>
+                        <label htmlFor="item-minimum-stock" className={`max-sm:order-[11] ${stockHidden} flex items-center self-start sm:h-9`}>Stok Minimum (default)</label>
+                        <div className={`max-sm:order-[11] ${stockHidden}`}>
                           <div className="flex flex-wrap items-center gap-2">
-                            <input id="item-minimum-stock" type="number" min="0" max="2147483647" step="1" value={itemForm.minimumStock > 0 ? itemForm.minimumStock : ""} placeholder="Opsional" onChange={event => setItemForm({ ...itemForm, minimumStock: event.target.value === "" ? 0 : Number(event.target.value) })} className="h-9 w-32 rounded border border-slate-300 bg-white px-3 text-right text-sm tabular-nums text-slate-900" />
+                            <input id="item-minimum-stock" type="number" min="0" max="2147483647" step="1" value={itemForm.minimumStock > 0 ? itemForm.minimumStock : ""} placeholder="Opsional" onChange={event => setItemForm({ ...itemForm, minimumStock: event.target.value === "" ? 0 : Number(event.target.value) })} className="h-9 w-32 max-sm:w-[5.5rem] rounded border border-slate-300 bg-white px-3 text-right text-sm tabular-nums text-slate-900" />
                             <label htmlFor="item-target-stock" className="ml-2 text-sm">Target</label>
-                            <input id="item-target-stock" type="number" min="0" max="2147483647" step="1" value={itemForm.targetStock ?? ""} placeholder="Opsional" onChange={event => setItemForm({ ...itemForm, targetStock: event.target.value === "" ? null : Number(event.target.value) })} className="h-9 w-32 rounded border border-slate-300 bg-white px-3 text-right text-sm tabular-nums text-slate-900" />
+                            <input id="item-target-stock" type="number" min="0" max="2147483647" step="1" value={itemForm.targetStock ?? ""} placeholder="Opsional" onChange={event => setItemForm({ ...itemForm, targetStock: event.target.value === "" ? null : Number(event.target.value) })} className="h-9 w-32 max-sm:w-[5.5rem] rounded border border-slate-300 bg-white px-3 text-right text-sm tabular-nums text-slate-900" />
                             <span className="text-sm text-slate-600">{itemForm.unit}</span>
                           </div>
                           <p className="mt-1 text-xs text-slate-600">Target: stok tujuan saat pesan ulang</p>
                         </div>
                       </>}
+                      <h5 className="mt-4 border-t border-slate-200 pt-3 text-sm font-semibold text-slate-900 max-sm:order-6 sm:hidden">Satuan &amp; Harga Jual</h5>
+                      {itemForm.type !== 'Jasa' && itemForm.type !== 'Group' && sectionToggle('stock', 'Pembelian dan Stok', 'max-sm:order-[9]')}
+                      {sectionToggle('more', 'Lainnya', 'max-sm:order-[12]')}
                     </div>
                   </section>
-                  <section className={editingItem || !hasOwnVehicleBrands ? phoneHidden : ''}>
-                    <ItemFitmentSummary brandOnlyOnPhone={compactItemForm} items={data.items} catalog={vehicleCatalog} substitutes={itemForm.type === 'Jasa' || itemForm.type === 'Group' ? null : itemForm.substitutes} vehicles={itemForm.vehicleCompatibilities}
+                  <section className={editingItem || !hasOwnVehicleBrands ? moreHidden : ''}>
+                    <ItemFitmentSummary brandOnlyOnPhone={!openSections.more} items={data.items} catalog={vehicleCatalog} substitutes={itemForm.type === 'Jasa' || itemForm.type === 'Group' ? null : itemForm.substitutes} vehicles={itemForm.vehicleCompatibilities}
                       brandField={hasOwnVehicleBrands ? <>
                         <label htmlFor="item-vehicle-brand">Merek Kendaraan</label>
                         <div className="mt-1"><VehicleBrandPicker brands={vehicleBrands} orderedIds={listedVehicleBrandIds.length ? listedVehicleBrandIds : codeVehicleBrand ? [codeVehicleBrand.id] : []} pickedIds={pickedVehicleBrandIds} onChange={setPickedVehicleBrandIds} marksCodeBrand={!editingItem} /></div>
                       </> : undefined}
                       onEditSubstitutes={() => setFitmentEditor({ kind: 'substitutes', draft: itemForm.substitutes })}
                       onEditVehicles={() => setFitmentEditor({ kind: 'vehicles', draft: itemForm.vehicleCompatibilities })} />
-                    <div className={`${phoneHidden} mt-6`}>
+                    <div className={`${moreHidden} mt-6`}>
                       <h4 className="mb-3 border-b border-slate-300 pb-2 text-lg font-medium text-blue-600"><label htmlFor="item-description">Keterangan</label></h4>
                       <textarea id="item-description" value={itemForm.description} onChange={(e) => setItemForm({ ...itemForm, description: e.target.value })} rows={4} className="w-full resize-y rounded border border-slate-300 bg-white px-3 py-2 outline-none focus:border-blue-500" />
                     </div>
                   </section>
                 </div>
-                {compactItemForm && <button type="button" onClick={() => setShowAllItemFields(true)} className="mt-4 h-11 w-full rounded border border-slate-300 bg-white text-sm font-semibold text-blue-700 hover:bg-slate-50 sm:hidden">Tampilkan semua isian</button>}
               </div>}
               {fitmentEditor?.kind === 'substitutes' && <ItemFitmentModal title="Kelola Part Pengganti" onCancel={() => setFitmentEditor(null)} onApply={() => {
                 const message = substituteError(fitmentEditor.draft);
@@ -2032,9 +2049,9 @@ export default function ItemsAndServices() {
                   Layanan Cepat (Template)
                 </label>
               </div>}
-              <div className="flex justify-end gap-2 border-t border-slate-300 pt-3 lg:hidden">
+              <div className="flex justify-end gap-2 border-t border-slate-300 pt-3 max-sm:fixed max-sm:inset-x-3 max-sm:bottom-[calc(76px+env(safe-area-inset-bottom))] max-sm:z-30 max-sm:mx-auto max-sm:max-w-md max-sm:rounded-lg max-sm:border max-sm:bg-white max-sm:p-2 max-sm:shadow-lg lg:hidden">
                 <button type="button" onClick={() => setShowItemModal(false)} title="Tutup" className="flex h-10 items-center justify-center rounded border border-slate-300 bg-white px-4 text-slate-600 hover:bg-slate-100"><X className="mr-2 h-5 w-5" />Tutup</button>
-                <button type="submit" disabled={isSavingItem} title="Simpan" className="flex h-10 items-center justify-center rounded border border-blue-700 bg-blue-600 px-5 font-semibold text-white shadow-md hover:bg-blue-700 disabled:border-slate-300 disabled:bg-slate-200 disabled:text-slate-400"><Save className="mr-2 h-5 w-5" />Simpan</button>
+                <button type="submit" disabled={isSavingItem} title="Simpan" className="flex h-10 max-sm:h-11 max-sm:flex-1 items-center justify-center rounded border border-blue-700 bg-blue-600 px-5 font-semibold text-white shadow-md hover:bg-blue-700 disabled:border-slate-300 disabled:bg-slate-200 disabled:text-slate-400"><Save className="mr-2 h-5 w-5" />Simpan</button>
               </div>
             </form>
           </div>
