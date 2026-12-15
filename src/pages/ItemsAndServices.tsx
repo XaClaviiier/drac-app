@@ -1500,6 +1500,10 @@ export default function ItemsAndServices() {
   </>;
   const phoneMenuItems: PhoneMenuItem[] = [
     ...(hasPermission('item:create') ? [{ key: 'new', label: 'Barang Baru', icon: <Plus size={18}/>, onSelect: () => openItemModal() }] : []),
+    { key: 'refresh', label: 'Muat ulang', icon: <RefreshCw size={18}/>, onSelect: () => void refreshData() },
+    { key: 'categories', label: 'Kelola kategori', icon: <FolderTree size={18}/>, onSelect: () => setShowCategoryList(true) },
+    { key: 'brands', label: 'Kelola merek', icon: <Tags size={18}/>, onSelect: () => setShowBrandModal(true) },
+    ...(canVerifyItems ? [{ key: 'verify', label: 'Menunggu Verifikasi', icon: <CheckCircle2 size={18}/>, badge: pendingItems.length, onSelect: () => setItemListTab('verification') }] : []),
     { key: 'print', label: 'Cetak', icon: <Printer size={18}/>, onSelect: () => setShowPrintOptions(true) },
     { key: 'download', label: 'Unduh', icon: <Download size={18}/>, onSelect: exportCurrentData },
     ...(hasPermission('item:create') ? [{ key: 'upload', label: 'Impor', icon: <Upload size={18}/>, onSelect: () => { setShowImportModal(true); setImportPreview([]); setImportErrors([]); setImportSuccess(''); } }] : []),
@@ -1546,7 +1550,7 @@ export default function ItemsAndServices() {
       <InventoryListToolbar name="Barang & Jasa" search={search} onSearch={setSearch} placeholder="Cari nama, kode, part… atau stok =0, <0, >1, <=min"
         searchHint="Contoh pencarian stok: =0, <0, >1, !=0, <=min, =min, >=min. Pisahkan dengan koma untuk mencari beberapa kondisi."
         count={filteredItems.length} filterCount={activeFilterCount} clearFilters={resetItemFilters}
-        compact={{ badge: canVerifyItems ? pendingItems.length : 0, hideColumns: true }}
+        compact={{ badge: canVerifyItems ? pendingItems.length : 0, hideColumns: true, hideMore: true }}
         primaryFilters={<div className="item-master-primary-filters">{primaryFilterFields}</div>}
         filters={<>
             <div className="item-filter-mobile">{primaryFilterFields}</div>
@@ -1563,10 +1567,10 @@ export default function ItemsAndServices() {
         </>}
         searchAddon={<button type="button" className="stock-movement-tool-button mobile-primary-tool" title="Scan barcode" aria-label="Scan barcode" onClick={() => { setScanMiss(null); setShowScanner(true); }}><ScanBarcode size={20}/></button>}
         actionsAfterSearch={<>
-          <button type="button" className="stock-movement-tool-button" title="Muat ulang daftar" onClick={() => void refreshData()}><RefreshCw size={18}/></button>
-          <button type="button" className="stock-movement-tool-button" title="Kelola kategori" aria-label="Kelola kategori" onClick={() => setShowCategoryList(true)}><FolderTree size={18}/></button>
-          <button type="button" className="stock-movement-tool-button" title="Kelola merek" aria-label="Kelola merek" data-item-brand-master-trigger onClick={() => setShowBrandModal(true)}><Tags size={18}/></button>
-          {canVerifyItems && <button type="button" className="stock-movement-tool-button item-verify-tool" title={`Menunggu Verifikasi (${pendingItems.length})`} aria-label={`Menunggu Verifikasi, ${pendingItems.length} barang`} onClick={() => setItemListTab('verification')}><CheckCircle2 size={18}/>{pendingItems.length > 0 && <span className="item-verify-count">{pendingItems.length}</span>}</button>}
+          <button type="button" className="stock-movement-tool-button phone-hidden" title="Muat ulang daftar" onClick={() => void refreshData()}><RefreshCw size={18}/></button>
+          <button type="button" className="stock-movement-tool-button phone-hidden" title="Kelola kategori" aria-label="Kelola kategori" onClick={() => setShowCategoryList(true)}><FolderTree size={18}/></button>
+          <button type="button" className="stock-movement-tool-button phone-hidden" title="Kelola merek" aria-label="Kelola merek" data-item-brand-master-trigger onClick={() => setShowBrandModal(true)}><Tags size={18}/></button>
+          {canVerifyItems && <button type="button" className="stock-movement-tool-button item-verify-tool phone-hidden" title={`Menunggu Verifikasi (${pendingItems.length})`} aria-label={`Menunggu Verifikasi, ${pendingItems.length} barang`} onClick={() => setItemListTab('verification')}><CheckCircle2 size={18}/>{pendingItems.length > 0 && <span className="item-verify-count">{pendingItems.length}</span>}</button>}
         </>}
         tools={<>
           <button type="button" className="stock-movement-tool-button phone-hidden" title="Cetak / Simpan PDF sesuai filter" onClick={() => setShowPrintOptions(true)}><Printer size={18}/></button>
