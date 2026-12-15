@@ -17,6 +17,7 @@ import {
   Bell,
   User,
   ChevronDown,
+  ChevronLeft,
   LogOut,
   Building2,
   Shield,
@@ -57,7 +58,7 @@ import {
   MonitorCog,
   BookSearch,
 } from "lucide-react";
-import { Activity as ReactActivity, Suspense, useState, useEffect, useLayoutEffect, useRef, type ReactElement } from "react";
+import { Activity as ReactActivity, Suspense, useState, useEffect, useLayoutEffect, useRef, type ReactElement, useCallback } from "react";
 import { useApp } from "../context/AppContext";
 import { buildWorkOrderAttentionItems, countWorkOrderAttentionByKind } from "../lib/workOrderAttention";
 import { localDateKey } from "../lib/date";
@@ -539,19 +540,18 @@ const desktopGroups = [
     label: "Persediaan",
     icon: Boxes,
     items: [
-      { label: "Order Barang", path: "/requests", icon: FilePlus2, perm: "request:view", tone: "green" },
+      {
+        label: "Barang & Jasa",
+        path: "/items",
+        icon: PackageSearch,
+        perm: "item:view",
+        tone: "blue",
+      },
       {
         label: "Penerimaan Barang",
         path: "/receipts",
         icon: PackagePlus,
         perm: "receipt:view",
-        tone: "green",
-      },
-      {
-        label: "Transfer Antar Gudang",
-        path: "/warehouse-transfers",
-        icon: ArrowLeftRight,
-        perm: "item:view",
         tone: "green",
       },
       {
@@ -561,6 +561,14 @@ const desktopGroups = [
         perm: "item_usage:view",
         tone: "green",
       },
+      {
+        label: "Transfer Antar Gudang",
+        path: "/warehouse-transfers",
+        icon: ArrowLeftRight,
+        perm: "item:view",
+        tone: "green",
+      },
+      { label: "Order Barang", path: "/requests", icon: FilePlus2, perm: "request:view", tone: "green" },
       { label: "Stok Opname", path: "/reports/stock-count-sheet", icon: ClipboardCheck, perm: "stock_opname:view", tone: "green" },
       {
         label: "Penyesuaian Stok",
@@ -569,13 +577,6 @@ const desktopGroups = [
         perm: "item:edit",
         perms: ["stock_adjustment:hpp"],
         tone: "green",
-      },
-      {
-        label: "Barang & Jasa",
-        path: "/items",
-        icon: PackageSearch,
-        perm: "item:view",
-        tone: "blue",
       },
     ],
   },
@@ -651,6 +652,30 @@ export default function Layout() {
     }
   });
 
+  const location = useLocation();
+  // Baris tab tanpa scrollbar: panah kiri-kanan muncul hanya saat tab melebihi lebar.
+  const [tabStrip, setTabStrip] = useState<HTMLDivElement | null>(null);
+  const [tabScroll, setTabScroll] = useState({ overflow: false, left: false, right: false });
+  const syncTabScroll = useCallback(() => {
+    if (!tabStrip) return;
+    const max = tabStrip.scrollWidth - tabStrip.clientWidth;
+    setTabScroll({ overflow: max > 1, left: tabStrip.scrollLeft > 1, right: tabStrip.scrollLeft < max - 1 });
+  }, [tabStrip]);
+  const scrollTabs = (direction: -1 | 1) =>
+    tabStrip?.scrollBy({ left: direction * tabStrip.clientWidth * 0.8, behavior: "smooth" });
+
+  useEffect(() => {
+    if (!tabStrip) return;
+    const observer = new ResizeObserver(syncTabScroll);
+    observer.observe(tabStrip);
+    return () => observer.disconnect();
+  }, [tabStrip, syncTabScroll]);
+
+  useEffect(() => {
+    tabStrip?.querySelector(".app-workspace-tab--active")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    syncTabScroll();
+  }, [tabStrip, syncTabScroll, workspaceTabs, location.pathname, tabScroll.overflow]);
+
   useEffect(() => {
     try {
       window.localStorage.setItem(
@@ -661,7 +686,6 @@ export default function Layout() {
       // Tetap gunakan state lokal bila penyimpanan browser tidak tersedia.
     }
   }, [sidebarOpen]);
-  const location = useLocation();
   const navigate = useNavigate();
   const [editorGuard] = useState(createEditorGuardRegistry);
   const navigateWithEditorGuard = async (target: string) => {
@@ -990,7 +1014,7 @@ export default function Layout() {
               />
               <section
                 data-menu-model={usesAccurateTileMenu ? "accurate" : "standard"}
-                className={`app-desktop-menu ${sidebarOpen ? "app-desktop-menu--open" : "app-desktop-menu--collapsed"} fixed top-[112px] z-[60] hidden max-h-[calc(100vh-112px)] overflow-hidden rounded-r-xl border-y border-r border-gray-200 bg-white shadow-[10px_12px_30px_rgba(15,23,42,0.20)] lg:block ${isAccurateCompactMenu ? "w-[420px]" : isAccurateInventoryMenu ? "w-[min(828px,calc(100vw-18rem))]" : "w-[min(520px,calc(100vw-18rem))]"} ${sidebarOpen ? "left-[180px]" : "left-[84px]"}`}
+                className={`app-desktop-menu ${sidebarOpen ? "app-desktop-menu--open" : "app-desktop-menu--collapsed"} fixed top-[112px] z-[60] hidden max-h-[calc(100vh-112px)] overflow-hidden rounded-r-xl border-y border-r border-gray-200 bg-white shadow-[10px_12px_30px_rgba(15,23,42,0.20)] lg:block ${isAccurateCompactMenu ? "w-[420px]" : isAccurateInventoryMenu ? "w-[550px]" : "w-[min(520px,calc(100vw-18rem))]"} ${sidebarOpen ? "left-[180px]" : "left-[84px]"}`}
               >
                 <div className="px-4 pb-0 pt-4">
                   <div className="flex items-center justify-between">
@@ -1009,7 +1033,7 @@ export default function Layout() {
                   <div className={`mt-3 h-0.5 w-full ${isAccurateLedgerMenu ? "bg-[#ff4081]" : isAccurateInventoryMenu ? "bg-green-500" : "bg-blue-600"}`} />
                 </div>
                 <div className="p-4">
-                  <div className={`grid max-h-[calc(100vh-8.5rem)] overflow-y-auto pr-1 ${isAccurateCompactMenu ? "grid-cols-[repeat(3,120px)] gap-2.5" : isAccurateInventoryMenu ? "grid-cols-[repeat(auto-fit,120px)] gap-2.5" : "grid-cols-3 gap-2.5"}`}>
+                  <div className={`grid max-h-[calc(100vh-8.5rem)] overflow-y-auto pr-1 ${isAccurateCompactMenu ? "grid-cols-[repeat(3,120px)] gap-2.5" : isAccurateInventoryMenu ? "grid-cols-[repeat(4,120px)] gap-2.5" : "grid-cols-3 gap-2.5"}`}>
                     {items.map((item, index) => {
                       const Icon = item.icon;
                       const available = !!item.path;
@@ -1383,7 +1407,12 @@ export default function Layout() {
 
         {/* Legacy layout contract marker: className={`${ui.workspaceBar} hidden lg:flex`} */}
         <div className={`${ui.workspaceBar} relative z-[70] flex`}>
-          <div className="relative z-10 flex h-[34px] min-w-0 flex-1 items-start gap-0.5 overflow-x-auto overflow-y-hidden">
+          {tabScroll.overflow && (
+            <button type="button" className="app-workspace-arrow" aria-label="Geser tab ke kiri" title="Geser tab ke kiri" disabled={!tabScroll.left} onClick={() => scrollTabs(-1)}>
+              <ChevronLeft className="h-4 w-4" />
+            </button>
+          )}
+          <div ref={setTabStrip} onScroll={syncTabScroll} className="app-workspace-strip relative z-10 flex h-[34px] min-w-0 flex-1 items-start gap-0.5 overflow-x-auto overflow-y-hidden">
             {workspaceTabs.map((tab) => {
               const active = workspacePathFor(location.pathname) === tab.path;
               return (
@@ -1411,6 +1440,11 @@ export default function Layout() {
               );
             })}
           </div>
+          {tabScroll.overflow && (
+            <button type="button" className="app-workspace-arrow" aria-label="Geser tab ke kanan" title="Geser tab ke kanan" disabled={!tabScroll.right} onClick={() => scrollTabs(1)}>
+              <ChevronRight className="h-4 w-4" />
+            </button>
+          )}
           {workspaceTabs.length > 0 && (
             <select
               aria-label="Pilih modul yang terbuka"
