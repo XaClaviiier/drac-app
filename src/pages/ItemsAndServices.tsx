@@ -4,7 +4,7 @@ import DocumentTabBar from '../components/DocumentTabBar';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import type { MouseEvent as ReactMouseEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Boxes, ChevronDown, ChevronUp, Download, Edit, FolderTree, Layers, Plus, Save, Search, Trash2, Upload, X, Tags, AlertCircle, CheckCircle2, FileText, RefreshCw, Printer, List, Star } from 'lucide-react';
+import { Boxes, ChevronDown, ChevronUp, Download, Edit, FolderTree, Layers, Plus, Save, Search, Trash2, Upload, X, Tags, AlertCircle, CheckCircle2, FileText, RefreshCw, Printer, List, Star, ScanBarcode } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import type { Item, ItemCategory, ItemType, GroupMember, StockMovement, ItemVehicleCompatibility, ItemSubstitute } from '../types';
 import { failSystemProcess, finishSystemProcess, startSystemProcess, updateSystemProcess } from '../lib/processQueue';
@@ -24,6 +24,9 @@ import { orderLinesFromItems } from '../lib/orderBarangLines';
 import { itemVehicleFilterOptions, matchesItemVehicle } from '../lib/itemVehicleFilter';
 import ItemFitmentSummary from '../components/ItemFitmentSummary';
 import ItemInfoPhone from '../components/ItemInfoPhone';
+import ItemImagePanel from '../components/ItemImagePanel';
+import BarcodeScannerDialog from '../components/BarcodeScannerDialog';
+import { findItemsByScan } from '../lib/barcodeScan';
 import VehicleCompatibilityPicker, { type VehicleCatalogBrandOption } from '../components/VehicleCompatibilityPicker';
 import ItemSubstituteTable from '../components/ItemSubstituteTable';
 import ItemFitmentModal from '../components/ItemFitmentModal';
@@ -172,6 +175,7 @@ export default function ItemsAndServices() {
   const [importSuccess, setImportSuccess] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [editingItem, setEditingItem] = useState<Item | null>(null);
+  const [showScanner, setShowScanner] = useState(false);
   const [editingCategory, setEditingCategory] = useState<ItemCategory | null>(null);
   const [itemForm, setItemForm] = useState(emptyItem);
   const [branchMinimumForm, setBranchMinimumForm] = useState<BranchMinimumInput[]>([]);
@@ -481,6 +485,14 @@ export default function ItemsAndServices() {
     });
     return () => { active = false; };
   }, [currentUser?.id, data.items.length, usagePeriod]);
+
+  const handleScanned = (text: string) => {
+    setShowScanner(false);
+    const matches = findItemsByScan(data.items, text);
+    if (matches.length === 1) { openItemModal(matches[0]); return; }
+    setSearch(text);
+    if (!matches.length) window.alert(`Barcode "${text}" belum terdaftar di data barang.`);
+  };
 
   const openItemModal = (item?: Item) => {
     setItemFormTab(item && stockCardMode ? 'movement' : 'general');
@@ -1529,6 +1541,7 @@ export default function ItemsAndServices() {
         actions={<>
           {hasPermission('item:create') && <button type="button" className="stock-movement-tool-button mobile-primary-tool" title="Barang Baru" aria-label="Barang Baru" onClick={() => openItemModal()}><Plus size={20}/></button>}
         </>}
+        searchAddon={<button type="button" className="stock-movement-tool-button mobile-primary-tool" title="Scan barcode" aria-label="Scan barcode" onClick={() => setShowScanner(true)}><ScanBarcode size={20}/></button>}
         actionsAfterSearch={<>
           <button type="button" className="stock-movement-tool-button" title="Muat ulang daftar" onClick={() => void refreshData()}><RefreshCw size={18}/></button>
           <button type="button" className="stock-movement-tool-button" title="Kelola kategori" aria-label="Kelola kategori" onClick={() => setShowCategoryList(true)}><FolderTree size={18}/></button>
@@ -1675,6 +1688,8 @@ export default function ItemsAndServices() {
         {itemPage.navigation}
       </div>
       </div>}
+
+      {showScanner && <BarcodeScannerDialog onClose={() => setShowScanner(false)} onDetected={handleScanned} />}
 
       {/* ========== Item Modal ========== */}
       {showItemModal && showItemInfo && editingItem && <ItemInfoPhone
@@ -1838,7 +1853,7 @@ export default function ItemsAndServices() {
                 <div className="app-table-scroll overflow-hidden rounded-t-lg border border-slate-300 app-rail-table" ref={alignRailTable}><table className="w-full border-collapse text-[13px]"><thead className="bg-[#637c93] text-white"><tr><th className="px-4 py-2.5 text-left">Gudang</th><th className="px-4 py-2.5 text-left">Cabang</th><th className="px-4 py-2.5 text-right">Stok</th><th className="px-4 py-2.5 text-right">Dipesan</th><th className="px-4 py-2.5 text-right">Tersedia</th></tr></thead><tbody>{itemWarehouseRows.map(({ warehouse, reserved }, index) => {const quantity=warehouseBalanceById[warehouse.id]??0,available=quantity-reserved;return <tr key={warehouse.id} className={`border-b border-slate-200 ${index % 2 ? 'bg-slate-50' : 'bg-white'}`}><td className="px-4 py-2.5 font-medium">{warehouse.name}</td><td className="px-4 py-2.5">{warehouse.branchName}</td><td className="px-4 py-2.5 text-right">{quantity}</td><td className="px-4 py-2.5 text-right">{reserved}</td><td className={`px-4 py-2.5 text-right font-semibold ${available < 0 ? 'text-red-600' : 'text-emerald-700'}`}>{available}</td></tr>})}</tbody></table>{movementError&&<div className="bg-red-50 py-3 text-center text-sm text-red-700">{movementError}</div>}{!itemWarehouseRows.length && <div className="bg-white py-16 text-center text-slate-500">Belum ada gudang aktif.</div>}</div>
               </div>}
               {itemFormTab === 'account' && <div className="min-h-[520px] rounded border border-slate-300 bg-white p-5 shadow-sm"><h4 className="mb-4 border-b border-slate-300 pb-2 text-lg font-medium text-blue-600">Akun Barang &amp; Jasa</h4><p className="text-sm text-slate-600">Pemetaan akun mengikuti kategori barang dan pengaturan akun perkiraan perusahaan.</p></div>}
-              {itemFormTab === 'image' && <div className="min-h-[520px] rounded border border-slate-300 bg-white p-5 shadow-sm"><h4 className="mb-4 border-b border-slate-300 pb-2 text-lg font-medium text-blue-600">Gambar Barang</h4><div className="flex h-56 max-w-lg items-center justify-center rounded border-2 border-dashed border-slate-300 bg-slate-50 text-sm text-slate-500">Fitur gambar barang akan ditambahkan pada penyimpanan media.</div></div>}
+              {itemFormTab === 'image' && <ItemImagePanel itemId={editingItem?.id} imageUrl={editingItem?.imageUrl} canEdit={hasPermission('item:edit')} onChanged={imageUrl => { setEditingItem(current => current ? { ...current, imageUrl } : current); void refreshData(); }} />}
               {itemFormTab === 'other' && <div className="min-h-[520px] rounded border border-slate-300 bg-white p-5 shadow-sm">
                 <h4 className="mb-4 border-b border-slate-300 pb-2 text-lg font-medium text-blue-600">Informasi Lain-lain</h4>
                 <div className="max-w-3xl space-y-4"><div className="flex gap-6"><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={itemForm.isActive} onChange={(e) => setItemForm({ ...itemForm, isActive: e.target.checked })} /> Aktif</label><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={itemForm.isQuickService} onChange={(e) => setItemForm({ ...itemForm, isQuickService: e.target.checked })} /> Layanan Cepat (Template)</label></div></div>

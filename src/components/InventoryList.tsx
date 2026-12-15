@@ -37,6 +37,8 @@ type ToolbarProps = (DateFields | { [K in keyof DateFields]?: never }) & {
   actions: ReactNode;
   /** Bila diisi, kotak cari pindah ke kiri: setelah `actions`, sebelum tombol-tombol ini. */
   actionsAfterSearch?: ReactNode;
+  /** Tombol tepat di samping kotak cari (mis. scan barcode); ikut tampil di toolbar ringkas ponsel. */
+  searchAddon?: ReactNode;
   tools?: ReactNode;
   /** Isi menu kolom. Kosongkan bila daftar tidak punya kolom yang bisa diatur. */
   columns?: ReactNode;
@@ -77,6 +79,7 @@ export function InventoryListToolbar(props: ToolbarProps) {
   const searchTools = <div className="inventory-list-search-tools">
           <label className="stock-movement-quick-search"><Search size={17}/><input aria-label={`Cari ${props.name}`} title={props.searchHint} placeholder={props.placeholder} value={props.search} onChange={event => props.onSearch(event.target.value)}/>{props.actionsAfterSearch != null && recordCount}</label>
           {props.actionsAfterSearch == null && recordCount}
+          {props.searchAddon}
         </div>;
   return <div className={`inventory-list-toolbar stock-movement-header-shell${compactClass}`}>
     <div className="stock-movement-parameter-row">
