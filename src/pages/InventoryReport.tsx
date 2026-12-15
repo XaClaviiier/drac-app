@@ -48,7 +48,7 @@ export default function InventoryReport() {
   const filterLabel = stockAvailability.find(([value]) => value === availability)?.[1] || 'Semua Stok';
   return <div className="inventory-report app-fill-stack">
     <header className="inventory-report-header">
-      <div><h1>Stok per Gudang</h1><p>Saldo saat ini untuk setiap barang dan gudang · {filterLabel}</p></div>
+      <div><h1>Stok per Gudang</h1><p>Saldo saat ini untuk setiap barang dan gudang · {filterLabel} · {itemCount} barang · {warehouseCount} gudang · {rows.length} baris</p></div>
       <div className="inventory-report-actions print:hidden">
         <Link className="inventory-report-button" to="/reports">Daftar Laporan</Link>
         <button onClick={() => setRefresh(value => value + 1)} disabled={loading} aria-label="Perbarui laporan"><RefreshCw size={17}/></button>
@@ -57,12 +57,6 @@ export default function InventoryReport() {
       </div>
     </header>
     {error && <div role="alert" className="inventory-report-error">{error}</div>}
-    <div className="inventory-report-summary">
-      <ReportCard label="Barang" value={String(itemCount)} note={`${warehouseCount} gudang · ${rows.length} baris`}/>
-      <ReportCard label="Stok Kosong" value={String(rows.filter(row => row.quantity === 0).length)} note="barang / gudang"/>
-      <ReportCard label="Stok Minus" value={String(rows.filter(row => row.quantity < 0).length)} note="barang / gudang"/>
-      {canViewCosts && <ReportCard label="Nilai Stok (Average)" value={reportMoney(rows.reduce((total, row) => total + (row.inventoryValue || 0), 0))} note="sesuai baris yang ditampilkan"/>}
-    </div>
     <div className="inventory-report-filters print:hidden">
       <label className="inventory-report-search"><Search size={17}/><input aria-label="Cari barang atau gudang" placeholder="Cari kode, nama barang, kategori, gudang…" value={search} onChange={event => setSearch(event.target.value)}/></label>
       <label>Gudang<select aria-label="Filter gudang" value={warehouseId} onChange={event => changeFilter('warehouseId', event.target.value)}><option value="">Semua Gudang</option>{report?.warehouses.map(warehouse => <option key={warehouse.id} value={warehouse.id}>{warehouse.branchName} · {warehouse.name}</option>)}</select></label>
