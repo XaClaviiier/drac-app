@@ -27,6 +27,7 @@ import useWorkOrderDelete from './work-orders/useWorkOrderDelete';
 import useWorkOrderServiceSearch from './work-orders/useWorkOrderServiceSearch';
 import { useDismissOnOutside } from '../hooks/useDismissOnOutside';
 import StatusChangeDialog from './work-orders/StatusChangeDialog';
+import TechnicianPickDialog from './work-orders/TechnicianPickDialog';
 import ContinueWorkOrderDialog from './work-orders/ContinueWorkOrderDialog';
 import CompletionDialog from './work-orders/CompletionDialog';
 import WorkResultEditorDialog from './work-orders/WorkResultEditorDialog';
@@ -156,6 +157,8 @@ export default function WorkOrders() {
   const [isAutoRegistering, setIsAutoRegistering] = useState(false);
   const autoRegisteringRef = useRef(false);
   const [activeWoConflict, setActiveWoConflict] = useState<WorkOrder | null>(null);
+  const [technicianPickOpen, setTechnicianPickOpen] = useState(false);
+  const [startAfterTechnicianPick, setStartAfterTechnicianPick] = useState(false);
   const [statusDialog, setStatusDialog] = useState<{ wo: WorkOrder; next: WorkOrder['status'] } | null>(null);
   const [estimatedDurationInput, setEstimatedDurationInput] = useState('');
   const [isChangingStatus, setIsChangingStatus] = useState(false);
@@ -1443,8 +1446,12 @@ export default function WorkOrders() {
       return;
     }
     const technicianId = useEditorDraft ? formData.technicianId : wo.technicianId;
+    if (!technicianId && useEditorDraft) {
+      setTechnicianPickOpen(true);
+      return;
+    }
     if (!technicianId) {
-      if (!useEditorDraft) handleOpenModal(wo, true);
+      handleOpenModal(wo, true);
       setDocumentTab('info');
       showAccurateNotice('Pilih Teknisi pada tab Info lainnya sebelum memulai pekerjaan.');
       return;
@@ -1456,6 +1463,18 @@ export default function WorkOrders() {
     }
     requestStatusChange(wo, 'Proses');
   };
+
+  const pickTechnicianAndStart = (technicianId: string) => {
+    setFormData(current => ({ ...current, technicianId }));
+    setTechnicianPickOpen(false);
+    setStartAfterTechnicianPick(true);
+  };
+  // Mulai pekerjaan setelah state teknisi terpasang, supaya validasi simpan melihat teknisinya.
+  useEffect(() => {
+    if (!startAfterTechnicianPick || !formData.technicianId || !editingWO) return;
+    setStartAfterTechnicianPick(false);
+    requestStartProcessing(editingWO, true);
+  });
 
   const canShowProcessMenu = (wo: WorkOrder) => (
     (canEditWorkOrderInActiveBranch(wo) && (
@@ -2253,6 +2272,9 @@ export default function WorkOrders() {
               statusLampColors={statusLampColors}
               requestCloseEditor={requestCloseEditor}
               printEditorWorkOrder={printEditorWorkOrder}
+              printEditorQuotation={printEditorQuotation}
+              shareWorkOrderToWhatsApp={shareWorkOrderToWhatsApp}
+              copyWorkOrder={copyWorkOrder}
             />
 
             <form id="work-order-entry-form" data-wo-ui-standard={WORK_ORDER_UI_STANDARD_VERSION} onSubmit={handleSubmit} className="relative min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-3 pb-5 sm:space-y-6 sm:p-6 lg:max-h-[calc(100dvh-150px)] lg:space-y-3 lg:overflow-y-auto lg:bg-[var(--app-canvas)] lg:p-2 lg:pr-[104px]">
@@ -2559,6 +2581,8 @@ export default function WorkOrders() {
           onSave={() => void saveWorkResult()}
         />
       )}
+
+      {technicianPickOpen && <TechnicianPickDialog technicians={eligibleTechnicians} onPick={pickTechnicianAndStart} onClose={() => setTechnicianPickOpen(false)} />}
 
       {/* ===== Konfirmasi ubah status WO ===== */}
       {statusDialog && (
