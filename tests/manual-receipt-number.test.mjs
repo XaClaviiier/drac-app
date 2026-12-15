@@ -39,3 +39,20 @@ test('nomor nota fisik dapat dicari dan ikut pada hasil bagikan', () => {
   assert.match(invoicePage, /nota fisik, pelanggan, kendaraan/);
   assert.match(invoicePage, /NO\. NOTA FISIK:/);
 });
+
+test('nomor nota fisik yang belum diisi bisa diisi cepat tanpa membuka form faktur', () => {
+  const endpoint = read('api/endpoints/sales-invoices.php');
+  const context = read('src/context/AppContext.tsx');
+  const fill = read('src/components/OriginalReceiptFill.tsx');
+  const branch = endpoint.match(/if \(\$action === 'receipt'\) \{([\s\S]*?)\n            \}\n/);
+
+  assert.ok(branch, 'PUT sales-invoices/{id}/receipt harus ada');
+  assert.match(branch[1], /normalizeManualReceiptNumber/);
+  assert.match(branch[1], /assertManualReceiptNumberUnique\(\$pdo, \$number, \(string\)\$id\)/);
+  assert.match(branch[1], /UPDATE sales_invoices SET manual_receipt_number=\? WHERE id=\?/);
+  assert.doesNotMatch(branch[1], /UPDATE (?!sales_invoices SET manual_receipt_number=\? WHERE id=\?)/, 'hanya nomor nota yang boleh berubah');
+  assert.doesNotMatch(branch[1], /stock_movements|customer_payments|work_orders/, 'tanpa efek ke stok, pembayaran, atau WO');
+  assert.match(context, /sales-invoices', \`\${id}\/receipt\`/);
+  assert.match(fill, /Nota asli belum diisi|ORIGINAL_RECEIPT_MISSING_LABEL/);
+  assert.match(fill, /stopPropagation/, 'isian tidak boleh membuka dokumen di baris yang bisa diklik');
+});

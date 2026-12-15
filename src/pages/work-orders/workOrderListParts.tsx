@@ -1,5 +1,9 @@
 // Potongan tampilan daftar WO yang dipakai tabel desktop, ringkasan HP, dan editor.
 // formatPlateNumber sengaja belum disatukan dengan salinan di modul lain (menunggu keputusan produk).
+import OriginalReceiptFill from '../../components/OriginalReceiptFill';
+import { originalReceiptMissing } from '../../lib/originalReceipt';
+import type { SalesInvoice, WorkOrder } from '../../types';
+
 const DELETABLE_WORK_ORDER_STATUSES = ['Register', 'Selesai', 'Closed'] as const;
 export const isDeletableWorkOrderStatus = (status: string) => (DELETABLE_WORK_ORDER_STATUSES as readonly string[]).includes(status);
 export const formatPlateNumber = (value?: string) => {
@@ -8,6 +12,16 @@ export const formatPlateNumber = (value?: string) => {
   const match = normalized.match(/^([A-Z]{1,2})(\d{1,4})([A-Z]{0,3})$/);
   if (!match) return String(value || '').trim().toUpperCase();
   return [match[1], match[2], match[3]].filter(Boolean).join(' ');
+};
+
+/** Nomor nota asli dari faktur WO, atau peringatan bila faktur baru belum mengisinya. Tanpa faktur yang terlihat, tidak menampilkan apa pun. */
+export const WorkOrderOriginalReceipt = ({ wo, invoices, className = '', onSaveReceipt }: { wo: WorkOrder; invoices: SalesInvoice[]; className?: string; onSaveReceipt?: (invoiceId: string, manualReceiptNumber: string) => Promise<void> }) => {
+  if (!wo.invoiceId) return null;
+  const invoice = invoices.find(candidate => candidate.id === wo.invoiceId && candidate.branchId === wo.branchId);
+  const receipt = invoice?.manualReceiptNumber?.trim();
+  if (receipt) return <span className={`block text-[10px] font-semibold text-gray-600 ${className}`} title="No. Nota Asli">Nota {receipt}</span>;
+  if (invoice && originalReceiptMissing(invoice)) return <OriginalReceiptFill className={`text-[10px] ${className}`} onSave={onSaveReceipt ? number => onSaveReceipt(invoice.id, number) : undefined} />;
+  return null;
 };
 
 export const WorkOrderEstimateAmount = ({ amount, isLostSales }: { amount: number; isLostSales: boolean }) => (

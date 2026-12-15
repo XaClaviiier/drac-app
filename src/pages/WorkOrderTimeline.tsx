@@ -18,6 +18,8 @@ import { buildWorkOrderAttentionItems, countWorkOrderAttentionByKind } from '../
 
 import { workOrderDay, witaDate, witaMinute, type DailySegment } from '../lib/workOrderTimelineHistory';
 import useAccurateDialogs from '../hooks/useAccurateDialogs';
+import OriginalReceiptFill from '../components/OriginalReceiptFill';
+import { originalReceiptMissing } from '../lib/originalReceipt';
 
 type BoardStageKey = TimelineStageKey | 'done';
 type Segment = DailySegment;
@@ -71,7 +73,7 @@ export default function WorkOrderTimeline() {
   const navigate = useNavigate();
   const {
     data, currentBranchId, currentUser, hasPermission, isLoading, refreshData,
-    changeWorkOrderStatus, changeWorkOrderTimelineStage, changeWorkOrderOverTime,
+    changeWorkOrderStatus, changeWorkOrderTimelineStage, changeWorkOrderOverTime, setInvoiceReceiptNumber,
   } = useApp();
   const { askAccurateConfirmation, accurateDialogs } = useAccurateDialogs();
   const [date, setDate] = useState(localDateKey());
@@ -287,7 +289,10 @@ export default function WorkOrderTimeline() {
 
   const renderOriginalReceiptNumber = (invoice?: SalesInvoice) => {
     const receiptNumber = invoice?.manualReceiptNumber?.trim();
-    if (!invoice || !receiptNumber) return null;
+    if (!invoice) return null;
+    if (!receiptNumber) return originalReceiptMissing(invoice)
+      ? <OriginalReceiptFill className="mt-0.5 text-[11px] leading-4" onSave={hasPermission('invoice:edit') ? number => setInvoiceReceiptNumber(invoice.id, number) : undefined} />
+      : null;
     const branchPrefix = data.settings.branchDocumentCodes?.[invoice.branchId]?.trim().toUpperCase();
     const displayNumber = branchPrefix && !receiptNumber.toUpperCase().startsWith(`${branchPrefix}-`)
       ? `${branchPrefix}-${receiptNumber}`

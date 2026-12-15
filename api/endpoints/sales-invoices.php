@@ -387,6 +387,19 @@ switch ($method) {
                 }
             }
 
+            if ($action === 'receipt') {
+                // Isi nomor nota fisik saja, tanpa menyentuh total, pembayaran, tanggal, atau stok.
+                $number = $normalizeManualReceiptNumber($d['manualReceiptNumber'] ?? null);
+                if ($number === null) throw new InvalidArgumentException('No. Nota Fisik wajib diisi');
+                $assertManualReceiptNumberUnique($pdo, $number, (string)$id);
+                $pdo->prepare('UPDATE sales_invoices SET manual_receipt_number=? WHERE id=?')->execute([$number, $id]);
+                $pdo->prepare("INSERT INTO transaction_activity_logs(entity_type,entity_id,entity_number,action_type,reason,snapshot_json,user_id,user_name) VALUES('sales_invoice',?,?,'update',?,?,?,?)")
+                    ->execute([$id,$current['invoice_number'],'Nomor nota fisik diisi',json_encode(['before'=>['manual_receipt_number'=>$current['manual_receipt_number']??null],'after'=>['manual_receipt_number'=>$number]],JSON_UNESCAPED_UNICODE),$actor['id']??null,$actor['name']??$actor['username']??null]);
+                $pdo->commit();
+                respondSuccess(['manualReceiptNumber' => $number], 'Nomor nota fisik tersimpan.');
+                return;
+            }
+
             if ($action === 'identity') {
                 if (empty($current['wo_id'])) throw new InvalidArgumentException('Koreksi terpadu hanya berlaku untuk faktur dari WO.');
                 assertLockedInventoryPermission($authorization,'wo:edit');

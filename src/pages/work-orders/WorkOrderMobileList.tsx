@@ -4,7 +4,7 @@ import { formatAuditTime, formatBusinessDate } from '../../lib/format';
 import type { WorkOrderAttentionItem } from '../../lib/workOrderAttention';
 import { isLostSalesStatus, isTransferredWorkOrder, workOrderDocumentStatus } from '../../lib/workOrderStatus';
 import type { Branch, Permission, SalesInvoice, WorkOrder } from '../../types';
-import { isDeletableWorkOrderStatus, WorkOrderCustomerVehicleIdentity, WorkOrderEstimateAmount } from './workOrderListParts';
+import { isDeletableWorkOrderStatus, WorkOrderCustomerVehicleIdentity, WorkOrderEstimateAmount, WorkOrderOriginalReceipt } from './workOrderListParts';
 
 type CustomerIdentity = { title: string; picName: string; phone: string; driverName: string; driverPhone: string; showPic: boolean };
 type WorkOrderAction = (wo: WorkOrder) => unknown;
@@ -21,12 +21,14 @@ export interface WorkOrderListSharedProps {
   openWorkOrderStandard: WorkOrderAction;
   handleOpenModal: WorkOrderAction;
   handleDelete: WorkOrderAction;
+  /** Mengisi nomor nota fisik faktur langsung dari daftar. Kosong bila pengguna tidak boleh mengedit faktur. */
+  saveInvoiceReceipt?: (invoiceId: string, manualReceiptNumber: string) => Promise<void>;
 }
 
 /** Ringkasan WO di HP: padat, urutan informasi mengikuti alur operasional. */
 export default function WorkOrderMobileList({
   workOrders, data, statusColors, attentionByWorkOrderId, customerIdentityForWO, hasPermission, canShowAdminRowActions,
-  canEditWorkOrderInActiveBranch, openWorkOrderStandard, handleOpenModal, handleDelete,
+  canEditWorkOrderInActiveBranch, openWorkOrderStandard, handleOpenModal, handleDelete, saveInvoiceReceipt,
 }: WorkOrderListSharedProps) {
   return (
     <div className="space-y-2 px-2 pb-3 pt-2 lg:hidden">
@@ -84,6 +86,7 @@ export default function WorkOrderMobileList({
               <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
               <span className="text-[10px] font-semibold text-gray-400">{branchName}</span>
               {wo.invoiceId && <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700">Faktur {wo.invoiceNumber || 'tersedia'}</span>}
+              <WorkOrderOriginalReceipt wo={wo} invoices={data.invoices} onSaveReceipt={saveInvoiceReceipt} />
               </div>
               <span className="shrink-0 text-xs">
                 <WorkOrderEstimateAmount amount={wo.total} isLostSales={isLostSalesStatus(wo.status)} />

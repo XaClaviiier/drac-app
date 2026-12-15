@@ -7,6 +7,8 @@ import { useApp } from '../context/AppContext';
 import BillingTreatmentSelect from '../components/BillingTreatmentSelect';
 import DocumentTotals from '../components/document/DocumentTotals';
 import { isGoodwill, validBillingTotal, invoiceStatusLabel } from '../lib/billingTreatment';
+import { originalReceiptMissing, ORIGINAL_RECEIPT_MISSING_LABEL } from '../lib/originalReceipt';
+import OriginalReceiptFill from '../components/OriginalReceiptFill';
 import { printSalesDocument, type SalesInvoicePrintFormat } from '../lib/salesInvoicePrint';
 import type { BillingTreatment, SalesInvoice } from '../types';
 import CustomerPicker from '../components/CustomerPicker';
@@ -81,7 +83,8 @@ const SALES_INVOICE_COLUMN_WIDTHS: Record<InvoiceColumnKey, number> = {
 
 export default function SalesInvoice() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const { data, addInvoice, updateInvoice, deleteInvoice, createInvoiceFromWO, hasPermission, currentUser, currentBranchId, resolveBranchId, generateDocumentNumber, refreshData, isLoading, hasLoadedData } = useApp();
+  const { data, addInvoice, updateInvoice, setInvoiceReceiptNumber, deleteInvoice, createInvoiceFromWO, hasPermission, currentUser, currentBranchId, resolveBranchId, generateDocumentNumber, refreshData, isLoading, hasLoadedData } = useApp();
+  const receiptSaver = (invoice: SalesInvoice) => hasPermission('invoice:edit') ? (number: string) => setInvoiceReceiptNumber(invoice.id, number) : undefined;
   const { askAccurateConfirmation, showAccurateNotice, accurateDialogs } = useAccurateDialogs();
   const printTemplateStorageKey = `dokterac_sales_invoice_print_template_${currentUser?.id || currentUser?.username || 'default'}`;
   const [showModal, setShowModal] = useState(false);
@@ -91,6 +94,7 @@ export default function SalesInvoice() {
   const [viewingInvoice, setViewingInvoice] = useState<SalesInvoice | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [filterStatus, setFilterStatus] = useState('');
+  const [filterReceipt, setFilterReceipt] = useState('');
   const [filterDate, setFilterDate] = useState('');
   const [filterDateFrom, setFilterDateFrom] = useState('');
   const [filterDateTo, setFilterDateTo] = useState('');
@@ -155,7 +159,7 @@ export default function SalesInvoice() {
   }, [printTemplateStorageKey]);
   const [transactionBranchId, setTransactionBranchId] = useState('');
   // Rentang tanggal tampil di baris parameter, jadi tidak dihitung di lencana panel Filter.
-  const activeFilterCount = [filterCustomer, filterStatus, filterMinAge].filter(Boolean).length;
+  const activeFilterCount = [filterCustomer, filterStatus, filterMinAge, filterReceipt].filter(Boolean).length;
   const resetInvoiceFilters = () => {
     setFilterCustomer('');
     setFilterStatus('');
@@ -422,7 +426,7 @@ export default function SalesInvoice() {
         const matchesAge = !filterMinAge || (remaining > 0 && Number(inv.age) >= Number(filterMinAge));
         const matchesCustomer = !filterCustomer || (inv.customerRefId || 'invoice:' + inv.id) === filterCustomer;
         const matchesBranch = currentBranchId === 'ALL' || inv.branchId === currentBranchId;
-        return matchesSearch && matchesStatus && matchesDate && matchesCustomer && matchesAge && matchesBranch;
+        return matchesSearch && matchesStatus && matchesDate && matchesCustomer && matchesAge && matchesBranch && (!filterReceipt || originalReceiptMissing(inv));
       })
       .sort((a, b) => {
         // Newest first: compare by date desc, then by invoice number desc
@@ -430,7 +434,7 @@ export default function SalesInvoice() {
         if (dateCompare !== 0) return dateCompare;
         return b.invoiceNumber.localeCompare(a.invoiceNumber);
       });
-  }, [data.invoices, currentBranchId, searchTerm, filterStatus, filterDate, filterDateFrom, filterDateTo, filterMinAge, filterCustomer]);
+  }, [data.invoices, currentBranchId, searchTerm, filterStatus, filterDate, filterDateFrom, filterDateTo, filterMinAge, filterCustomer, filterReceipt]);
 
   const desktopInvoices = useMemo(() => {
     if (!invoiceTable.sort) return filteredInvoices;
@@ -1155,6 +1159,7 @@ export default function SalesInvoice() {
         filters={<>
           <label>Pelanggan<select value={filterCustomer} onChange={(event) => setFilterCustomer(event.target.value)}><option value="">Semua pelanggan</option>{invoiceCustomers.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>
           <label>Status<select value={filterStatus} onChange={(event) => setFilterStatus(event.target.value)}><option value="">Semua status</option><option value="Lunas">Lunas</option><option value="Belum Lunas">Belum Lunas</option><option value="goodwill">Gratis / Goodwill</option></select></label>
+          <label>Nota asli<select value={filterReceipt} onChange={(event) => setFilterReceipt(event.target.value)}><option value="">Semua faktur</option><option value="missing">{ORIGINAL_RECEIPT_MISSING_LABEL}</option></select></label>
           <label>Umur piutang minimal (hari)<input type="number" min="0" step="1" value={filterMinAge} onChange={event => setFilterMinAge(event.target.value.replace(/\D/g, ''))} placeholder="Semua umur" className="h-9" /></label>
           <p className="text-xs text-gray-500">Kosongkan pilihan untuk menampilkan semua faktur.</p>
         </>}
@@ -1225,6 +1230,7 @@ export default function SalesInvoice() {
                     {invoice.items?.length ? <p className="truncate"><span className="font-semibold text-gray-700">Layanan:</span> {invoice.items.filter(item => !isPackageMemberItem(item)).slice(0, 2).map(item => item.name).join(', ')}{invoice.items.filter(item => !isPackageMemberItem(item)).length > 2 ? ` +${invoice.items.filter(item => !isPackageMemberItem(item)).length - 2}` : ''}</p> : null}
                   </div>
                   <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-0.5 border-t border-gray-100 pt-2 text-xs text-gray-600">
+                    {originalReceiptMissing(invoice) && <div className="col-span-2"><OriginalReceiptFill onSave={receiptSaver(invoice)} /></div>}
                     {invoice.manualReceiptNumber && (
                       <p className="col-span-2">
                         No. Nota Asli: <strong className="text-gray-700">{invoice.manualReceiptNumber}</strong>
@@ -1344,6 +1350,7 @@ export default function SalesInvoice() {
                         </span>
                       </div>
                       {invoice.woNumber && <span className="mt-0.5 block font-mono text-[11px] font-medium text-gray-600" title={`Faktur dibuat dari ${invoice.woNumber}`}>{invoice.woNumber}</span>}
+                      {originalReceiptMissing(invoice) && <OriginalReceiptFill className="mt-0.5 text-[11px]" onSave={receiptSaver(invoice)} />}
                       {invoice.manualReceiptNumber && (
                         <span className="mt-0.5 block text-[11px] font-medium text-gray-500">No. Nota Asli: <strong className="font-mono font-semibold text-gray-700">{invoice.manualReceiptNumber}</strong></span>
                       )}
@@ -1488,6 +1495,7 @@ export default function SalesInvoice() {
                   <div className="order-first mr-auto flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-gray-500">
                     <span>Nomor: <strong className="text-gray-800">{invoice.invoiceNumber}</strong></span>
                     {invoice.manualReceiptNumber && <span>Nota fisik: <strong className="text-gray-800">{invoice.manualReceiptNumber}</strong></span>}
+                    {originalReceiptMissing(invoice) && <OriginalReceiptFill onSave={receiptSaver(invoice)} />}
                     <span>Cabang: <strong className="text-gray-800">{branchName}</strong></span>
                     <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${invoice.status === 'Lunas' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}`}>{invoiceStatusLabel(invoice)}</span>
                   </div>
@@ -1510,7 +1518,7 @@ export default function SalesInvoice() {
                   <div className="app-locked-field flex h-9 min-w-0 items-center rounded border border-gray-500 bg-white px-2.5 text-sm font-semibold text-gray-700" title="Data Kendaraan"><Car className="mr-1.5 h-4 w-4 shrink-0 text-orange-600"/><span className="truncate">{invoice.vehicleInfo || '-'}</span>{invoice.woNumber && <span className="ml-2 shrink-0 text-xs text-orange-700">· {invoice.woNumber}</span>}</div>
                   <label className="text-sm font-medium text-gray-800">Tanggal</label>
                   <div className="app-locked-field flex h-9 items-center rounded border border-gray-500 bg-white px-2.5 text-sm text-gray-700">{invoice.date}</div>
-                  <div className="app-locked-field flex h-9 min-w-0 items-center rounded border border-gray-500 bg-white px-2.5 text-sm text-gray-700" title="Nomor nota fisik"><span className="mr-1.5 shrink-0 text-xs text-gray-500">Nota:</span><strong className="truncate">{invoice.manualReceiptNumber || '-'}</strong></div>
+                  <div className="app-locked-field flex h-9 min-w-0 items-center rounded border border-gray-500 bg-white px-2.5 text-sm text-gray-700" title="Nomor nota fisik"><span className="mr-1.5 shrink-0 text-xs text-gray-500">Nota:</span><strong className={`truncate ${originalReceiptMissing(invoice) ? 'text-amber-700' : ''}`}>{invoice.manualReceiptNumber || (originalReceiptMissing(invoice) ? ORIGINAL_RECEIPT_MISSING_LABEL : '-')}</strong></div>
                 </section>
 
                 <DocumentSheet data-invoice-view-document-shell className="min-h-[430px]" tabs={{ active: invoiceDocumentTab, onChange: setInvoiceDocumentTab, ariaLabel: 'Bagian detail Faktur Penjualan' }}>
@@ -1680,7 +1688,7 @@ export default function SalesInvoice() {
                   <IndonesianDateInput required max={localDateKey()} disabled={!invoiceDateUnlocked} value={formData.date} onChange={date=>setFormData({...formData,date})} className="h-10 min-w-0 w-full" />
                   <BackdateLockButton unlocked={invoiceDateUnlocked} canBackdate={hasPermission('invoice:backdate')} subject="tanggal" documentLabel="faktur" lockHint={editingInvoice ? 'Kunci dan kembalikan ke tanggal tersimpan' : 'Kunci ke tanggal hari ini'} onUnlock={() => setInvoiceDateUnlocked(true)} onLock={lockInvoiceDate} onDenied={() => showAccurateNotice('Anda tidak memiliki hak Ubah Tanggal Faktur.')} />
                   <label className="flex h-10 items-center text-sm font-medium text-gray-700">No. Nota Fisik</label>
-                  <input value={formData.manualReceiptNumber} onChange={(event) => setFormData({ ...formData, manualReceiptNumber: event.target.value.toUpperCase() })} maxLength={50} placeholder="Opsional, harus unik" className="app-field h-10 w-full px-3 text-sm font-semibold uppercase lg:col-span-2" />
+                  <input value={formData.manualReceiptNumber} onChange={(event) => setFormData({ ...formData, manualReceiptNumber: event.target.value.toUpperCase() })} maxLength={50} placeholder="Isi dari nota fisik, harus unik" className="app-field h-10 w-full px-3 text-sm font-semibold uppercase lg:col-span-2" />
                   <div className="hidden lg:block" />
                   <div className="flex justify-end gap-1 lg:col-span-2">
                     <div className="relative"><button type="button" onClick={() => setFormActionMenu(menu => menu === 'ambil' ? null : 'ambil')} className={ui.documentAction}>Ambil <ChevronDown className="h-4 w-4"/></button>{formActionMenu === 'ambil' && <div className="absolute right-0 top-full z-30 mt-1 w-56 rounded border bg-white p-1 shadow-xl"><button type="button" onClick={() => { setFormActionMenu(null); setShowModal(false); handleOpenWOPicker(); }} className="flex w-full items-center gap-2 rounded px-3 py-2 text-left text-sm hover:bg-blue-50"><Wrench className="h-4 w-4 text-emerald-600"/>Ambil dari Order Kerja</button></div>}</div>
@@ -1966,7 +1974,7 @@ export default function SalesInvoice() {
                         <IndonesianDateInput max={localDateKey()} value={woInvoiceDate} onChange={setWoInvoiceDate} disabled={!hasPermission('invoice:backdate')} className="h-10 min-w-0 w-full" />
                         <div className="hidden h-10 items-center justify-center rounded border border-blue-200 bg-blue-50 text-xs font-semibold text-blue-700 lg:flex">WO</div>
                         <label className="flex h-10 items-center text-sm font-medium text-gray-700">No. Nota Fisik</label>
-                        <input value={woManualReceiptNumber} onChange={(event) => setWoManualReceiptNumber(event.target.value.toUpperCase())} maxLength={50} placeholder="Opsional, harus unik" className="app-field h-10 w-full px-3 text-sm font-semibold uppercase lg:col-span-2" />
+                        <input value={woManualReceiptNumber} onChange={(event) => setWoManualReceiptNumber(event.target.value.toUpperCase())} maxLength={50} placeholder="Isi dari nota fisik, harus unik" className="app-field h-10 w-full px-3 text-sm font-semibold uppercase lg:col-span-2" />
                         <div className="hidden lg:block" />
                         <div className="flex h-10 items-center rounded border border-blue-200 bg-blue-50 px-3 text-sm font-semibold lg:col-span-2">{selectedWO.woNumber}</div>
                       </div>

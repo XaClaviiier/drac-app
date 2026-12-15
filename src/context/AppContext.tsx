@@ -47,6 +47,8 @@ interface AppContextType {
   generateCustomerCode: () => string;
   addInvoice: (invoice: SalesInvoice) => Promise<void>;
   updateInvoice: (id: string, invoice: SalesInvoice) => Promise<void>;
+  /** Mengisi nomor nota fisik saja (hak edit faktur). Melempar Error bila ditolak, mis. nomor sudah dipakai. */
+  setInvoiceReceiptNumber: (id: string, manualReceiptNumber: string) => Promise<void>;
   deleteInvoice: (id: string) => Promise<void>;
   addWorkOrder: (wo: WorkOrder, lostSalesReturnIssue?: LostSalesReturn['issue']) => Promise<WorkOrder>;
   updateWorkOrder: (id: string, wo: WorkOrder) => Promise<WorkOrder>;
@@ -568,6 +570,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
       });
       return { ...prev, items: nextItems, invoices: prev.invoices.map(x => x.id === id ? inv : x) };
     });
+  };
+  const setInvoiceReceiptNumber = async (id: string, manualReceiptNumber: string) => {
+    const number = manualReceiptNumber.trim().replace(/\s+/g, ' ').toUpperCase();
+    if (!number) throw new Error('No. Nota Fisik wajib diisi');
+    if (!isDemoMode) {
+      const res = await api.update('sales-invoices', `${id}/receipt`, { manualReceiptNumber: number });
+      if (!res.success) throw new Error(res.message || 'Gagal menyimpan nomor nota fisik');
+      await refreshData();
+      return;
+    }
+    const duplicate = data.invoices.find(invoice => invoice.id !== id && invoice.manualReceiptNumber?.trim().toUpperCase() === number);
+    if (duplicate) throw new Error(`No. Nota Fisik ${number} sudah dipakai pada Faktur ${duplicate.invoiceNumber}`);
+    setData(prev => ({ ...prev, invoices: prev.invoices.map(invoice => invoice.id === id ? { ...invoice, manualReceiptNumber: number } : invoice) }));
   };
   const deleteInvoice = async (id: string) => {
     await executeCRUD(
@@ -1256,7 +1271,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         updateSettings, generateDocumentNumber,
         addVehicle, updateVehicle, deleteVehicle,
         addCustomer, updateCustomer, deleteCustomer, generateCustomerCode,
-        addInvoice, updateInvoice, deleteInvoice,
+        addInvoice, updateInvoice, setInvoiceReceiptNumber, deleteInvoice,
         addWorkOrder, updateWorkOrder, deleteWorkOrder, continueWorkOrder,
         findActiveWoByPlate, changeWorkOrderStatus, changeWorkOrderTimelineStage, changeWorkOrderOverTime,
         createInvoiceFromWO,

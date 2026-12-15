@@ -8,6 +8,8 @@ import { fileURLToPath } from 'node:url';
 const root = new URL('../', import.meta.url);
 const billingJs = transformSync(readFileSync(new URL('src/lib/billingTreatment.ts', root), 'utf8'), { loader: 'ts', format: 'esm' }).code;
 const { isGoodwill } = await import(`data:text/javascript;base64,${Buffer.from(billingJs).toString('base64')}`);
+const receiptJs = transformSync(readFileSync(new URL('src/lib/originalReceipt.ts', root), 'utf8'), { loader: 'ts', format: 'esm' }).code;
+const { originalReceiptMissing } = await import(`data:text/javascript;base64,${Buffer.from(receiptJs).toString('base64')}`);
 const { filterWorkOrderList } = await import(`data:text/javascript;base64,${Buffer.from(buildSync({
   entryPoints: [fileURLToPath(new URL('src/lib/workOrderListFilter.ts', root))], bundle: true, write: false, format: 'esm', platform: 'node',
 }).outputFiles[0].text).toString('base64')}`);
@@ -58,7 +60,7 @@ const invoice = (id, date, overrides = {}) => ({
   age: 8, status: 'Belum Lunas', customerName: 'Pelanggan', vehicleInfo: '', ...overrides,
 });
 const invoiceContext = invoices => ({
-  isGoodwill,
+  isGoodwill, originalReceiptMissing, filterReceipt: '',
   data: { invoices }, currentBranchId: 'B1', searchTerm: '', filterCustomer: '', filterStatus: '',
   filterDate: '', filterDateFrom: '', filterDateTo: '', filterMinAge: '',
 });
