@@ -359,6 +359,7 @@ export interface Item {
   description: string;
   receiptDescription?: string;
   barcode?: string;
+  imageUrl?: string | null;
   groupMembers?: GroupMember[];
   branchId: string;
   branchStocks?: Record<string, { stock: number; sellableStock: number }>;
