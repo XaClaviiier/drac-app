@@ -959,6 +959,7 @@ export default function WorkOrders() {
     active: showModal,
     dirty: editorHasUnsavedChanges,
     requestClose: requestCloseEditor,
+    keepsDraftOnNavigate: true,
   });
 
   const handleRemoveService = (id: string) => {
