@@ -425,6 +425,8 @@ CREATE TABLE IF NOT EXISTS `work_orders` (
   `estimated_completion_at` DATETIME DEFAULT NULL,
   `approved_at` DATE DEFAULT NULL,
   `approved_services_json` LONGTEXT DEFAULT NULL,
+  `status_log` JSON NULL,
+  `cancel_reason` TEXT NULL,
   `pending_at` DATETIME DEFAULT NULL,
   `pending_until` DATETIME DEFAULT NULL,
   `pending_reason` VARCHAR(255) DEFAULT NULL,
