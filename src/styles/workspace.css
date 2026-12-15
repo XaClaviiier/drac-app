@@ -57,7 +57,23 @@
   content: "";
   background: var(--app-blue);
 }
-.app-workspace-bar > div:first-child { gap: 6px; }
+.app-workspace-strip { gap: 6px; scrollbar-width: none; }
+.app-workspace-strip::-webkit-scrollbar { display: none; }
+.app-workspace-arrow {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  width: 28px;
+  height: 34px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid #9aa6b5;
+  border-bottom: 0;
+  border-radius: 6px 6px 0 0;
+  background: #cfd5dd;
+  color: #334155;
+}
+.app-workspace-arrow:disabled { opacity: 0.4; cursor: default; }
 .app-workspace-tab {
   position: relative;
   z-index: 2;
