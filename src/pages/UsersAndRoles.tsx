@@ -19,6 +19,7 @@ const permissionModules: PermissionModule[] = [
   { id: 'ai', name: 'Asisten AI', description: 'Pencarian data dan bantuan operasional', permissions: ['ai:view'] },
   { id: 'wo', name: 'Order Kerja', description: 'Pengecekan dan pengerjaan', permissions: ['wo:view', 'wo:create', 'wo:edit', 'wo:delete', 'wo:backdate'] },
   { id: 'invoice', name: 'Faktur Penjualan', description: 'Penerbitan dan perubahan faktur', permissions: ['invoice:view', 'invoice:create', 'invoice:edit', 'invoice:delete', 'invoice:backdate'] },
+  { id: 'cash', name: 'Kas', description: 'Setoran tunai cabang tanpa akses laporan keuangan', permissions: ['cash:deposit'] },
   { id: 'payment', name: 'Pembayaran Pelanggan', description: 'Penerimaan dan koreksi pembayaran', permissions: ['payment:view', 'payment:create', 'payment:edit', 'payment:delete', 'payment:backdate'] },
   { id: 'customer', name: 'Pelanggan', description: 'Master pelanggan', permissions: ['customer:view', 'customer:create', 'customer:edit', 'customer:delete'] },
   { id: 'vehicle', name: 'Kendaraan', description: 'Register kendaraan', permissions: ['vehicle:view', 'vehicle:create', 'vehicle:edit', 'vehicle:delete'] },
@@ -63,6 +64,7 @@ const permLabels: Record<string, string> = {
   'purchase:view': 'Lihat Pembelian', 'purchase:create': 'Buat Pembelian', 'purchase:edit': 'Edit Pembelian', 'purchase:delete': 'Hapus Pembelian', 'purchase:pay': 'Bayar Pembelian',
   'settings:view': 'Lihat Pengaturan', 'settings:edit': 'Edit Pengaturan',
   'report:view': 'Lihat Semua Laporan (umum)', 'report:workorders': 'Laporan Order Kerja', 'report:sales': 'Laporan Penjualan', 'report:purchases': 'Laporan Pembelian', 'report:inventory': 'Stok per Gudang', 'report:stock_card': 'Kartu Stok', 'report:stock_movements': 'Mutasi per Gudang', 'report:stock_opname': 'Laporan Stok Opname', 'report:financial': 'Laporan Keuangan', 'report:performance': 'Kinerja & Bonus', 'report:audit': 'Audit Log',
+  'cash:deposit': 'Kasir (Setoran Tunai)',
   'all_branches': 'Akses Semua Cabang',
 };
 

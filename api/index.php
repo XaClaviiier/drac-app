@@ -199,6 +199,9 @@ if ($requestUser && in_array($resource, ['chart-of-accounts', 'cash-accounts', '
         }
     } elseif ($method === 'GET' && $resource === 'chart-of-accounts' && authenticatedUserHasPermission($pdo, $requestUser, 'settings:view')) {
         // Pengaturan cabang perlu membaca akun beban detail untuk pemetaan.
+    } elseif ($resource === 'branch-deposits' && in_array($method, ['GET','POST'], true)
+        && authenticatedUserHasPermission($pdo, $requestUser, 'cash:deposit')) {
+        // Kasir boleh melihat tunai cabangnya dan mengirim setoran; verifikasi tetap settings:edit.
     } else {
         requireAuthenticatedUserPermission($pdo, $requestUser, $method === 'GET' ? 'report:view' : 'settings:edit');
     }

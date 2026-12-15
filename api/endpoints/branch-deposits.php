@@ -4,7 +4,13 @@ case 'GET':
     $actor=$requestUser??requireAuthenticatedUser($pdo);$allowed=array_fill_keys(getAccessibleBranchIds($pdo,$actor),true);
     $rows=array_values(array_filter($pdo->query("SELECT d.*,b.name branch_name,sa.name source_name,da.name destination_name FROM branch_deposits d JOIN branches b ON b.id COLLATE utf8mb4_unicode_ci=d.branch_id COLLATE utf8mb4_unicode_ci JOIN cash_accounts sa ON sa.id COLLATE utf8mb4_unicode_ci=d.source_account_id COLLATE utf8mb4_unicode_ci JOIN cash_accounts da ON da.id COLLATE utf8mb4_unicode_ci=d.destination_account_id COLLATE utf8mb4_unicode_ci ORDER BY d.date DESC,d.created_at DESC")->fetchAll(),fn($row)=>isset($allowed[(string)$row['branch_id']])));
     foreach($rows as &$r){$r['depositNumber']=$r['deposit_number'];$r['branchId']=$r['branch_id'];$r['branchName']=$r['branch_name'];$r['sourceAccountId']=$r['source_account_id'];$r['sourceName']=$r['source_name'];$r['destinationAccountId']=$r['destination_account_id'];$r['destinationName']=$r['destination_name'];$r['amount']=(float)$r['amount'];$r['createdByName']=$r['created_by_name'];$r['verifiedByName']=$r['verified_by_name'];}
-    respondSuccess(['deposits'=>$rows,'summary'=>branchCashSummary($pdo,$actor)]);break;
+    $summary=branchCashSummary($pdo,$actor);
+    // Tanpa akses laporan, kas pusat (tanpa cabang) tidak ikut dikirim.
+    if(!authenticatedUserHasPermission($pdo,$actor,'report:view'))$summary=array_values(array_filter($summary,fn($x)=>(string)($x['branchId']??'')!==''));
+    // Rekening tujuan hanya nama, tanpa saldo.
+    $destinations=[];
+    foreach(cashLedgerAccounts($pdo,$actor) as $a)if($a['account_type']==='bank'&&$a['postingEnabled'])$destinations[]=['id'=>$a['id'],'name'=>$a['name'],'branchId'=>$a['branch_id']];
+    respondSuccess(['deposits'=>$rows,'summary'=>$summary,'destinations'=>$destinations]);break;
 case 'POST':
     $actor=$requestUser??requireAuthenticatedUser($pdo);$d=getInput();$pdo->beginTransaction();
     try {
