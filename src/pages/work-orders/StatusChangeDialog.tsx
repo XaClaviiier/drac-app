@@ -48,8 +48,8 @@ export default function StatusChangeDialog({
   const finalReason = composeLostSalesReason(selectedReason, reasonNotes);
   const durationValid = next !== 'Proses' || parseEstimatedDurationMinutes(estimatedDurationInput) !== null;
 
-  const secondaryButton = 'rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50';
-  const primaryButton = 'rounded-lg px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:bg-gray-300';
+  const secondaryButton = 'min-h-11 rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50';
+  const primaryButton = 'min-h-11 rounded-lg px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:bg-gray-300';
 
   const footer = (
     <div className="flex justify-end gap-2">
@@ -88,15 +88,15 @@ export default function StatusChangeDialog({
           <div>
             <label className="mb-1 block text-xs font-semibold text-gray-700">Estimasi Pekerjaan <span className="text-red-500">*</span></label>
             <div className="flex items-center gap-2">
-              <input type="number" min={0.25} max={24} step={0.25} value={estimatedDurationInput} onChange={event => onEstimatedDurationChange(event.target.value)} className="h-10 min-w-0 flex-1 rounded-lg border border-gray-300 px-3 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100" />
+              <input type="number" min={0.25} max={24} step={0.25} value={estimatedDurationInput} onChange={event => onEstimatedDurationChange(event.target.value)} className="h-11 min-w-0 flex-1 rounded-lg border border-gray-300 px-3 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100" />
               <span className="text-xs text-gray-500">Jam</span>
             </div>
             <div className="mt-2 flex flex-wrap gap-1.5">
               {DURATION_PRESETS_HOURS.map(hours => (
-                <button key={hours} type="button" onClick={() => onEstimatedDurationChange(String(hours))} className={`rounded-full border px-2.5 py-1 text-xs font-semibold ${estimatedDurationInput === String(hours) ? 'border-blue-500 bg-blue-50 text-blue-700' : 'border-gray-200 text-gray-600 hover:bg-gray-50'}`}>{hours.toLocaleString('id-ID')} jam</button>
+                <button key={hours} type="button" onClick={() => onEstimatedDurationChange(String(hours))} className={`min-h-10 rounded-full border px-3 py-1 text-xs font-semibold ${estimatedDurationInput === String(hours) ? 'border-blue-500 bg-blue-50 text-blue-700' : 'border-gray-200 text-gray-600 hover:bg-gray-50'}`}>{hours.toLocaleString('id-ID')} jam</button>
               ))}
             </div>
-            <p className="mt-1.5 text-[11px] text-gray-500">Target selesai dihitung server saat pekerjaan mulai. Jika terlewati, tabel WO menampilkan Dikerjakan Terlambat.</p>
+            <p className="mt-1.5 text-xs text-gray-500">Target selesai dihitung server saat pekerjaan mulai. Jika terlewati, tabel WO menampilkan Dikerjakan Terlambat.</p>
           </div>
         )}
         {needsReason && cancelStep === 1 && (

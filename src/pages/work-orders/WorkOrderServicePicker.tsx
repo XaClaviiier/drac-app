@@ -35,14 +35,14 @@ export default function WorkOrderServicePicker({
     <div ref={quickServicesRef} className="relative z-20 mb-3 sm:mb-4">
       <div className="mb-2 flex items-center justify-between gap-3 sm:hidden">
         <h4 className="text-sm font-bold text-gray-900">Detail Paket &amp; Jasa</h4>
-        <span className="text-[11px] font-medium text-gray-500">{formData.services.filter(service => !isPackageMemberService(service)).length} item</span>
+        <span className="text-xs font-medium text-gray-500">{formData.services.filter(service => !isPackageMemberService(service)).length} item</span>
       </div>
       <div className="flex items-center gap-2">
         <button
           type="button"
           onClick={toggleQuickServices}
           disabled={!editingWO || !customerVehicleReady || isAutoRegistering}
-          className={`inline-flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg border transition-colors ${showQuickServices ? 'border-amber-400 bg-amber-100 text-amber-600' : 'border-gray-300 bg-white text-gray-500 hover:border-amber-300 hover:text-amber-500'}`}
+          className={`inline-flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-lg border transition-colors ${showQuickServices ? 'border-amber-400 bg-amber-100 text-amber-600' : 'border-gray-300 bg-white text-gray-500 hover:border-amber-300 hover:text-amber-500'}`}
           title={showQuickServices ? 'Sembunyikan Quick Select' : 'Tampilkan Quick Select'}
         >
           <Star className={`h-5 w-5 ${showQuickServices ? 'fill-amber-400' : ''}`} />
@@ -129,7 +129,7 @@ export default function WorkOrderServicePicker({
         )}
         </div>
         {hasPermission('item:create') && (
-          <button type="button" disabled={!editingWO || !customerVehicleReady || isAutoRegistering} onClick={() => setShowQuickAddItem(true)} className="inline-flex h-10 w-10 flex-shrink-0 items-center justify-center gap-1 rounded-lg border border-green-300 text-sm font-medium text-green-700 hover:bg-green-50 disabled:cursor-not-allowed disabled:border-gray-200 disabled:text-gray-400 sm:w-auto sm:px-3">
+          <button type="button" disabled={!editingWO || !customerVehicleReady || isAutoRegistering} onClick={() => setShowQuickAddItem(true)} className="inline-flex h-11 w-11 flex-shrink-0 items-center justify-center gap-1 rounded-lg border border-green-300 text-sm font-medium text-green-700 hover:bg-green-50 disabled:cursor-not-allowed disabled:border-gray-200 disabled:text-gray-400 sm:w-auto sm:px-3">
             <Plus className="h-4 w-4" /> <span className="hidden sm:inline">Baru</span>
           </button>
         )}
