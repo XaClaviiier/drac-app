@@ -24,3 +24,13 @@
 /* Satu baris di toolbar: chip menyusut, kotak cari tetap sejajar. */
 .searchable-multi-inline .searchable-multi-field { flex-wrap:nowrap; }
 .searchable-multi-inline .searchable-multi-chip { flex:0 1 auto; min-width:0; }
+
+/* HP: setelah ada pilihan, kaca pembesar dan ruang ketik disembunyikan supaya chip muat tanpa ruang kosong.
+   Kolom ketik tetap ada (lebar 0) sehingga mengetuk kotak tetap membuka daftar dan keyboard. */
+@media (max-width:640px) {
+  .searchable-multi.has-values .searchable-multi-toggle { display:none; }
+  .searchable-multi.has-values .searchable-multi-field { flex-wrap:nowrap; padding-right:2px; }
+  .searchable-multi.has-values .searchable-multi-field input { flex:0 0 0; width:0; min-width:0; padding:0; }
+  .searchable-multi.has-values .searchable-multi-chip { flex:0 1 auto; min-width:0; }
+  .searchable-multi.has-values .searchable-multi-clear { flex:none; margin-left:auto; }
+}
