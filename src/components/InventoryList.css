@@ -125,4 +125,7 @@
 /* Menunggu Verifikasi: oranye, dengan jumlah di pojok. */
 .inventory-list-toolbar .stock-movement-action-left .item-verify-tool { position:relative; background:#c2410c; border-color:#c2410c; color:#fff; }
 .inventory-list-toolbar .stock-movement-action-left .item-verify-tool:hover { background:#9a3412; }
+.inventory-list-toolbar .item-minimum-tool { position:relative; background:#fbbf24; border-color:#d97706; color:#451a03; }
+.inventory-list-toolbar .item-minimum-tool:hover { background:#f59e0b; }
+.inventory-list-toolbar .item-minimum-tool[aria-pressed="true"] { background:#b45309; border-color:#92400e; color:#fff; }
 .item-verify-count { position:absolute; top:-6px; right:-6px; display:grid; place-items:center; min-width:18px; height:18px; padding:0 4px; border:1px solid #c2410c; border-radius:999px; background:#fff; color:#9a3412; font-size:10px; font-weight:700; }

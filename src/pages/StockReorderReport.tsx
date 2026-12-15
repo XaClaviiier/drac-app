@@ -103,7 +103,8 @@ export default function StockReorderReport() {
   };
 
   const itemCount = new Set(rows.map(row => row.itemId)).size;
-  const zeroStockCount = rows.filter(row => row.quantity <= 0).length;
+  // Sama dengan isi daftar setelah "Stok kosong" dipilih, termasuk barang tanpa minimum.
+  const zeroStockCount = buildReorderLines(balanceRows, itemsById, { ...baseOptions, categoryNames, onlyEmpty: true }).length;
   const unitTotals = orderUnitTotals(selectedLines, quantities);
   const orderBranchName = selectedLines[0]?.branchName ?? '';
   const reviewing = reviewKeys !== null && selectedLines.length > 0;

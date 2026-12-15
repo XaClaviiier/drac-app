@@ -80,18 +80,19 @@ test('default item target drives the suggestion when the branch has no target of
 test('category and empty-stock filters narrow the list; category options cover every listed line', () => {
   const rows = [row('I1', 'A', 'WA1', 0, { categoryName: 'Filter' }), row('I3', 'A', 'WA1', 1, { categoryName: 'Evaporator' }), row('I2', 'A', 'WA1', 0, { categoryName: '', hasStockRecord: true })];
   const all = buildReorderLines(rows, items, base);
-  assert.deepEqual(reorderCategoryOptions(all), ['Evaporator', 'Filter', 'Tanpa Kategori']);
+  assert.deepEqual(reorderCategoryOptions(all), ['Evaporator', 'Filter'], 'item without a minimum is not a shortage');
   assert.deepEqual(buildReorderLines(rows, items, { ...base, categoryNames: ['Filter'] }).map(line => line.itemId), ['I1']);
-  assert.deepEqual(buildReorderLines(rows, items, { ...base, categoryNames: ['Tanpa Kategori'] }).map(line => line.itemId), ['I2']);
+  assert.deepEqual(buildReorderLines(rows, items, { ...base, onlyEmpty: true, categoryNames: ['Tanpa Kategori'] }).map(line => line.itemId), ['I2']);
   assert.deepEqual(buildReorderLines(rows, items, { ...base, categoryNames: ['Filter', 'Evaporator'] }).map(line => line.itemId).sort(), ['I1', 'I3'], 'several categories are combined');
-  assert.equal(buildReorderLines(rows, items, { ...base, categoryNames: [] }).length, 3, 'no category chosen means all');
+  assert.equal(buildReorderLines(rows, items, { ...base, categoryNames: [] }).length, 2, 'no category chosen means all');
   assert.deepEqual(buildReorderLines(rows, items, { ...base, onlyEmpty: true }).map(line => line.itemId).sort(), ['I1', 'I2']);
 });
 
-test('empty items without a minimum are listed with no suggestion, but only where stock was ever recorded', () => {
+test('empty items without a minimum are listed only under the empty-stock filter, with no suggestion', () => {
   const noMin = new Map([['N1', {}], ['N2', {}], ['N3', {}]]);
   const rows = [row('N1', 'A', 'WA1', 0, { hasStockRecord: true }), row('N2', 'A', 'WA1', 0, { hasStockRecord: false }), row('N3', 'A', 'WA1', 4, { hasStockRecord: true })];
-  const lines = buildReorderLines(rows, noMin, base);
+  assert.deepEqual(buildReorderLines(rows, noMin, base), [], 'minimum 0 is not monitored');
+  const lines = buildReorderLines(rows, noMin, { ...base, onlyEmpty: true });
   assert.deepEqual(lines.map(line => line.itemId), ['N1']);
   assert.equal(lines[0].suggestedQty, 0);
   assert.equal(lines[0].minStock, 0);
