@@ -18,6 +18,15 @@ export default function BarcodeScannerDialog({ onDetected, onClose }: Props) {
   useEffect(() => {
     let stopped = false;
     let controls: { stop: () => void } | null = null;
+    let nativeTimer: number | undefined;
+    const finish = (text: string) => {
+      if (stopped) return;
+      stopped = true;
+      window.clearInterval(nativeTimer);
+      controls?.stop();
+      navigator.vibrate?.(60);
+      detectedRef.current(text);
+    };
 
     const start = async () => {
       if (!navigator.mediaDevices?.getUserMedia) {
@@ -30,24 +39,38 @@ export default function BarcodeScannerDialog({ onDetected, onClose }: Props) {
           import('@zxing/browser'),
           import('@zxing/library'),
         ]);
-        const hints = new Map<import("@zxing/library").DecodeHintType, unknown>([[DecodeHintType.POSSIBLE_FORMATS, [
-          BarcodeFormat.EAN_13, BarcodeFormat.EAN_8, BarcodeFormat.UPC_A, BarcodeFormat.UPC_E,
-          BarcodeFormat.CODE_128, BarcodeFormat.CODE_39, BarcodeFormat.ITF, BarcodeFormat.QR_CODE,
-        ]]]);
+        // TRY_HARDER: label kardus punya barcode rapat dan tipis (Code 128) yang gagal dibaca mode cepat.
+        const hints = new Map<import("@zxing/library").DecodeHintType, unknown>([
+          [DecodeHintType.POSSIBLE_FORMATS, [
+            BarcodeFormat.EAN_13, BarcodeFormat.EAN_8, BarcodeFormat.UPC_A, BarcodeFormat.UPC_E,
+            BarcodeFormat.CODE_128, BarcodeFormat.CODE_39, BarcodeFormat.ITF, BarcodeFormat.QR_CODE,
+          ]],
+          [DecodeHintType.TRY_HARDER, true],
+        ]);
         const reader = new BrowserMultiFormatReader(hints, { delayBetweenScanAttempts: 120 });
         const started = await reader.decodeFromConstraints(
-          { video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false },
+          { video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false },
           videoRef.current ?? undefined,
-          (result, _error, scanControls) => {
-            if (!result || stopped) return;
-            stopped = true;
-            scanControls.stop();
-            navigator.vibrate?.(60);
-            detectedRef.current(result.getText());
-          },
+          result => { if (result) finish(result.getText()); },
         );
         if (stopped) { started.stop(); return; }
         controls = started;
+        const video = videoRef.current;
+        // Fokus otomatis terus-menerus membantu barcode kecil; diabaikan bila kamera tidak mendukung.
+        const track = (video?.srcObject as MediaStream | null)?.getVideoTracks()[0];
+        void track?.applyConstraints({ advanced: [{ focusMode: 'continuous' } as MediaTrackConstraintSet] }).catch(() => undefined);
+        // Chrome Android punya pembaca barcode bawaan yang jauh lebih tangguh; jalan berdampingan dengan zxing.
+        const Native = (window as unknown as { BarcodeDetector?: new (options: { formats: string[] }) => { detect: (source: HTMLVideoElement) => Promise<{ rawValue: string }[]> } }).BarcodeDetector;
+        if (Native && video) {
+          const detector = new Native({ formats: ['code_128', 'code_39', 'ean_13', 'ean_8', 'upc_a', 'upc_e', 'itf', 'qr_code'] });
+          let busy = false;
+          nativeTimer = window.setInterval(async () => {
+            if (busy || stopped || video.readyState < 2) return;
+            busy = true;
+            try { const found = await detector.detect(video); if (found[0]?.rawValue) finish(found[0].rawValue); } catch { /* frame gagal, coba lagi */ }
+            busy = false;
+          }, 150);
+        }
         setStatus('scanning');
       } catch (error) {
         if (stopped) return;
@@ -60,7 +83,7 @@ export default function BarcodeScannerDialog({ onDetected, onClose }: Props) {
     };
 
     void start();
-    return () => { stopped = true; controls?.stop(); };
+    return () => { stopped = true; window.clearInterval(nativeTimer); controls?.stop(); };
   }, []);
 
   const submitManual = (event: React.FormEvent) => {
