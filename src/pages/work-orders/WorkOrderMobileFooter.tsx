@@ -33,12 +33,28 @@ export interface WorkOrderMobileFooterProps {
 export default function WorkOrderMobileFooter({
   editingWO, formData, totalServices, isPackageMemberService, workOrderViewOnly, canEditWorkOrderInActiveBranch, hasPermission, mobileProcessMenuOpen, setMobileProcessMenuOpen, requestCloseEditor, requestStartProcessing, requestStatusChange, openCompletionModal, handleOpenInvoiceFromEditor, handleReopenCompletedWorkOrder, setLostSalesFollowUp, diagnosisMode, diagnosisSubmitAction, handleSubmit, infoPanelLocked, editorHasUnsavedChanges, isAutoRegistering,
 }: WorkOrderMobileFooterProps) {
+  const showProcess = Boolean(editingWO && !workOrderViewOnly && canEditWorkOrderInActiveBranch(editingWO) && !editingWO.invoiceId && (editingWO.status === 'Register' || editingWO.status === 'Proses' || editingWO.status === 'Selesai' || (editingWO.status === 'Closed' && !editingWO.continuedToWoId && hasPermission('wo:create')) || diagnosisMode));
+  const canStart = formData.services.length > 0 && validBillingTotal(totalServices, formData.billingTreatment);
+  // Satu aksi utama yang langsung terlihat sesuai status; sisanya tetap di menu Proses.
+  const primary = !showProcess || !editingWO || diagnosisMode ? null
+    : editingWO.status === 'Register' ? { label: 'Dikerjakan', tone: 'bg-blue-600 hover:bg-blue-700', disabled: !canStart, run: () => requestStartProcessing(editingWO, true) }
+    : editingWO.status === 'Proses' ? { label: 'Tandai Selesai', tone: 'bg-emerald-600 hover:bg-emerald-700', disabled: false, run: () => openCompletionModal(editingWO) }
+    : editingWO.status === 'Selesai' && hasPermission('invoice:create') ? { label: 'Buat Faktur', tone: 'bg-emerald-600 hover:bg-emerald-700', disabled: false, run: () => handleOpenInvoiceFromEditor(editingWO) }
+    : null;
+  const summary = (
+    <div data-wo-mobile-summary className="mr-auto min-w-0 leading-tight">
+      <span className="block text-xs font-medium text-gray-500">{formData.services.filter(service => !isPackageMemberService(service)).length} item</span>
+      <strong className="block truncate text-sm font-bold tabular-nums text-blue-700">Rp {totalServices.toLocaleString('id-ID')}</strong>
+    </div>
+  );
   return (
-    <div data-wo-mobile-footer className="relative z-40 flex flex-shrink-0 items-center gap-2 border-t border-gray-200 bg-white px-3 pt-2 pb-[calc(env(safe-area-inset-bottom)+0.6rem)] shadow-[0_-8px_20px_rgba(15,23,42,0.08)] sm:px-6 lg:hidden">
-      <div data-wo-mobile-summary className="mr-auto min-w-0 leading-tight">
-        <span className="block text-xs font-medium text-gray-500">{formData.services.filter(service => !isPackageMemberService(service)).length} item</span>
-        <strong className="block truncate text-sm font-bold tabular-nums text-blue-700">Rp {totalServices.toLocaleString('id-ID')}</strong>
-      </div>
+    <div data-wo-mobile-footer className="relative z-40 flex flex-shrink-0 flex-col gap-2 border-t border-gray-200 bg-white px-3 pt-2 pb-[calc(env(safe-area-inset-bottom)+0.6rem)] shadow-[0_-8px_20px_rgba(15,23,42,0.08)] sm:px-6 lg:hidden">
+      {primary && <div className="flex items-center gap-2">
+        {summary}
+        <button type="button" data-wo-mobile-primary disabled={primary.disabled} title={primary.disabled ? 'Tambahkan layanan dengan estimasi lebih dari Rp0' : undefined} onClick={primary.run} className={`inline-flex h-11 min-w-0 flex-1 items-center justify-center rounded-lg px-4 text-sm font-semibold text-white transition-colors disabled:bg-gray-300 ${primary.tone}`}>{primary.label}</button>
+      </div>}
+      <div className="flex items-center justify-end gap-2">
+      {!primary && summary}
       <button
         type="button"
         onClick={() => { void requestCloseEditor(); }}
@@ -104,6 +120,7 @@ export default function WorkOrderMobileFooter({
             ? 'Simpan & Tutup'
             : isAutoRegistering ? 'Meregister...' : 'Register'}
       </button>
+      </div>
     </div>
   );
 }
