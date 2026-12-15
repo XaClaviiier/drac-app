@@ -1553,10 +1553,14 @@ export default function ItemsAndServices() {
         compact={{ badge: canVerifyItems ? pendingItems.length : 0, hideColumns: true, hideMore: true }}
         primaryFilters={<div className="item-master-primary-filters">{primaryFilterFields}</div>}
         filters={<>
-            <div className="item-filter-mobile">{primaryFilterFields}</div>
+            <div className="item-filter-mobile">
+              <label className="item-filter-row">Merek<SearchableMultiSelect label="Merek barang" allLabel="Semua merek" values={filterBrands} options={brands} onChange={setFilterBrands}/></label>
+              <label className="item-filter-row">Gudang<select aria-label="Gudang" value={warehouseId} onChange={event => setWarehouseId(event.target.value)}><option value="">Semua gudang</option>{stockWarehouses.map(warehouse => <option key={warehouse.id} value={warehouse.id}>{warehouse.name}</option>)}</select></label>
+              <label className="item-filter-row">Stok<select aria-label="Level stok" value={stockLevel} onChange={event => setStockLevel(event.target.value as typeof stockLevel)}><option value="">Semua stok</option><option value="critical">{`Kritis (≤ min)${belowMinimumCount > 0 ? ` · ${belowMinimumCount}` : ''}`}</option><option value="empty">Kosong (≤ 0)</option><option value="above">Di atas minimum</option></select></label>
+            </div>
             <label className="item-filter-row">Status<select aria-label="Status" value={filterActive} onChange={(e) => setFilterActive(e.target.value)}><option value="all">Semua status</option><option value="active">Aktif</option><option value="inactive">Nonaktif</option></select></label>
             <label className="item-filter-row">Jenis<select aria-label="Jenis" value={filterType} onChange={event => setFilterType(event.target.value)}><option value="">Semua jenis</option>{allItemTypes.map(type => <option key={type} value={type}>{type}</option>)}</select></label>
-            <div className="item-filter-row"><span>Merek</span><SearchableMultiSelect label="Merek mobil" allLabel="Semua mobil" values={filterCarBrandIds} options={carOptions.brandIds} optionLabel={carBrandName}
+            <div className="item-filter-row"><span>Mobil</span><SearchableMultiSelect label="Merek mobil" allLabel="Semua mobil" values={filterCarBrandIds} options={carOptions.brandIds} optionLabel={carBrandName}
               onChange={values => { setFilterCarBrandIds(values); setFilterCarModels([]); setFilterCarCcs([]); }}/></div>
             <div className="item-filter-row"><span>Tipe</span><SearchableMultiSelect label="Tipe mobil" allLabel="Semua tipe" values={filterCarModels} options={carOptions.models} onChange={values => { setFilterCarModels(values); setFilterCarCcs([]); }}/></div>
             <div className="item-filter-row"><span>CC mesin</span><SearchableMultiSelect label="CC mesin" allLabel="Semua CC" values={filterCarCcs} options={carOptions.ccs} onChange={setFilterCarCcs}/></div>
