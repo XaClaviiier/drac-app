@@ -1143,12 +1143,12 @@ test('lonceng, filter, dan kolom Perhatian memakai aturan tindak lanjut WO yang 
   assert.match(rules, /workOrder\.status === 'Register' && workOrder\.date < today/);
   assert.match(rules, /invoice\.payment < invoice\.total/);
   assert.match(layout, /buildWorkOrderAttentionItems/);
-  assert.match(layout, /aria-label=\{`Notifikasi, \$\{workOrderAttentionItems\.length\} perlu tindakan`\}/);
+  assert.match(layout, /aria-label=\{`Peringatan, \$\{warning\.total\} perlu tindakan`\}/);
   assert.match(layout, /navigateWithEditorGuard\('\/workorders\?attention=1'\)/);
   assert.match(mobileDashboard, /buildWorkOrderAttentionItems/);
-  assert.match(mobileDashboard, /aria-label=\{`Notifikasi, \$\{attentionItems\.length\} perlu tindakan`\}/);
+  assert.match(mobileDashboard, /aria-label=\{`Peringatan, \$\{warning\.total\} perlu tindakan`\}/);
   assert.match(mobileDashboard, /navigate\('\/workorders\?attention=1'\)/);
-  assert.match(mobileDashboard, /Register Mengambang/);
+  assert.match(mobileDashboard, /useWarningLamp\(attentionItems, ?today\)/);
   assert.doesNotMatch(mobileDashboard, /right-2 top-2 h-2 w-2 rounded-full bg-red-500/);
   assert.match(workOrders, /Aktif — Register &amp; Dikerjakan/);
   assert.match(workOrders, /Nonaktif — Selesai &amp; Lost Sales/);
