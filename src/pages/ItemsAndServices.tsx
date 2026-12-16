@@ -491,6 +491,7 @@ export default function ItemsAndServices() {
   }, [currentUser?.id, data.items.length, usagePeriod]);
 
   const closeScanner = () => { setShowScanner(false); setScanMiss(null); };
+  const itemImageChanged = (imageUrl: string | null) => { setEditingItem(current => current ? { ...current, imageUrl } : current); void refreshData(); };
 
   const handleScanned = (text: string, source: 'camera' | 'manual') => {
     const matches = findItemsByScan(data.items, text);
@@ -1730,11 +1731,12 @@ export default function ItemsAndServices() {
         catalog={vehicleCatalog}
         onEdit={hasPermission('item:edit') ? () => setShowItemInfo(false) : undefined}
         onHistory={() => { setItemFormTab('movement'); setShowItemInfo(false); }}
+        onImageChanged={hasPermission('item:edit') ? itemImageChanged : undefined}
       />}
       {showItemModal && (
         <div className={`${showItemInfo ? 'max-sm:hidden ' : ''}min-h-[calc(100vh-175px)] bg-[#f4f4f4]`}>
           <div className="flex min-h-[calc(100vh-175px)] w-full flex-col overflow-hidden border border-slate-300 bg-[#f4f4f4] shadow-sm">
-            <div className={`${itemFormTab === 'general' && !openSections.more ? 'max-sm:hidden ' : ''}flex flex-shrink-0 items-end justify-between gap-1 border-b border-slate-400 bg-[#f4f4f4] px-4 pt-1 max-sm:overflow-x-auto max-sm:px-2 max-sm:[&_button]:min-h-11 max-sm:[&_button]:whitespace-nowrap max-sm:[&>div]:shrink-0`}>
+            <div className={`flex flex-shrink-0 items-end justify-between gap-1 border-b border-slate-400 bg-[#f4f4f4] px-4 pt-1 max-sm:overflow-x-auto max-sm:px-2 max-sm:[&_button]:min-h-11 max-sm:[&_button]:whitespace-nowrap max-sm:[&>div]:shrink-0`}>
               <div className="flex items-end gap-1">{([
                   ['general', 'Umum'],
                   ['account', 'Akun'], ['image', 'Gambar'], ['other', 'Lain-lain'],
@@ -1885,7 +1887,7 @@ export default function ItemsAndServices() {
                 <div className="app-table-scroll overflow-hidden rounded-t-lg border border-slate-300 app-rail-table" ref={alignRailTable}><table className="w-full border-collapse text-[13px]"><thead className="bg-[#637c93] text-white"><tr><th className="px-4 py-2.5 text-left">Gudang</th><th className="px-4 py-2.5 text-left">Cabang</th><th className="px-4 py-2.5 text-right">Stok</th><th className="px-4 py-2.5 text-right">Dipesan</th><th className="px-4 py-2.5 text-right">Tersedia</th></tr></thead><tbody>{itemWarehouseRows.map(({ warehouse, reserved }, index) => {const quantity=warehouseBalanceById[warehouse.id]??0,available=quantity-reserved;return <tr key={warehouse.id} className={`border-b border-slate-200 ${index % 2 ? 'bg-slate-50' : 'bg-white'}`}><td className="px-4 py-2.5 font-medium">{warehouse.name}</td><td className="px-4 py-2.5">{warehouse.branchName}</td><td className="px-4 py-2.5 text-right">{quantity}</td><td className="px-4 py-2.5 text-right">{reserved}</td><td className={`px-4 py-2.5 text-right font-semibold ${available < 0 ? 'text-red-600' : 'text-emerald-700'}`}>{available}</td></tr>})}</tbody></table>{movementError&&<div className="bg-red-50 py-3 text-center text-sm text-red-700">{movementError}</div>}{!itemWarehouseRows.length && <div className="bg-white py-16 text-center text-slate-500">Belum ada gudang aktif.</div>}</div>
               </div>}
               {itemFormTab === 'account' && <div className="min-h-[520px] rounded border border-slate-300 bg-white p-5 shadow-sm"><h4 className="mb-4 border-b border-slate-300 pb-2 text-lg font-medium text-blue-600">Akun Barang &amp; Jasa</h4><p className="text-sm text-slate-600">Pemetaan akun mengikuti kategori barang dan pengaturan akun perkiraan perusahaan.</p></div>}
-              {itemFormTab === 'image' && <ItemImagePanel itemId={editingItem?.id} imageUrl={editingItem?.imageUrl} canEdit={hasPermission('item:edit')} onChanged={imageUrl => { setEditingItem(current => current ? { ...current, imageUrl } : current); void refreshData(); }} />}
+              {itemFormTab === 'image' && <ItemImagePanel itemId={editingItem?.id} imageUrl={editingItem?.imageUrl} canEdit={hasPermission('item:edit')} onChanged={itemImageChanged} />}
               {itemFormTab === 'other' && <div className="min-h-[520px] rounded border border-slate-300 bg-white p-5 shadow-sm">
                 <h4 className="mb-4 border-b border-slate-300 pb-2 text-lg font-medium text-blue-600">Informasi Lain-lain</h4>
                 <div className="max-w-3xl space-y-4"><div className="flex gap-6"><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={itemForm.isActive} onChange={(e) => setItemForm({ ...itemForm, isActive: e.target.checked })} /> Aktif</label><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={itemForm.isQuickService} onChange={(e) => setItemForm({ ...itemForm, isQuickService: e.target.checked })} /> Layanan Cepat (Template)</label></div></div>

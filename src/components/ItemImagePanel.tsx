@@ -1,8 +1,7 @@
-import { useRef, useState } from 'react';
+import { useRef } from 'react';
 import { Camera, ImagePlus, Trash2 } from 'lucide-react';
-import { api } from '../lib/apiClient';
 import useAccurateDialogs from '../hooks/useAccurateDialogs';
-import { compressItemImage } from '../lib/itemImage';
+import { useItemImageUpload } from '../hooks/useItemImageUpload';
 
 type Props = {
   /** Kosong saat barang baru belum disimpan. */
@@ -17,42 +16,11 @@ export default function ItemImagePanel({ itemId, imageUrl, canEdit, onChanged }:
   const { askAccurateConfirmation, accurateDialogs } = useAccurateDialogs();
   const fileRef = useRef<HTMLInputElement>(null);
   const cameraRef = useRef<HTMLInputElement>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-
-  const send = async (image: string | null) => {
-    if (!itemId) return;
-    const result = await api.update('items', `${itemId}/image`, { image });
-    if (!result.success) throw new Error(result.message || 'Foto gagal disimpan');
-    onChanged(result.data?.imageUrl ?? null);
-  };
-
-  const pick = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    event.target.value = '';
-    if (!file) return;
-    setBusy(true);
-    setError('');
-    try {
-      await send(await compressItemImage(file));
-    } catch (failure) {
-      setError(failure instanceof Error ? failure.message : 'Foto gagal diproses');
-    } finally {
-      setBusy(false);
-    }
-  };
+  const { busy, error, pick, clear } = useItemImageUpload(itemId, onChanged);
 
   const remove = async () => {
     if (!await askAccurateConfirmation({ title: 'Hapus Foto', message: 'Hapus foto barang ini?', confirmLabel: 'Hapus', destructive: true })) return;
-    setBusy(true);
-    setError('');
-    try {
-      await send(null);
-    } catch (failure) {
-      setError(failure instanceof Error ? failure.message : 'Foto gagal dihapus');
-    } finally {
-      setBusy(false);
-    }
+    await clear();
   };
 
   return (
@@ -73,8 +41,8 @@ export default function ItemImagePanel({ itemId, imageUrl, canEdit, onChanged }:
               <button type="button" disabled={busy} onClick={() => cameraRef.current?.click()} className="flex h-10 items-center gap-2 rounded bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50 sm:hidden"><Camera size={16} />Ambil foto</button>
               <button type="button" disabled={busy} onClick={() => fileRef.current?.click()} className="flex h-10 items-center gap-2 rounded border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-50"><ImagePlus size={16} />{imageUrl ? 'Ganti foto' : 'Pilih foto'}</button>
               {imageUrl && <button type="button" disabled={busy} onClick={() => void remove()} className="flex h-10 items-center gap-2 rounded border border-red-200 px-4 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"><Trash2 size={16} />Hapus</button>}
-              <input ref={fileRef} type="file" accept="image/*" hidden onChange={event => void pick(event)} />
-              <input ref={cameraRef} type="file" accept="image/*" capture="environment" hidden onChange={event => void pick(event)} />
+              <input ref={fileRef} type="file" accept="image/*" hidden onChange={pick} />
+              <input ref={cameraRef} type="file" accept="image/*" capture="environment" hidden onChange={pick} />
             </div>
           )}
           <p className="text-xs text-slate-500">{busy ? 'Memproses foto…' : 'Foto diperkecil otomatis (maks. 800 px, sekitar 100 KB) agar penyimpanan server hemat.'}</p>

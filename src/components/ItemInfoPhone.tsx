@@ -1,5 +1,6 @@
-import { useState, type ReactNode } from 'react';
-import { ChevronDown, History, Pencil } from 'lucide-react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Camera, ChevronDown, History, ImagePlus, Pencil, X } from 'lucide-react';
+import { useItemImageUpload } from '../hooks/useItemImageUpload';
 import type { Item, ItemVehicleCompatibility } from '../types';
 import { groupTwinRows, isUniversalCompatibility, type VehicleCatalogBrandOption } from '../lib/vehicleCompatibilityEditing';
 import { vehicleCompatibilityDetails } from './VehicleCompatibilityPicker';
@@ -17,6 +18,8 @@ type Props = {
   /** Kosong = pengguna tidak boleh mengubah barang. */
   onEdit?: () => void;
   onHistory: () => void;
+  /** Kosong = pengguna tidak boleh mengubah foto; kotak "Belum ada foto" tidak ditampilkan. */
+  onImageChanged?: (imageUrl: string | null) => void;
 };
 
 const Field = ({ label, value, end }: { label: string; value: string; end?: boolean }) => (
@@ -39,7 +42,17 @@ function Fold({ title, summary, defaultOpen, children }: { title: string; summar
 }
 
 /** HP: rincian barang baca saja; form baru terbuka lewat tombol Ubah. */
-export default function ItemInfoPhone({ item, brandName, warehouses, vehicles, catalog, onEdit, onHistory }: Props) {
+export default function ItemInfoPhone({ item, brandName, warehouses, vehicles, catalog, onEdit, onHistory, onImageChanged }: Props) {
+  const upload = useItemImageUpload(item.id, imageUrl => onImageChanged?.(imageUrl));
+  const cameraRef = useRef<HTMLInputElement>(null);
+  const galleryRef = useRef<HTMLInputElement>(null);
+  const [viewing, setViewing] = useState(false);
+  useEffect(() => {
+    if (!viewing) return;
+    const close = (event: KeyboardEvent) => { if (event.key === 'Escape') setViewing(false); };
+    document.addEventListener('keydown', close);
+    return () => document.removeEventListener('keydown', close);
+  }, [viewing]);
   const fitting = vehicles.filter(row => row.fitmentStatus !== 'Rejected');
   const groups = groupTwinRows(fitting, catalog);
   const [showEmptyWarehouses, setShowEmptyWarehouses] = useState(false);
@@ -54,6 +67,23 @@ export default function ItemInfoPhone({ item, brandName, warehouses, vehicles, c
 
   return (
     <div className="space-y-2 bg-slate-100 pb-20 sm:hidden">
+      {item.imageUrl ? <section className="bg-white">
+        <button type="button" onClick={() => setViewing(true)} aria-label={`Lihat foto ${item.name} layar penuh`} className="block w-full bg-slate-50">
+          <img src={item.imageUrl} alt="" className="h-52 w-full object-contain" />
+        </button>
+      </section> : onImageChanged && <section className="bg-white p-4">
+        <div className="flex flex-col items-center gap-3 rounded border border-dashed border-slate-300 bg-slate-50 px-4 py-5 text-center">
+          <p className="text-sm text-slate-600">{upload.busy ? 'Mengunggah foto…' : 'Belum ada foto barang'}</p>
+          <div className="flex gap-2">
+            <button type="button" disabled={upload.busy} onClick={() => cameraRef.current?.click()} className="flex h-11 items-center gap-2 rounded bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"><Camera size={16} />Ambil foto</button>
+            <button type="button" disabled={upload.busy} onClick={() => galleryRef.current?.click()} className="flex h-11 items-center gap-2 rounded border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-50"><ImagePlus size={16} />Galeri</button>
+          </div>
+          {upload.error && <p role="alert" className="text-sm text-red-700">{upload.error}</p>}
+          <input ref={cameraRef} type="file" accept="image/*" capture="environment" hidden onChange={upload.pick} />
+          <input ref={galleryRef} type="file" accept="image/*" hidden onChange={upload.pick} />
+        </div>
+      </section>}
+
       <section className="bg-white p-4">
         <h3 className="break-words text-base font-semibold text-slate-900">{item.name}</h3>
         <p className="mt-0.5 font-mono text-xs text-slate-500">{item.code}{item.barcode ? ` · ${item.barcode}` : ''}</p>
@@ -111,6 +141,14 @@ export default function ItemInfoPhone({ item, brandName, warehouses, vehicles, c
           <Pencil className="h-4 w-4" />Ubah
         </button>}
       </div>
+
+      {viewing && item.imageUrl && <div role="dialog" aria-modal="true" aria-label={`Foto ${item.name}`} className="fixed inset-0 z-[80] flex flex-col bg-black" onClick={() => setViewing(false)}>
+        <div className="flex items-center justify-between gap-3 px-4 py-3 text-white">
+          <p className="min-w-0 truncate text-sm font-semibold">{item.name}</p>
+          <button type="button" autoFocus aria-label="Tutup foto" onClick={() => setViewing(false)} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full hover:bg-white/10"><X size={22} /></button>
+        </div>
+        <img src={item.imageUrl} alt={`Foto ${item.name}`} className="min-h-0 w-full flex-1 object-contain" />
+      </div>}
     </div>
   );
 }
