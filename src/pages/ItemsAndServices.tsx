@@ -27,6 +27,7 @@ import ItemInfoPhone from '../components/ItemInfoPhone';
 import PhoneKebabMenu, { type PhoneMenuItem } from '../components/PhoneKebabMenu';
 import ItemImagePanel from '../components/ItemImagePanel';
 import BarcodeScannerDialog from '../components/BarcodeScannerDialog';
+import { scanFeedback } from '../lib/scanFeedback';
 import { findItemsByScan } from '../lib/barcodeScan';
 import VehicleCompatibilityPicker, { type VehicleCatalogBrandOption } from '../components/VehicleCompatibilityPicker';
 import ItemSubstituteTable from '../components/ItemSubstituteTable';
@@ -491,8 +492,9 @@ export default function ItemsAndServices() {
 
   const closeScanner = () => { setShowScanner(false); setScanMiss(null); };
 
-  const handleScanned = (text: string) => {
+  const handleScanned = (text: string, source: 'camera' | 'manual') => {
     const matches = findItemsByScan(data.items, text);
+    if (source === 'camera') scanFeedback.play(matches.length ? 'found' : 'missing');
     if (!matches.length) { setScanMiss(current => ({ text, round: (current?.round ?? 0) + 1 })); return; }
     closeScanner();
     if (matches.length === 1) openItemModal(matches[0]); else setSearch(text);
@@ -1570,7 +1572,7 @@ export default function ItemsAndServices() {
         actions={<>
           {hasPermission('item:create') && <button type="button" className="stock-movement-tool-button mobile-primary-tool phone-hidden" title="Barang Baru" aria-label="Barang Baru" onClick={() => openItemModal()}><Plus size={20}/></button>}
         </>}
-        searchAddon={<button type="button" className="stock-movement-tool-button mobile-primary-tool" title="Scan barcode" aria-label="Scan barcode" onClick={() => { setScanMiss(null); setShowScanner(true); }}><ScanBarcode size={20}/></button>}
+        searchAddon={<button type="button" className="stock-movement-tool-button mobile-primary-tool" title="Scan barcode" aria-label="Scan barcode" onClick={() => { scanFeedback.unlock(); setScanMiss(null); setShowScanner(true); }}><ScanBarcode size={20}/></button>}
         actionsAfterSearch={<>
           <button type="button" className="stock-movement-tool-button phone-hidden" title="Muat ulang daftar" onClick={() => void refreshData()}><RefreshCw size={18}/></button>
           <button type="button" className="stock-movement-tool-button phone-hidden" title="Kelola kategori" aria-label="Kelola kategori" onClick={() => setShowCategoryList(true)}><FolderTree size={18}/></button>
