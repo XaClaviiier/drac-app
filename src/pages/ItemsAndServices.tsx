@@ -183,6 +183,7 @@ export default function ItemsAndServices() {
   const [editingCategory, setEditingCategory] = useState<ItemCategory | null>(null);
   const [itemForm, setItemForm] = useState(emptyItem);
   const [branchMinimumForm, setBranchMinimumForm] = useState<BranchMinimumInput[]>([]);
+  const [openBranchMinIds, setOpenBranchMinIds] = useState<string[]>([]);
   const [usageRows, setUsageRows] = useState<UsageRow[]>([]);
   const [vehicleBrands,setVehicleBrands]=useState<Array<{id:string;name:string;itemCode?:string;isActive:boolean}>>([]);
   const [vehicleCatalog,setVehicleCatalog]=useState<VehicleCatalogBrandOption[]>([]);
@@ -1476,7 +1477,7 @@ export default function ItemsAndServices() {
     }
   };
 
-  const belowMinimumCount = data.items.filter(item => item.isActive && isBelowBranchMinimum(item, currentBranchId, displayStock(item))).length;
+
   const carBrandFilter = <SearchableMultiSelect label="Merek mobil" allLabel="Semua mobil" values={filterCarBrandIds} options={carOptions.brandIds} optionLabel={carBrandName} onChange={values => { setFilterCarBrandIds(values); setFilterCarModels([]); setFilterCarCcs([]); }}/>;
   const primaryFilterFields = <>
     {carBrandFilter}
@@ -1559,15 +1560,15 @@ export default function ItemsAndServices() {
         filters={<>
             <div className="item-filter-group" role="group" aria-label="Stok dan barang">
               <div className="item-filter-mobile"><label>Gudang<select aria-label="Gudang" value={warehouseId} onChange={event => setWarehouseId(event.target.value)}><option value="">Semua gudang</option>{stockWarehouses.map(warehouse => <option key={warehouse.id} value={warehouse.id}>{warehouse.name}</option>)}</select></label></div>
-              <label>Level stok<select aria-label="Level stok" value={stockLevel} onChange={event => setStockLevel(event.target.value as typeof stockLevel)}><option value="">Semua stok</option><option value="critical">{`Kritis (≤ min)${belowMinimumCount > 0 ? ` · ${belowMinimumCount}` : ''}`}</option><option value="empty">Kosong (≤ 0)</option><option value="above">Di atas minimum</option></select></label>
+
               <div className="item-filter-field"><span>Merek barang</span><SearchableMultiSelect label="Merek" allLabel="Semua merek" values={filterBrands} options={brands} onChange={setFilterBrands}/></div>
-              <label>Jenis<select aria-label="Jenis" value={filterType} onChange={event => setFilterType(event.target.value)}><option value="">Semua jenis</option>{allItemTypes.map(type => <option key={type} value={type}>{type}</option>)}</select></label>
-              <label>Status<select aria-label="Status" value={filterActive} onChange={(e) => setFilterActive(e.target.value)}><option value="all">Semua status</option><option value="active">Aktif</option><option value="inactive">Nonaktif</option></select></label>
+              <label>Tipe persediaan<select aria-label="Tipe persediaan" value={filterType} onChange={event => setFilterType(event.target.value)}><option value="">Semua tipe</option>{allItemTypes.map(type => <option key={type} value={type}>{type}</option>)}</select></label>
+              <label style={{ gridColumn: '1 / -1', display: 'flex', flexDirection: 'row', alignItems: 'center', gap: 8, cursor: 'pointer', fontWeight: 400, color: '#1e293b' }}><input type="checkbox" checked={filterActive !== 'active'} onChange={event => setFilterActive(event.target.checked ? 'all' : 'active')} style={{ width: 16, height: 16 }} /><span>Tampilkan yang nonaktif</span></label>
             </div>
             <div className="item-filter-group" role="group" aria-label="Kecocokan mobil">
               <div className="item-filter-mobile"><div className="item-filter-field"><span>Mobil</span>{carBrandFilter}</div></div>
-              <div className="item-filter-field"><span>Tipe mobil</span><SearchableMultiSelect label="Tipe mobil" allLabel="Semua tipe" values={filterCarModels} options={carOptions.models} onChange={values => { setFilterCarModels(values); setFilterCarCcs([]); }}/></div>
-              <div className="item-filter-field"><span>CC mesin</span><SearchableMultiSelect label="CC mesin" allLabel="Semua CC" values={filterCarCcs} options={carOptions.ccs} onChange={setFilterCarCcs}/></div>
+              <div className="item-filter-field" style={{ gridColumn: '1 / -1' }}><span>Tipe mobil</span><SearchableMultiSelect label="Tipe mobil" allLabel="Semua tipe mobil" values={filterCarModels} options={carOptions.models} onChange={values => { setFilterCarModels(values); setFilterCarCcs([]); }}/></div>
+
             </div>
         </>}
         actions={<>
@@ -1720,7 +1721,7 @@ export default function ItemsAndServices() {
       </div>
       </div>}
 
-      {showScanner && <BarcodeScannerDialog key={scanMiss?.round ?? 0} notice={scanMiss?.text} onSearchNotice={() => { if (scanMiss) setSearch(scanMiss.text); closeScanner(); }} onClose={closeScanner} onDetected={handleScanned} />}
+      {showScanner && <BarcodeScannerDialog key={scanMiss?.round ?? 0} notice={scanMiss?.text} onRetryNotice={() => setScanMiss(null)} onSearchNotice={() => { if (scanMiss) setSearch(scanMiss.text); closeScanner(); }} onClose={closeScanner} onDetected={handleScanned} />}
 
       {/* ========== Item Modal ========== */}
       {showItemModal && showItemInfo && editingItem && <ItemInfoPhone
@@ -1761,7 +1762,7 @@ export default function ItemsAndServices() {
               {itemFormTab === 'general' && <div className="min-h-[520px] rounded border border-slate-300 bg-white p-4 shadow-sm max-sm:min-h-0">
                 <div className="grid gap-8 max-sm:gap-4 lg:grid-cols-2 lg:gap-10 xl:gap-12">
                   <section>
-                    <h4 className="mb-3 border-b border-slate-300 pb-2 text-lg font-medium text-blue-600">Informasi Barang &amp; Jasa</h4>
+                    <h4 className="mb-3 border-b border-slate-300 pb-2 text-lg font-medium text-blue-600">Identitas &amp; Klasifikasi</h4>
                     <div className="grid grid-cols-[minmax(0,1fr)] items-center gap-x-4 gap-y-1 text-sm sm:grid-cols-[150px_minmax(0,1fr)] sm:gap-y-3 max-sm:[&>label]:mt-2">
                       <label className="max-sm:order-2">Nama Barang <span className="text-red-600">*</span></label>
                       <input autoFocus required value={itemForm.name} onChange={(e) => setItemForm({ ...itemForm, name: e.target.value })} className={`max-sm:order-2 h-9 rounded border border-slate-300 bg-white px-3 ${isItemNameUpper(data.settings) ? "uppercase" : ""} outline-none focus:border-blue-500 focus:shadow-[0_0_5px_rgba(59,130,246,.45)]`} />
@@ -1772,12 +1773,13 @@ export default function ItemsAndServices() {
                         <option value="">Pilih kategori</option>
                         {data.itemCategories.filter((cat) => cat.isActive).map((cat) => <option key={cat.id} value={cat.id}>{cat.name}</option>)}
                       </select>{hasPermission('item:create') && <button type="button" onClick={() => openCategoryModal()} title="Kategori Baru" aria-label="Tambah kategori barang" className="flex h-9 w-10 items-center justify-center rounded border border-blue-500 text-blue-700 hover:bg-blue-50"><Plus className="h-4 w-4"/></button>}</div>
-                      <label className="max-sm:order-1">Jenis Barang</label>
+                      <label className="max-sm:order-1">Tipe Persediaan</label>
                       <select disabled={itemTypeLocked} value={itemForm.type} onChange={(e) => handleItemTypeChange(e.target.value as ItemType)} className={`max-sm:order-1 h-9 rounded border border-slate-300 bg-white px-2 disabled:bg-slate-100`}>
                         {allItemTypes.map((type) => <option key={type} value={type}>{type}</option>)}
                       </select>
                       <label className="max-sm:order-4">Merek Barang</label>
                       <div className="flex gap-2 max-sm:order-4"><select disabled={itemForm.type==='Jasa'||itemForm.type==='Group'} value={itemForm.itemBrandId} onChange={e=>{const selected=itemBrands.find(row=>row.id===e.target.value);setItemForm({...itemForm,itemBrandId:e.target.value,brand:selected?.name||''});}} className="h-9 min-w-0 flex-1 rounded border border-slate-300 bg-white px-2 disabled:bg-slate-100"><option value="">Tanpa merek</option>{itemBrands.filter(row=>row.isActive||row.id===itemForm.itemBrandId).map(row=><option key={row.id} value={row.id}>{row.code} - {row.name} ({row.usageCount||0})</option>)}</select>{hasPermission('item:create') && <button type="button" disabled={itemForm.type==='Jasa'||itemForm.type==='Group'} onClick={()=>openBrandEditor()} title="Merek Baru" aria-label="Tambah merek barang" className="flex h-9 w-10 items-center justify-center rounded border border-blue-500 text-blue-700 hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-40"><Plus className="h-4 w-4"/></button>}</div>
+                      <h4 className="hidden border-b border-slate-300 pb-1.5 pt-2 text-base font-medium text-blue-600 sm:col-span-2 sm:block">Kode &amp; Satuan</h4>
                       <label className="max-sm:order-5">Kode Barang <span className="text-red-600">*</span></label>
                       <input readOnly value={editingItem ? itemForm.code : nextItemCode()} className="max-sm:order-5 h-9 rounded border border-slate-300 bg-slate-100 px-3 font-mono font-semibold uppercase text-blue-700" />
                       <label className={`max-sm:order-[10] ${stockHidden}`}>UPC/Barcode</label>
@@ -1786,6 +1788,7 @@ export default function ItemsAndServices() {
                       <select value={itemForm.unit} onChange={(e) => setItemForm({ ...itemForm, unit: e.target.value })} className="max-sm:order-7 h-9 rounded border border-slate-300 bg-white px-2">
                         {units.map((unit) => <option key={unit} value={unit}>{unit}</option>)}
                       </select>
+                      <h4 className="hidden border-b border-slate-300 pb-1.5 pt-2 text-base font-medium text-blue-600 sm:col-span-2 sm:block">Harga &amp; Stok</h4>
                       <label htmlFor="item-selling-price" className="max-sm:order-8">Harga Jual (opsional)</label>
                       <div className="relative max-sm:order-8"><span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-slate-500">Rp</span><input id="item-selling-price" type="text" inputMode="numeric" value={formatNumericInput(itemForm.sellingPrice)} onChange={(e) => setItemForm({ ...itemForm, sellingPrice: parseNumericInput(e.target.value) })} placeholder="0" className="h-9 w-full rounded border border-slate-300 bg-white pl-10 pr-3 text-right font-semibold tabular-nums" /></div>
                       {itemForm.type === 'Persediaan' && <>
@@ -1798,6 +1801,39 @@ export default function ItemsAndServices() {
                             <span className="text-sm text-slate-600">{itemForm.unit}</span>
                           </div>
                           <p className="mt-1 text-xs text-slate-600">Target: stok tujuan saat pesan ulang</p>
+                          {formBranches.length > 0 && (() => {
+                            const visibleBranches = branchMinimumForm.filter(input => openBranchMinIds.includes(input.branchId) || input.minimum !== '' || input.target !== '');
+                            const availableBranches = branchMinimumForm.filter(input => !visibleBranches.some(v => v.branchId === input.branchId));
+                            return (
+                              <div className="mt-2 rounded border border-dashed border-slate-300 bg-slate-50 px-3 py-2">
+                                {visibleBranches.map(input => {
+                                  const branch = formBranches.find(entry => entry.id === input.branchId);
+                                  const update = (patch: Partial<BranchMinimumInput>) => setBranchMinimumForm(rows => rows.map(row => row.branchId === input.branchId ? { ...row, ...patch } : row));
+                                  return (
+                                    <div key={input.branchId} className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+                                      <span className="min-w-[110px] text-xs font-semibold text-slate-800">{branch?.name || input.branchId}</span>
+                                      <div className="flex items-center gap-1.5">
+                                        <span className="text-xs text-slate-500">Min</span>
+                                        <input aria-label={`Minimum ${branch?.name || input.branchId}`} type="number" min="0" max="2147483647" step="1" inputMode="numeric" value={input.minimum} placeholder="default" onChange={event => update({ minimum: event.target.value })} className="h-7 w-16 rounded border border-slate-300 bg-white px-2 text-right text-xs tabular-nums" />
+                                        <span className="text-xs text-slate-500">Target</span>
+                                        <input aria-label={`Target ${branch?.name || input.branchId}`} type="number" min="0" max="2147483647" step="1" inputMode="numeric" value={input.target} placeholder="default" onChange={event => update({ target: event.target.value })} className="h-7 w-16 rounded border border-slate-300 bg-white px-2 text-right text-xs tabular-nums" />
+                                        <button type="button" title="Hapus aturan cabang" aria-label={`Hapus aturan ${branch?.name || input.branchId}`} onClick={() => { update({ minimum: '', target: '' }); setOpenBranchMinIds(ids => ids.filter(id => id !== input.branchId)); }} className="flex h-6 w-6 items-center justify-center rounded text-slate-400 hover:bg-slate-200 hover:text-slate-700">×</button>
+                                      </div>
+                                    </div>
+                                  );
+                                })}
+                                {availableBranches.length > 0 && (
+                                  <select aria-label="Atur minimum per cabang" value="" onChange={event => { if (event.target.value) setOpenBranchMinIds(ids => [...ids, event.target.value]); }} className="h-7 rounded border border-transparent bg-transparent text-xs font-semibold text-blue-600 hover:underline focus:outline-none">
+                                    <option value="">+ Atur per cabang</option>
+                                    {availableBranches.map(input => {
+                                      const branch = formBranches.find(entry => entry.id === input.branchId);
+                                      return <option key={input.branchId} value={input.branchId}>{branch?.name || input.branchId}</option>;
+                                    })}
+                                  </select>
+                                )}
+                              </div>
+                            );
+                          })()}
                         </div>
                       </>}
                       <h5 className="mt-4 border-t border-slate-200 pt-3 text-sm font-semibold text-slate-900 max-sm:order-6 sm:hidden">Satuan &amp; Harga Jual</h5>
@@ -1896,7 +1932,7 @@ export default function ItemsAndServices() {
                     <span>Aktifkan No. Seri/Produksi</span>
                     <button type="button" title="Fitur nomor seri disiapkan untuk pengembangan berikutnya" className="relative h-5 w-9 rounded-full bg-slate-300"><span className="absolute left-1 top-1 h-3 w-3 rounded-full bg-white" /></button>
                   </div>
-                        {itemForm.type === "Persediaan" && formBranches.length > 0 && <div className="mt-6">
+                        {false && itemForm.type === "Persediaan" && formBranches.length > 0 && <div className="mt-6">
                           <p className="mb-1 text-sm font-medium text-slate-800">Minimum per cabang (opsional)</p>
                           <p className="mb-2 text-xs text-slate-600">Isi untuk minimum stok masing masing cabang</p>
                           <div className="app-table-scroll overflow-x-auto rounded border border-slate-300">
