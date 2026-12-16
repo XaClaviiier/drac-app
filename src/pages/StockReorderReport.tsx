@@ -140,7 +140,7 @@ export default function StockReorderReport() {
     <div className="print:hidden">
       <InventoryListToolbar name="Stok Kurang" search={search} onSearch={setSearch} placeholder="Cari kode, barang, kategori…"
         primaryFilters={<>
-          <SearchableMultiSelect label="Kategori" allLabel="Semua Kategori" values={categoryNames} options={categoryChoices} onChange={setCategories}/>
+          <SearchableMultiSelect label="Kategori" allLabel="Semua kategori" values={categoryNames} options={categoryChoices} onChange={setCategories}/>
           <span className="reorder-branch-label" title="Cabang aktif"><Building2 size={14} aria-hidden="true"/><b>{branchLabel}</b></span>
         </>}
         count={rows.length} filterCount={filterCount} clearFilters={clearFilters} applyLabel="Terapkan Filter"

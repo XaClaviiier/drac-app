@@ -295,7 +295,7 @@ export default function Customers() {
       <div className={"app-fill-stack " + (`${showModal ? 'lg:hidden' : ''} space-y-6 lg:space-y-0.5`)}>
       <InventoryListToolbar name="Pelanggan" search={searchTerm} onSearch={setSearchTerm} placeholder="Cari akun, perusahaan, PIC, telepon, atau kendaraan..."
         count={filteredCustomers.length} filterCount={categoryFilters.length ? 1 : 0} clearFilters={() => setCategoryFilters([])}
-        primaryFilters={<SearchableMultiSelect label="Kategori" allLabel="Semua Kategori" values={categoryFilters} options={customerCategories} onChange={setCategoryFilters}/>}
+        primaryFilters={<SearchableMultiSelect label="Kategori" allLabel="Semua kategori" values={categoryFilters} options={customerCategories} onChange={setCategoryFilters}/>}
         filters={null}
         actions={<>
           {hasPermission('customer:create') && <button type="button" className="stock-movement-tool-button" onClick={() => handleOpenModal()} title="Pelanggan Baru" aria-label="Pelanggan Baru"><Plus size={20} /></button>}

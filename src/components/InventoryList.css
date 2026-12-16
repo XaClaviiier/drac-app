@@ -31,8 +31,17 @@
 .inventory-list-toolbar .stock-movement-advanced-filters .searchable-multi input { width:0; }
 .inventory-list-toolbar .stock-movement-advanced-filters { grid-template-columns:minmax(0,1fr); }
 .inventory-list-toolbar .stock-movement-advanced-filters .searchable-multi-panel { position:static; margin-top:2px; }
-.inventory-list-toolbar .stock-movement-advanced-filters select { width:100%; max-width:none; height:36px; }
+.inventory-list-toolbar .stock-movement-advanced-filters select { width:100%; max-width:none; height:36px; color:#172033; }
 .item-filter-days { display:flex; align-items:center; gap:6px; }
+.item-filter-group { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start; gap:10px; min-width:0; }
+.item-filter-group + .item-filter-group { padding-top:12px; border-top:1px solid #e2e8f0; }
+.item-filter-field { display:grid; gap:5px; min-width:0; font-size:12px; color:#475569; }
+.inventory-list-toolbar .stock-movement-column-menu .item-column-period { margin-top:4px; padding-top:8px; border-top:1px solid #e2e8f0; }
+.item-column-period input { width:48px; height:28px; padding:0 6px; border:1px solid #94a3b8; border-radius:4px; text-align:right; }
+/* Kotak cari multi-pilih setinggi pilihan biasa (36px), dengan teks "Semua …" sebesar dan segelap pilihan biasa. */
+.inventory-list-toolbar .searchable-multi-toggle, .item-phone-filters .searchable-multi-toggle { width:26px; height:26px; }
+.inventory-list-toolbar .searchable-multi-field input, .item-phone-filters .searchable-multi-field input { font-size:14px; color:#172033; }
+.inventory-list-toolbar .searchable-multi-field input::placeholder, .item-phone-filters .searchable-multi-field input::placeholder { color:inherit; opacity:1; }
 .inventory-list-toolbar .stock-movement-advanced-filters .item-filter-days input { width:64px; height:36px; text-align:right; }
 .inventory-list-toolbar .stock-movement-advanced-filters .item-filter-row { display:grid; grid-template-columns:64px minmax(0,1fr); align-items:center; gap:10px; flex:none; width:100%; min-width:0; font-size:12px; color:#475569; }
 .inventory-list-toolbar .stock-movement-column-menu { left:auto; right:0; max-height:50dvh; overflow:auto; }
@@ -132,11 +141,12 @@
 @media (max-width:640px) { .inventory-list-toolbar .phone-hidden { display:none !important; } }
 
 /* HP: Kategori | Merek mobil tepat di bawah kotak cari. */
-.item-phone-filters { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:8px; padding:0 0 8px; }
+.item-phone-filters { display:none; }
+@media (max-width:640px) { .item-phone-filters { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:8px; padding:0 0 8px; } }
 
 /* HP: panel Filter jadi lembar bawah yang rapi: judul penuh, baris berlabel seragam, tombol Tampilkan menempel di dasar. */
 @media (max-width:640px) {
-  .inventory-list-toolbar.mobile-compact .stock-movement-advanced-filters { display:flex; flex-direction:column; gap:10px; overflow-y:auto; padding:14px 16px 0; }
+  .inventory-list-toolbar.mobile-compact .stock-movement-advanced-filters { display:flex; flex-direction:column; flex-wrap:nowrap; gap:10px; overflow-y:auto; padding:14px 16px 0; }
   .inventory-list-toolbar.mobile-compact .stock-movement-advanced-filters > * { flex:none; min-width:0; width:100%; }
   .inventory-list-toolbar.mobile-compact .stock-movement-advanced-filters .item-filter-mobile { display:flex; flex-direction:column; gap:10px; }
   .inventory-list-toolbar.mobile-compact .stock-movement-advanced-filters .item-filter-row { grid-template-columns:72px minmax(0,1fr); font-size:13px; }

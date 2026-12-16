@@ -1474,12 +1474,12 @@ export default function ItemsAndServices() {
   };
 
   const belowMinimumCount = data.items.filter(item => item.isActive && isBelowBranchMinimum(item, currentBranchId, displayStock(item))).length;
+  const carBrandFilter = <SearchableMultiSelect label="Merek mobil" allLabel="Semua mobil" values={filterCarBrandIds} options={carOptions.brandIds} optionLabel={carBrandName} onChange={values => { setFilterCarBrandIds(values); setFilterCarModels([]); setFilterCarCcs([]); }}/>;
   const primaryFilterFields = <>
-    <SearchableMultiSelect label="Merek" allLabel="Semua merek" values={filterBrands} options={brands} onChange={setFilterBrands}/>
-    <SearchableMultiSelect label="Kategori" allLabel="Semua Kategori" values={categoryIds} options={data.itemCategories.map(category => category.id)}
+    {carBrandFilter}
+    <SearchableMultiSelect label="Kategori" allLabel="Semua kategori" values={categoryIds} options={data.itemCategories.map(category => category.id)}
       optionLabel={id => data.itemCategories.find(category => category.id === id)?.name || id} onChange={setCategoryIds}/>
     <select aria-label="Gudang" value={warehouseId} onChange={event => setWarehouseId(event.target.value)}><option value="">Semua gudang</option>{stockWarehouses.map(warehouse => <option key={warehouse.id} value={warehouse.id}>{warehouse.name}</option>)}</select>
-    <select aria-label="Level stok" value={stockLevel} onChange={event => setStockLevel(event.target.value as typeof stockLevel)}><option value="">Semua stok</option><option value="critical">{`Kritis (≤ min)${belowMinimumCount > 0 ? ` · ${belowMinimumCount}` : ''}`}</option><option value="empty">Kosong (≤ 0)</option><option value="above">Di atas minimum</option></select>
   </>;
 
 
@@ -1496,6 +1496,7 @@ export default function ItemsAndServices() {
     {[...(Object.keys(itemColumnLabels) as ItemColumn[]), ...warehouseColumns].map(column => <label key={column}>
       <input type="checkbox" checked={itemTableColumns.includes(column)} disabled={column === 'name'} onChange={event => setColumnVisible(column, event.target.checked)}/>{columnLabel(column)}
     </label>)}
+    {itemTableColumns.includes('used90d') && <label className="item-column-period">Periode Terjual/Terpakai<input type="text" inputMode="numeric" maxLength={3} aria-label="Periode terjual (hari)" value={usagePeriod} onChange={(e) => setUsagePeriod(e.target.value.replace(/\D/g, ''))}/>hari</label>}
     <button type="button" onClick={resetColumns}>Kembalikan default</button>
   </>;
   const phoneMenuItems: PhoneMenuItem[] = [
@@ -1549,22 +1550,22 @@ export default function ItemsAndServices() {
       <div className={`app-fill-stack item-master-list ${itemListTab === 'list' ? '' : 'hidden'}`}>
       <InventoryListToolbar name="Barang & Jasa" search={search} onSearch={setSearch} placeholder="Cari nama, kode, part… atau stok =0, <0, >1, <=min"
         searchHint="Contoh pencarian stok: =0, <0, >1, !=0, <=min, =min, >=min. Pisahkan dengan koma untuk mencari beberapa kondisi."
-        count={filteredItems.length} filterCount={activeFilterCount} clearFilters={resetItemFilters}
+        count={filteredItems.length} filterCount={activeFilterCount} clearFilters={resetItemFilters} applyLabel={`Tampilkan ${filteredItems.length.toLocaleString('id-ID')} hasil`}
         compact={{ badge: canVerifyItems ? pendingItems.length : 0, hideColumns: true, hideMore: true }}
         primaryFilters={<div className="item-master-primary-filters">{primaryFilterFields}</div>}
         filters={<>
-            <div className="item-filter-mobile">
-              <label className="item-filter-row">Merek<SearchableMultiSelect label="Merek barang" allLabel="Semua merek" values={filterBrands} options={brands} onChange={setFilterBrands}/></label>
-              <label className="item-filter-row">Gudang<select aria-label="Gudang" value={warehouseId} onChange={event => setWarehouseId(event.target.value)}><option value="">Semua gudang</option>{stockWarehouses.map(warehouse => <option key={warehouse.id} value={warehouse.id}>{warehouse.name}</option>)}</select></label>
-              <label className="item-filter-row">Stok<select aria-label="Level stok" value={stockLevel} onChange={event => setStockLevel(event.target.value as typeof stockLevel)}><option value="">Semua stok</option><option value="critical">{`Kritis (≤ min)${belowMinimumCount > 0 ? ` · ${belowMinimumCount}` : ''}`}</option><option value="empty">Kosong (≤ 0)</option><option value="above">Di atas minimum</option></select></label>
+            <div className="item-filter-group" role="group" aria-label="Stok dan barang">
+              <div className="item-filter-mobile"><label>Gudang<select aria-label="Gudang" value={warehouseId} onChange={event => setWarehouseId(event.target.value)}><option value="">Semua gudang</option>{stockWarehouses.map(warehouse => <option key={warehouse.id} value={warehouse.id}>{warehouse.name}</option>)}</select></label></div>
+              <label>Level stok<select aria-label="Level stok" value={stockLevel} onChange={event => setStockLevel(event.target.value as typeof stockLevel)}><option value="">Semua stok</option><option value="critical">{`Kritis (≤ min)${belowMinimumCount > 0 ? ` · ${belowMinimumCount}` : ''}`}</option><option value="empty">Kosong (≤ 0)</option><option value="above">Di atas minimum</option></select></label>
+              <div className="item-filter-field"><span>Merek barang</span><SearchableMultiSelect label="Merek" allLabel="Semua merek" values={filterBrands} options={brands} onChange={setFilterBrands}/></div>
+              <label>Jenis<select aria-label="Jenis" value={filterType} onChange={event => setFilterType(event.target.value)}><option value="">Semua jenis</option>{allItemTypes.map(type => <option key={type} value={type}>{type}</option>)}</select></label>
+              <label>Status<select aria-label="Status" value={filterActive} onChange={(e) => setFilterActive(e.target.value)}><option value="all">Semua status</option><option value="active">Aktif</option><option value="inactive">Nonaktif</option></select></label>
             </div>
-            <label className="item-filter-row">Status<select aria-label="Status" value={filterActive} onChange={(e) => setFilterActive(e.target.value)}><option value="all">Semua status</option><option value="active">Aktif</option><option value="inactive">Nonaktif</option></select></label>
-            <label className="item-filter-row">Jenis<select aria-label="Jenis" value={filterType} onChange={event => setFilterType(event.target.value)}><option value="">Semua jenis</option>{allItemTypes.map(type => <option key={type} value={type}>{type}</option>)}</select></label>
-            <div className="item-filter-row"><span>Mobil</span><SearchableMultiSelect label="Merek mobil" allLabel="Semua mobil" values={filterCarBrandIds} options={carOptions.brandIds} optionLabel={carBrandName}
-              onChange={values => { setFilterCarBrandIds(values); setFilterCarModels([]); setFilterCarCcs([]); }}/></div>
-            <div className="item-filter-row"><span>Tipe</span><SearchableMultiSelect label="Tipe mobil" allLabel="Semua tipe" values={filterCarModels} options={carOptions.models} onChange={values => { setFilterCarModels(values); setFilterCarCcs([]); }}/></div>
-            <div className="item-filter-row"><span>CC mesin</span><SearchableMultiSelect label="CC mesin" allLabel="Semua CC" values={filterCarCcs} options={carOptions.ccs} onChange={setFilterCarCcs}/></div>
-            <label className="item-filter-row">Periode<span className="item-filter-days"><input type="text" inputMode="numeric" maxLength={3} aria-label="Periode terjual (hari)" value={usagePeriod} onChange={(e) => setUsagePeriod(e.target.value.replace(/\D/g, ''))}/>hari</span></label>
+            <div className="item-filter-group" role="group" aria-label="Kecocokan mobil">
+              <div className="item-filter-mobile"><div className="item-filter-field"><span>Mobil</span>{carBrandFilter}</div></div>
+              <div className="item-filter-field"><span>Tipe mobil</span><SearchableMultiSelect label="Tipe mobil" allLabel="Semua tipe" values={filterCarModels} options={carOptions.models} onChange={values => { setFilterCarModels(values); setFilterCarCcs([]); }}/></div>
+              <div className="item-filter-field"><span>CC mesin</span><SearchableMultiSelect label="CC mesin" allLabel="Semua CC" values={filterCarCcs} options={carOptions.ccs} onChange={setFilterCarCcs}/></div>
+            </div>
         </>}
         actions={<>
           {hasPermission('item:create') && <button type="button" className="stock-movement-tool-button mobile-primary-tool phone-hidden" title="Barang Baru" aria-label="Barang Baru" onClick={() => openItemModal()}><Plus size={20}/></button>}
@@ -1584,9 +1585,9 @@ export default function ItemsAndServices() {
           </>}
         </>}
         columns={columnMenuContent}/>
-      <div className="item-phone-filters sm:hidden">
-        <SearchableMultiSelect label="Kategori" allLabel="Semua Kategori" values={categoryIds} options={data.itemCategories.map(category => category.id)} optionLabel={id => data.itemCategories.find(category => category.id === id)?.name || id} onChange={setCategoryIds}/>
-        <SearchableMultiSelect label="Merek mobil" allLabel="Semua mobil" values={filterCarBrandIds} options={carOptions.brandIds} optionLabel={carBrandName} onChange={values => { setFilterCarBrandIds(values); setFilterCarModels([]); setFilterCarCcs([]); }}/>
+      <div className="item-phone-filters">
+        <SearchableMultiSelect label="Kategori" allLabel="Semua kategori" values={categoryIds} options={data.itemCategories.map(category => category.id)} optionLabel={id => data.itemCategories.find(category => category.id === id)?.name || id} onChange={setCategoryIds}/>
+        {carBrandFilter}
       </div>
       {showPhoneColumns && <div className="fixed inset-0 z-[70] flex items-end bg-black/40 sm:hidden" onClick={() => setShowPhoneColumns(false)}><div role="dialog" aria-label="Pilih kolom" className="stock-movement-column-menu max-h-[70dvh] w-full overflow-y-auto rounded-t-xl bg-white p-4" style={{ position: 'static' }} onClick={event => event.stopPropagation()}><div className="mb-2 flex items-center justify-between"><b>Pilih kolom</b><button type="button" onClick={() => setShowPhoneColumns(false)} aria-label="Tutup"><X size={18}/></button></div>{columnMenuContent}</div></div>}
       {compactMobile && (
