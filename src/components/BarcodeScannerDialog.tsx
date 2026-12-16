@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Keyboard, X } from 'lucide-react';
 
 type Props = {
-  onDetected: (text: string) => void;
+  /** `source` membedakan hasil kamera dari ketikan manual (hanya kamera yang berbunyi). */
+  onDetected: (text: string, source: 'camera' | 'manual') => void;
   /** Pesan hasil scan sebelumnya (mis. barcode belum terdaftar); kamera tetap terbuka untuk scan lagi. */
   notice?: string;
   onSearchNotice?: () => void;
@@ -27,8 +28,7 @@ export default function BarcodeScannerDialog({ onDetected, onClose, notice, onSe
       stopped = true;
       window.clearInterval(nativeTimer);
       controls?.stop();
-      navigator.vibrate?.(60);
-      detectedRef.current(text);
+      detectedRef.current(text, 'camera');
     };
 
     const start = async () => {
@@ -91,7 +91,7 @@ export default function BarcodeScannerDialog({ onDetected, onClose, notice, onSe
 
   const submitManual = (event: React.FormEvent) => {
     event.preventDefault();
-    if (manual.trim()) onDetected(manual.trim());
+    if (manual.trim()) onDetected(manual.trim(), 'manual');
   };
 
   return (

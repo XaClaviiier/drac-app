@@ -407,7 +407,7 @@ test('barang aktif stok nol dan tanpa mutasi tetap masuk sesuai filter kategori'
   assert.match(endpoint, /includeZeroUnused/);
   assert.match(page, /includeZeroUnused:true/);
   assert.match(page, /Tampilkan barang stok 0 dan tanpa mutasi/);
-  assert.match(page, /Semua Kategori/);
+  assert.match(page, /Semua kategori/);
 });
 
 test('barang dapat dicari dan ditambah manual hanya pada hasil Draft tanpa duplikat', () => {

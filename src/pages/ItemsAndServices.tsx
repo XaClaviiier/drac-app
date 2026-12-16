@@ -27,6 +27,7 @@ import ItemInfoPhone from '../components/ItemInfoPhone';
 import PhoneKebabMenu, { type PhoneMenuItem } from '../components/PhoneKebabMenu';
 import ItemImagePanel from '../components/ItemImagePanel';
 import BarcodeScannerDialog from '../components/BarcodeScannerDialog';
+import { scanFeedback } from '../lib/scanFeedback';
 import { findItemsByScan } from '../lib/barcodeScan';
 import VehicleCompatibilityPicker, { type VehicleCatalogBrandOption } from '../components/VehicleCompatibilityPicker';
 import ItemSubstituteTable from '../components/ItemSubstituteTable';
@@ -490,9 +491,11 @@ export default function ItemsAndServices() {
   }, [currentUser?.id, data.items.length, usagePeriod]);
 
   const closeScanner = () => { setShowScanner(false); setScanMiss(null); };
+  const itemImageChanged = (imageUrl: string | null) => { setEditingItem(current => current ? { ...current, imageUrl } : current); void refreshData(); };
 
-  const handleScanned = (text: string) => {
+  const handleScanned = (text: string, source: 'camera' | 'manual') => {
     const matches = findItemsByScan(data.items, text);
+    if (source === 'camera') scanFeedback.play(matches.length ? 'found' : 'missing');
     if (!matches.length) { setScanMiss(current => ({ text, round: (current?.round ?? 0) + 1 })); return; }
     closeScanner();
     if (matches.length === 1) openItemModal(matches[0]); else setSearch(text);
@@ -1474,12 +1477,12 @@ export default function ItemsAndServices() {
   };
 
   const belowMinimumCount = data.items.filter(item => item.isActive && isBelowBranchMinimum(item, currentBranchId, displayStock(item))).length;
+  const carBrandFilter = <SearchableMultiSelect label="Merek mobil" allLabel="Semua mobil" values={filterCarBrandIds} options={carOptions.brandIds} optionLabel={carBrandName} onChange={values => { setFilterCarBrandIds(values); setFilterCarModels([]); setFilterCarCcs([]); }}/>;
   const primaryFilterFields = <>
-    <SearchableMultiSelect label="Merek" allLabel="Semua merek" values={filterBrands} options={brands} onChange={setFilterBrands}/>
-    <SearchableMultiSelect label="Kategori" allLabel="Semua Kategori" values={categoryIds} options={data.itemCategories.map(category => category.id)}
+    {carBrandFilter}
+    <SearchableMultiSelect label="Kategori" allLabel="Semua kategori" values={categoryIds} options={data.itemCategories.map(category => category.id)}
       optionLabel={id => data.itemCategories.find(category => category.id === id)?.name || id} onChange={setCategoryIds}/>
     <select aria-label="Gudang" value={warehouseId} onChange={event => setWarehouseId(event.target.value)}><option value="">Semua gudang</option>{stockWarehouses.map(warehouse => <option key={warehouse.id} value={warehouse.id}>{warehouse.name}</option>)}</select>
-    <select aria-label="Level stok" value={stockLevel} onChange={event => setStockLevel(event.target.value as typeof stockLevel)}><option value="">Semua stok</option><option value="critical">{`Kritis (≤ min)${belowMinimumCount > 0 ? ` · ${belowMinimumCount}` : ''}`}</option><option value="empty">Kosong (≤ 0)</option><option value="above">Di atas minimum</option></select>
   </>;
 
 
@@ -1496,6 +1499,7 @@ export default function ItemsAndServices() {
     {[...(Object.keys(itemColumnLabels) as ItemColumn[]), ...warehouseColumns].map(column => <label key={column}>
       <input type="checkbox" checked={itemTableColumns.includes(column)} disabled={column === 'name'} onChange={event => setColumnVisible(column, event.target.checked)}/>{columnLabel(column)}
     </label>)}
+    {itemTableColumns.includes('used90d') && <label className="item-column-period">Periode Terjual/Terpakai<input type="text" inputMode="numeric" maxLength={3} aria-label="Periode terjual (hari)" value={usagePeriod} onChange={(e) => setUsagePeriod(e.target.value.replace(/\D/g, ''))}/>hari</label>}
     <button type="button" onClick={resetColumns}>Kembalikan default</button>
   </>;
   const phoneMenuItems: PhoneMenuItem[] = [
@@ -1549,27 +1553,27 @@ export default function ItemsAndServices() {
       <div className={`app-fill-stack item-master-list ${itemListTab === 'list' ? '' : 'hidden'}`}>
       <InventoryListToolbar name="Barang & Jasa" search={search} onSearch={setSearch} placeholder="Cari nama, kode, part… atau stok =0, <0, >1, <=min"
         searchHint="Contoh pencarian stok: =0, <0, >1, !=0, <=min, =min, >=min. Pisahkan dengan koma untuk mencari beberapa kondisi."
-        count={filteredItems.length} filterCount={activeFilterCount} clearFilters={resetItemFilters}
+        count={filteredItems.length} filterCount={activeFilterCount} clearFilters={resetItemFilters} applyLabel={`Tampilkan ${filteredItems.length.toLocaleString('id-ID')} hasil`}
         compact={{ badge: canVerifyItems ? pendingItems.length : 0, hideColumns: true, hideMore: true }}
         primaryFilters={<div className="item-master-primary-filters">{primaryFilterFields}</div>}
         filters={<>
-            <div className="item-filter-mobile">
-              <label className="item-filter-row">Merek<SearchableMultiSelect label="Merek barang" allLabel="Semua merek" values={filterBrands} options={brands} onChange={setFilterBrands}/></label>
-              <label className="item-filter-row">Gudang<select aria-label="Gudang" value={warehouseId} onChange={event => setWarehouseId(event.target.value)}><option value="">Semua gudang</option>{stockWarehouses.map(warehouse => <option key={warehouse.id} value={warehouse.id}>{warehouse.name}</option>)}</select></label>
-              <label className="item-filter-row">Stok<select aria-label="Level stok" value={stockLevel} onChange={event => setStockLevel(event.target.value as typeof stockLevel)}><option value="">Semua stok</option><option value="critical">{`Kritis (≤ min)${belowMinimumCount > 0 ? ` · ${belowMinimumCount}` : ''}`}</option><option value="empty">Kosong (≤ 0)</option><option value="above">Di atas minimum</option></select></label>
+            <div className="item-filter-group" role="group" aria-label="Stok dan barang">
+              <div className="item-filter-mobile"><label>Gudang<select aria-label="Gudang" value={warehouseId} onChange={event => setWarehouseId(event.target.value)}><option value="">Semua gudang</option>{stockWarehouses.map(warehouse => <option key={warehouse.id} value={warehouse.id}>{warehouse.name}</option>)}</select></label></div>
+              <label>Level stok<select aria-label="Level stok" value={stockLevel} onChange={event => setStockLevel(event.target.value as typeof stockLevel)}><option value="">Semua stok</option><option value="critical">{`Kritis (≤ min)${belowMinimumCount > 0 ? ` · ${belowMinimumCount}` : ''}`}</option><option value="empty">Kosong (≤ 0)</option><option value="above">Di atas minimum</option></select></label>
+              <div className="item-filter-field"><span>Merek barang</span><SearchableMultiSelect label="Merek" allLabel="Semua merek" values={filterBrands} options={brands} onChange={setFilterBrands}/></div>
+              <label>Jenis<select aria-label="Jenis" value={filterType} onChange={event => setFilterType(event.target.value)}><option value="">Semua jenis</option>{allItemTypes.map(type => <option key={type} value={type}>{type}</option>)}</select></label>
+              <label>Status<select aria-label="Status" value={filterActive} onChange={(e) => setFilterActive(e.target.value)}><option value="all">Semua status</option><option value="active">Aktif</option><option value="inactive">Nonaktif</option></select></label>
             </div>
-            <label className="item-filter-row">Status<select aria-label="Status" value={filterActive} onChange={(e) => setFilterActive(e.target.value)}><option value="all">Semua status</option><option value="active">Aktif</option><option value="inactive">Nonaktif</option></select></label>
-            <label className="item-filter-row">Jenis<select aria-label="Jenis" value={filterType} onChange={event => setFilterType(event.target.value)}><option value="">Semua jenis</option>{allItemTypes.map(type => <option key={type} value={type}>{type}</option>)}</select></label>
-            <div className="item-filter-row"><span>Mobil</span><SearchableMultiSelect label="Merek mobil" allLabel="Semua mobil" values={filterCarBrandIds} options={carOptions.brandIds} optionLabel={carBrandName}
-              onChange={values => { setFilterCarBrandIds(values); setFilterCarModels([]); setFilterCarCcs([]); }}/></div>
-            <div className="item-filter-row"><span>Tipe</span><SearchableMultiSelect label="Tipe mobil" allLabel="Semua tipe" values={filterCarModels} options={carOptions.models} onChange={values => { setFilterCarModels(values); setFilterCarCcs([]); }}/></div>
-            <div className="item-filter-row"><span>CC mesin</span><SearchableMultiSelect label="CC mesin" allLabel="Semua CC" values={filterCarCcs} options={carOptions.ccs} onChange={setFilterCarCcs}/></div>
-            <label className="item-filter-row">Periode<span className="item-filter-days"><input type="text" inputMode="numeric" maxLength={3} aria-label="Periode terjual (hari)" value={usagePeriod} onChange={(e) => setUsagePeriod(e.target.value.replace(/\D/g, ''))}/>hari</span></label>
+            <div className="item-filter-group" role="group" aria-label="Kecocokan mobil">
+              <div className="item-filter-mobile"><div className="item-filter-field"><span>Mobil</span>{carBrandFilter}</div></div>
+              <div className="item-filter-field"><span>Tipe mobil</span><SearchableMultiSelect label="Tipe mobil" allLabel="Semua tipe" values={filterCarModels} options={carOptions.models} onChange={values => { setFilterCarModels(values); setFilterCarCcs([]); }}/></div>
+              <div className="item-filter-field"><span>CC mesin</span><SearchableMultiSelect label="CC mesin" allLabel="Semua CC" values={filterCarCcs} options={carOptions.ccs} onChange={setFilterCarCcs}/></div>
+            </div>
         </>}
         actions={<>
           {hasPermission('item:create') && <button type="button" className="stock-movement-tool-button mobile-primary-tool phone-hidden" title="Barang Baru" aria-label="Barang Baru" onClick={() => openItemModal()}><Plus size={20}/></button>}
         </>}
-        searchAddon={<button type="button" className="stock-movement-tool-button mobile-primary-tool" title="Scan barcode" aria-label="Scan barcode" onClick={() => { setScanMiss(null); setShowScanner(true); }}><ScanBarcode size={20}/></button>}
+        searchAddon={<button type="button" className="stock-movement-tool-button mobile-primary-tool" title="Scan barcode" aria-label="Scan barcode" onClick={() => { scanFeedback.unlock(); setScanMiss(null); setShowScanner(true); }}><ScanBarcode size={20}/></button>}
         actionsAfterSearch={<>
           <button type="button" className="stock-movement-tool-button phone-hidden" title="Muat ulang daftar" onClick={() => void refreshData()}><RefreshCw size={18}/></button>
           <button type="button" className="stock-movement-tool-button phone-hidden" title="Kelola kategori" aria-label="Kelola kategori" onClick={() => setShowCategoryList(true)}><FolderTree size={18}/></button>
@@ -1584,9 +1588,9 @@ export default function ItemsAndServices() {
           </>}
         </>}
         columns={columnMenuContent}/>
-      <div className="item-phone-filters sm:hidden">
-        <SearchableMultiSelect label="Kategori" allLabel="Semua Kategori" values={categoryIds} options={data.itemCategories.map(category => category.id)} optionLabel={id => data.itemCategories.find(category => category.id === id)?.name || id} onChange={setCategoryIds}/>
-        <SearchableMultiSelect label="Merek mobil" allLabel="Semua mobil" values={filterCarBrandIds} options={carOptions.brandIds} optionLabel={carBrandName} onChange={values => { setFilterCarBrandIds(values); setFilterCarModels([]); setFilterCarCcs([]); }}/>
+      <div className="item-phone-filters">
+        <SearchableMultiSelect label="Kategori" allLabel="Semua kategori" values={categoryIds} options={data.itemCategories.map(category => category.id)} optionLabel={id => data.itemCategories.find(category => category.id === id)?.name || id} onChange={setCategoryIds}/>
+        {carBrandFilter}
       </div>
       {showPhoneColumns && <div className="fixed inset-0 z-[70] flex items-end bg-black/40 sm:hidden" onClick={() => setShowPhoneColumns(false)}><div role="dialog" aria-label="Pilih kolom" className="stock-movement-column-menu max-h-[70dvh] w-full overflow-y-auto rounded-t-xl bg-white p-4" style={{ position: 'static' }} onClick={event => event.stopPropagation()}><div className="mb-2 flex items-center justify-between"><b>Pilih kolom</b><button type="button" onClick={() => setShowPhoneColumns(false)} aria-label="Tutup"><X size={18}/></button></div>{columnMenuContent}</div></div>}
       {compactMobile && (
@@ -1727,11 +1731,12 @@ export default function ItemsAndServices() {
         catalog={vehicleCatalog}
         onEdit={hasPermission('item:edit') ? () => setShowItemInfo(false) : undefined}
         onHistory={() => { setItemFormTab('movement'); setShowItemInfo(false); }}
+        onImageChanged={hasPermission('item:edit') ? itemImageChanged : undefined}
       />}
       {showItemModal && (
         <div className={`${showItemInfo ? 'max-sm:hidden ' : ''}min-h-[calc(100vh-175px)] bg-[#f4f4f4]`}>
           <div className="flex min-h-[calc(100vh-175px)] w-full flex-col overflow-hidden border border-slate-300 bg-[#f4f4f4] shadow-sm">
-            <div className={`${itemFormTab === 'general' && !openSections.more ? 'max-sm:hidden ' : ''}flex flex-shrink-0 items-end justify-between gap-1 border-b border-slate-400 bg-[#f4f4f4] px-4 pt-1 max-sm:overflow-x-auto max-sm:px-2 max-sm:[&_button]:min-h-11 max-sm:[&_button]:whitespace-nowrap max-sm:[&>div]:shrink-0`}>
+            <div className={`flex flex-shrink-0 items-end justify-between gap-1 border-b border-slate-400 bg-[#f4f4f4] px-4 pt-1 max-sm:overflow-x-auto max-sm:px-2 max-sm:[&_button]:min-h-11 max-sm:[&_button]:whitespace-nowrap max-sm:[&>div]:shrink-0`}>
               <div className="flex items-end gap-1">{([
                   ['general', 'Umum'],
                   ['account', 'Akun'], ['image', 'Gambar'], ['other', 'Lain-lain'],
@@ -1882,7 +1887,7 @@ export default function ItemsAndServices() {
                 <div className="app-table-scroll overflow-hidden rounded-t-lg border border-slate-300 app-rail-table" ref={alignRailTable}><table className="w-full border-collapse text-[13px]"><thead className="bg-[#637c93] text-white"><tr><th className="px-4 py-2.5 text-left">Gudang</th><th className="px-4 py-2.5 text-left">Cabang</th><th className="px-4 py-2.5 text-right">Stok</th><th className="px-4 py-2.5 text-right">Dipesan</th><th className="px-4 py-2.5 text-right">Tersedia</th></tr></thead><tbody>{itemWarehouseRows.map(({ warehouse, reserved }, index) => {const quantity=warehouseBalanceById[warehouse.id]??0,available=quantity-reserved;return <tr key={warehouse.id} className={`border-b border-slate-200 ${index % 2 ? 'bg-slate-50' : 'bg-white'}`}><td className="px-4 py-2.5 font-medium">{warehouse.name}</td><td className="px-4 py-2.5">{warehouse.branchName}</td><td className="px-4 py-2.5 text-right">{quantity}</td><td className="px-4 py-2.5 text-right">{reserved}</td><td className={`px-4 py-2.5 text-right font-semibold ${available < 0 ? 'text-red-600' : 'text-emerald-700'}`}>{available}</td></tr>})}</tbody></table>{movementError&&<div className="bg-red-50 py-3 text-center text-sm text-red-700">{movementError}</div>}{!itemWarehouseRows.length && <div className="bg-white py-16 text-center text-slate-500">Belum ada gudang aktif.</div>}</div>
               </div>}
               {itemFormTab === 'account' && <div className="min-h-[520px] rounded border border-slate-300 bg-white p-5 shadow-sm"><h4 className="mb-4 border-b border-slate-300 pb-2 text-lg font-medium text-blue-600">Akun Barang &amp; Jasa</h4><p className="text-sm text-slate-600">Pemetaan akun mengikuti kategori barang dan pengaturan akun perkiraan perusahaan.</p></div>}
-              {itemFormTab === 'image' && <ItemImagePanel itemId={editingItem?.id} imageUrl={editingItem?.imageUrl} canEdit={hasPermission('item:edit')} onChanged={imageUrl => { setEditingItem(current => current ? { ...current, imageUrl } : current); void refreshData(); }} />}
+              {itemFormTab === 'image' && <ItemImagePanel itemId={editingItem?.id} imageUrl={editingItem?.imageUrl} canEdit={hasPermission('item:edit')} onChanged={itemImageChanged} />}
               {itemFormTab === 'other' && <div className="min-h-[520px] rounded border border-slate-300 bg-white p-5 shadow-sm">
                 <h4 className="mb-4 border-b border-slate-300 pb-2 text-lg font-medium text-blue-600">Informasi Lain-lain</h4>
                 <div className="max-w-3xl space-y-4"><div className="flex gap-6"><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={itemForm.isActive} onChange={(e) => setItemForm({ ...itemForm, isActive: e.target.checked })} /> Aktif</label><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={itemForm.isQuickService} onChange={(e) => setItemForm({ ...itemForm, isQuickService: e.target.checked })} /> Layanan Cepat (Template)</label></div></div>
