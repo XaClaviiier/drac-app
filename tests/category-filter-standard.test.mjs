@@ -49,16 +49,13 @@ test('Barang & Jasa desktop: baris atas memakai Semua mobil dan baris HP tidak b
   assert.match(css, /@media \(max-width:640px\) \{ \.item-phone-filters \{ display:grid;/);
 });
 
-test('panel Filter Barang & Jasa dikelompokkan dan level stok ada di dalamnya', () => {
+test('panel Filter Barang & Jasa ringkas tanpa Level stok dan CC mesin', () => {
   const page = read('src/pages/ItemsAndServices.tsx');
   const topRow = page.slice(page.indexOf('const primaryFilterFields'), page.indexOf('const stockHidden'));
   assert.doesNotMatch(topRow, /Level stok/);
-  const groups = [...page.matchAll(/role="group" aria-label="([^"]+)"/g)].map(match => match[1]);
-  assert.deepEqual(groups, ['Stok dan barang', 'Kecocokan mobil']);
-  // Dua kolom, label kecil di atas tiap isian seperti panel filter daftar lain.
-  assert.match(read('src/components/InventoryList.css'), /\.item-filter-group \{ display:grid; grid-template-columns:repeat\(2,/);
   const panel = page.slice(page.indexOf('<InventoryListToolbar name="Barang & Jasa"'), page.indexOf('actions={<>', page.indexOf('<InventoryListToolbar name="Barang & Jasa"')));
-  for (const label of ['>Level stok<', '<span>Merek barang</span>', '>Jenis<', '>Status<', '<span>Tipe mobil</span>', '<span>CC mesin</span>']) assert.ok(panel.includes(label), label);
+  for (const label of ['<span>Merek barang</span>', '>Tipe persediaan<', '<span>Tipe mobil</span>', '<span>Tampilkan yang nonaktif</span>']) assert.ok(panel.includes(label), label);
+  assert.doesNotMatch(panel, /Level stok|CC mesin/);
   // Multi-pilih tidak dibungkus <label>, supaya klik teks label tidak menekan tombol hapus chip.
   assert.doesNotMatch(panel, /<label[^>]*>[^<]*<SearchableMultiSelect/);
   // Periode mengatur kolom, bukan menyaring: ada di menu kolom, tidak di panel filter.

@@ -988,8 +988,12 @@ export default function SalesInvoice() {
     setFormItems((current) => updateInvoiceItems(current, id, field, field === 'price' && isGoodwill(formData) ? 0 : value));
   };
 
-  const updateWODraftItem = (id: string, field: 'qty' | 'price', value: number) => {
-    setWoDraftItems(current => updateInvoiceItems(current, id, field, field === 'price' && isGoodwill(formData) ? 0 : value));
+  const updateWODraftItem = (id: string, field: 'qty' | 'price' | 'description', value: number | string) => {
+    if (field === 'description') {
+      setWoDraftItems(current => current.map(row => row.id === id ? { ...row, description: String(value) } : row));
+      return;
+    }
+    setWoDraftItems(current => updateInvoiceItems(current, id, field, field === 'price' && isGoodwill(formData) ? 0 : Number(value)));
   };
 
   const removeFormItem = (id: string) => {
@@ -1998,7 +2002,7 @@ export default function SalesInvoice() {
                             <div key={item.id} className={`grid grid-cols-[minmax(0,1fr)_64px_110px_32px] items-center gap-2 rounded-lg border p-2 text-sm ${members.length ? 'border-purple-200 bg-purple-50' : 'bg-white'}`}>
                               <div className="min-w-0">
                                 <p className="truncate font-medium text-gray-800">{item.name}</p>
-                                <p className="truncate text-[10px] text-gray-500">{item.code || 'Jasa tambahan'} · {item.description}</p>
+                                <div className="mt-1 flex items-center gap-1.5 text-[11px] text-gray-500"><span className="shrink-0">{item.code || 'Jasa tambahan'} ·</span><input aria-label={`Deskripsi ${item.name}`} type="text" value={item.description || ''} placeholder="Deskripsi di faktur" onChange={(e) => updateWODraftItem(item.id, 'description', e.target.value)} className="min-w-0 flex-1 rounded border border-gray-200 px-1.5 py-0.5 text-xs text-gray-700 focus:border-blue-500 focus:outline-none" /></div>
                                 {members.length > 0 && <p className="mt-1 text-[10px] text-purple-700"><strong>Isi paket:</strong> {members.map(member => member.name.replace(/^\s*-\s*/, '')).join(' • ')}</p>}
                               </div>
                               <input aria-label={`Jumlah ${item.name}`} type="number" min="1" value={item.qty} onChange={(e) => updateWODraftItem(item.id, 'qty', Number(e.target.value) || 1)} className="rounded border px-2 py-1 text-center" />
