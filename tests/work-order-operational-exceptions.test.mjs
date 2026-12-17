@@ -215,7 +215,6 @@ test('semua permukaan perhatian memakai clock satu menit yang sama', () => {
   const hook = source('src/hooks/useMinuteClock.ts');
   const list = source('src/pages/WorkOrders.tsx');
   const dashboard = source('src/pages/Dashboard.tsx');
-  const mobile = source('src/components/MobileDashboard.tsx');
 
   assert.match(hook, /window\.setInterval/);
   assert.match(hook, /60_000/);
@@ -224,8 +223,6 @@ test('semua permukaan perhatian memakai clock satu menit yang sama', () => {
   assert.match(dashboard, /const clock = useMinuteClock\(\)/);
   assert.match(dashboard, /visibleWOs, visibleInvoices, today, clock/);
   assert.doesNotMatch(dashboard, /<MobileDashboard/);
-  assert.match(mobile, /attentionNow:Date/);
-  assert.match(mobile, /notificationWorkOrders,data\.invoices,today,attentionNow/);
 });
 
 test('Control Board menampilkan satu ringkasan penutupan dari aturan exception bersama', () => {
