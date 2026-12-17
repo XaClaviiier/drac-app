@@ -48,7 +48,7 @@ const ADMIN_CABANG_PERMISSIONS: Permission[] = ['dashboard:view', 'ai:view', 'wo
 export const ROLE_TEMPLATES: Array<{ name: string; permissions: Permission[] }> = [
   {
     name: 'Kasir',
-    permissions: ['dashboard:view', 'wo:view', 'invoice:view', 'invoice:create', 'invoice:edit', 'payment:view', 'payment:create',
+    permissions: ['dashboard:view', 'ai:view', 'wo:view', 'invoice:view', 'invoice:create', 'invoice:edit', 'payment:view', 'payment:create',
       'customer:view', 'customer:create', 'customer:edit', 'vehicle:view', 'vehicle:create', 'vehicle:edit', 'item:view', 'cash:deposit'],
   },
   { name: 'Teknisi', permissions: ['dashboard:view', ...TECHNICIAN_PERMISSIONS] },

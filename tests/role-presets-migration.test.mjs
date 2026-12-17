@@ -42,3 +42,9 @@ test('seed schema untuk KSR dan SPV sama dengan template; ADM dan TKN tidak beru
   assert.deepEqual(quoted(row('ADM')[1]), OLD_SEED);
   assert.deepEqual(quoted(row('TKN')[1]), [...OLD_SEED, 'wo:view', 'wo:create', 'wo:edit']);
 });
+
+test('migrasi tidak mencabut izin yang sudah dimiliki seed lama', () => {
+  for (const code of ['KSR', 'SPV']) {
+    for (const permission of OLD_SEED) assert.ok(updateFor(code).next.includes(permission), `${code} kehilangan ${permission}`);
+  }
+});

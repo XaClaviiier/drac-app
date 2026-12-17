@@ -3,7 +3,7 @@
 -- role yang sudah diubah pengguna tidak ditimpa. ADM (dihitung server) dan TKN (dipaksa server)
 -- sengaja tidak disentuh. Aman dijalankan berulang.
 UPDATE `roles`
-SET `permissions` = JSON_ARRAY('dashboard:view', 'wo:view', 'invoice:view', 'invoice:create', 'invoice:edit', 'payment:view', 'payment:create', 'customer:view', 'customer:create', 'customer:edit', 'vehicle:view', 'vehicle:create', 'vehicle:edit', 'item:view', 'cash:deposit')
+SET `permissions` = JSON_ARRAY('dashboard:view', 'ai:view', 'wo:view', 'invoice:view', 'invoice:create', 'invoice:edit', 'payment:view', 'payment:create', 'customer:view', 'customer:create', 'customer:edit', 'vehicle:view', 'vehicle:create', 'vehicle:edit', 'item:view', 'cash:deposit')
 WHERE `code` = 'KSR'
   AND JSON_CONTAINS(`permissions`, JSON_ARRAY('dashboard:view', 'ai:view')) = 1
   AND JSON_LENGTH(`permissions`) = 2;
