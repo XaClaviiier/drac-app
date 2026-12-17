@@ -4,7 +4,7 @@ import DocumentTabBar from '../components/DocumentTabBar';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import type { MouseEvent as ReactMouseEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Boxes, ChevronDown, ChevronUp, Download, Edit, FolderTree, Layers, Plus, Save, Search, Trash2, Upload, X, Tags, AlertCircle, AlertTriangle, CheckCircle2, FileText, RefreshCw, Printer, List, Star } from 'lucide-react';
+import { Boxes, ChevronDown, ChevronUp, Download, Edit, FolderTree, Layers, Plus, Save, Search, Trash2, Upload, X, Tags, AlertCircle, CheckCircle2, FileText, RefreshCw, Printer, List, Star } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import type { Item, ItemCategory, ItemType, GroupMember, StockMovement, ItemVehicleCompatibility, ItemSubstitute } from '../types';
 import { failSystemProcess, finishSystemProcess, startSystemProcess, updateSystemProcess } from '../lib/processQueue';
@@ -115,6 +115,7 @@ export default function ItemsAndServices() {
   const [filterActive, setFilterActive] = useState('all');
   const [categoryIds, setCategoryIds] = useState<string[]>([]);
   const [warehouseId, setWarehouseId] = useState('');
+  const [stockLevel, setStockLevel] = useState<'' | 'critical' | 'empty' | 'above'>('');
   const [filterType, setFilterType] = useState(stockCardMode ? 'Persediaan' : '');
   const [filterBrands, setFilterBrands] = useState<string[]>([]);
   const [filterCarBrandIds, setFilterCarBrandIds] = useState<string[]>([]);
@@ -125,13 +126,14 @@ export default function ItemsAndServices() {
   const [showPrintOptions, setShowPrintOptions] = useState(false);
   const [printOrientation, setPrintOrientation] = useState<'portrait' | 'landscape'>('landscape');
   const [printGroupByCategory, setPrintGroupByCategory] = useState(false);
-  const activeFilterCount = [filterActive !== 'all', categoryIds.length > 0, filterType, filterBrands.length > 0, filterCarBrandIds.length > 0, filterCarModels.length > 0, filterCarCcs.length > 0, warehouseId, search.trim()].filter(Boolean).length;
+  const activeFilterCount = [filterActive !== 'all', categoryIds.length > 0, filterType, filterBrands.length > 0, filterCarBrandIds.length > 0, filterCarModels.length > 0, filterCarCcs.length > 0, warehouseId, stockLevel, search.trim()].filter(Boolean).length;
   const resetItemFilters = () => {
     setSearch('');
     setFilterActive('all');
     setFilterType('');
     setCategoryIds([]);
     setWarehouseId('');
+    setStockLevel('');
     setFilterBrands([]);
     setFilterCarBrandIds([]);
     setFilterCarModels([]);
@@ -403,6 +405,13 @@ export default function ItemsAndServices() {
         item.type === 'Persediaan'
         && selectedStocks.some(condition => matchesStockSearch(warehouseId ? quantityAt(item, warehouseId) : displayStock(item), condition.operator, condition.value, branchMinimum(item)))
       );
+      const levelStock = warehouseId ? quantityAt(item, warehouseId) : displayStock(item);
+      const levelMinimum = branchMinimum(item);
+      const levelMatch = !stockLevel || (item.type === 'Persediaan' && (
+        stockLevel === 'empty' ? levelStock <= 0
+          : stockLevel === 'critical' ? levelMinimum > 0 && levelStock <= levelMinimum
+            : levelMinimum > 0 && levelStock > levelMinimum
+      ));
       const searchMatch =
         item.code.toLowerCase().includes(q) ||
         item.name.toLowerCase().includes(q) ||
@@ -411,7 +420,7 @@ export default function ItemsAndServices() {
         (item.receiptDescription || '').toLowerCase().includes(q) ||
         (item.barcode || '').toLowerCase().includes(q) ||
         matchesPartNumber(item, q);
-      return activeMatch && categoryMatch && typeMatch && brandMatch && carMatch && warehouseMatch && stockMatch && searchMatch;
+      return activeMatch && categoryMatch && typeMatch && brandMatch && carMatch && warehouseMatch && stockMatch && levelMatch && searchMatch;
     }).sort((a, b) => {
       const left = sortValue(a);
       const right = sortValue(b);
@@ -420,9 +429,9 @@ export default function ItemsAndServices() {
         : String(left).localeCompare(String(right), 'id', {numeric: true, sensitivity: 'base'});
       return sortConfig.direction === 'asc' ? result : -result;
     });
-  }, [data.items, data.warehouses, warehouseQuantity, search, filterActive, categoryIds, filterType, filterBrands, filterCarBrandIds, filterCarModels, filterCarCcs, warehouseId, sortConfig, currentBranchId]);
+  }, [data.items, data.warehouses, warehouseQuantity, search, filterActive, categoryIds, filterType, filterBrands, filterCarBrandIds, filterCarModels, filterCarCcs, warehouseId, stockLevel, sortConfig, currentBranchId]);
 
-  const itemPage = useInventoryPage(filteredItems, JSON.stringify([currentBranchId, search, filterActive, categoryIds, filterType, filterBrands, filterCarBrandIds, filterCarModels, filterCarCcs, warehouseId, sortConfig]));
+  const itemPage = useInventoryPage(filteredItems, JSON.stringify([currentBranchId, search, filterActive, categoryIds, filterType, filterBrands, filterCarBrandIds, filterCarModels, filterCarCcs, warehouseId, stockLevel, sortConfig]));
 
   // Items available for group picking (exclude Groups and current item)
   const pickableItems = useMemo(() => {
@@ -1453,12 +1462,9 @@ export default function ItemsAndServices() {
     <SearchableMultiSelect label="Kategori" allLabel="Semua Kategori" values={categoryIds} options={data.itemCategories.map(category => category.id)}
       optionLabel={id => data.itemCategories.find(category => category.id === id)?.name || id} onChange={setCategoryIds}/>
     <select aria-label="Gudang" value={warehouseId} onChange={event => setWarehouseId(event.target.value)}><option value="">Semua gudang</option>{stockWarehouses.map(warehouse => <option key={warehouse.id} value={warehouse.id}>{warehouse.name}</option>)}</select>
+    <select aria-label="Level stok" value={stockLevel} onChange={event => setStockLevel(event.target.value as typeof stockLevel)}><option value="">Semua level stok</option><option value="critical">Kritis (≤ minimum)</option><option value="empty">Habis (≤ 0)</option><option value="above">Di atas minimum</option></select>
   </>;
 
-  const stockSearch = parseItemStockSearch(search);
-  const belowMinimumOnly = stockSearch.stocks?.length === 1 && stockSearch.stock?.operator === '<=' && stockSearch.stock.value === 'min';
-  const toggleBelowMinimum = () => setSearch(belowMinimumOnly ? stockSearch.text : `${stockSearch.text} <=min`.trim());
-  const belowMinimumCount = data.items.filter(item => item.isActive && isBelowBranchMinimum(item, currentBranchId, displayStock(item))).length;
 
   const stockHidden = openSections.stock ? '' : 'max-sm:hidden';
   const moreHidden = openSections.more ? '' : 'max-sm:hidden';
@@ -1524,7 +1530,6 @@ export default function ItemsAndServices() {
         </>}
         actionsAfterSearch={<>
           <button type="button" className="stock-movement-tool-button" title="Muat ulang daftar" onClick={() => void refreshData()}><RefreshCw size={18}/></button>
-          <button type="button" className="stock-movement-tool-button item-minimum-tool" title={`Stok di bawah minimum (${belowMinimumCount})`} aria-label={`Tampilkan stok di bawah minimum, ${belowMinimumCount} barang`} aria-pressed={belowMinimumOnly} onClick={toggleBelowMinimum}><AlertTriangle size={18}/>{belowMinimumCount > 0 && <span className="item-verify-count">{belowMinimumCount}</span>}</button>
           <button type="button" className="stock-movement-tool-button" title="Kelola kategori" aria-label="Kelola kategori" onClick={() => setShowCategoryList(true)}><FolderTree size={18}/></button>
           <button type="button" className="stock-movement-tool-button" title="Kelola merek" aria-label="Kelola merek" data-item-brand-master-trigger onClick={() => setShowBrandModal(true)}><Tags size={18}/></button>
           {canVerifyItems && <button type="button" className="stock-movement-tool-button item-verify-tool" title={`Menunggu Verifikasi (${pendingItems.length})`} aria-label={`Menunggu Verifikasi, ${pendingItems.length} barang`} onClick={() => setItemListTab('verification')}><CheckCircle2 size={18}/>{pendingItems.length > 0 && <span className="item-verify-count">{pendingItems.length}</span>}</button>}
