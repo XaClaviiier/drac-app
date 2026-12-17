@@ -18,6 +18,11 @@ export function togglePermission(modulePermissions: Permission[], current: Permi
   return next;
 }
 
+/** Preset "Hanya lihat": sisakan hak Lihat, laporan, dan cakupan semua cabang; buang hak yang mengubah data. */
+export function viewOnlyPermissions(current: Permission[]): Permission[] {
+  return current.filter(permission => permission === 'all_branches' || permission.endsWith(':view') || permission.startsWith('report:'));
+}
+
 const TECHNICIAN_PERMISSIONS: Permission[] = [
   'ai:view',
   'wo:view', 'wo:create', 'wo:edit',
@@ -32,6 +37,14 @@ export function forcedRolePermissions(code: string, name: string): Permission[] 
   return code.trim().toUpperCase() === 'TKN' || lower.includes('teknisi') || lower.includes('technician') ? TECHNICIAN_PERMISSIONS : [];
 }
 
+const ADMIN_CABANG_PERMISSIONS: Permission[] = ['dashboard:view', 'ai:view', 'wo:view', 'wo:create', 'wo:edit', 'invoice:view', 'invoice:create', 'invoice:edit',
+      'payment:view', 'payment:create', 'payment:edit', 'cash:deposit', 'customer:view', 'customer:create', 'customer:edit',
+      'vehicle:view', 'vehicle:create', 'vehicle:edit', 'item:view', 'item:create', 'item:edit',
+      'receipt:view', 'receipt:create', 'receipt:edit', 'request:view', 'request:create', 'request:edit',
+      'purchase:view', 'purchase:create', 'item_usage:view', 'item_usage:create', 'item_usage:edit',
+      'stock_opname:view', 'stock_opname:create', 'stock_opname:count',
+      'report:workorders', 'report:sales', 'report:inventory', 'report:stock_card', 'report:stock_movements'];
+
 export const ROLE_TEMPLATES: Array<{ name: string; permissions: Permission[] }> = [
   {
     name: 'Kasir',
@@ -39,15 +52,23 @@ export const ROLE_TEMPLATES: Array<{ name: string; permissions: Permission[] }> 
       'customer:view', 'customer:create', 'customer:edit', 'vehicle:view', 'vehicle:create', 'vehicle:edit', 'item:view', 'cash:deposit'],
   },
   { name: 'Teknisi', permissions: ['dashboard:view', ...TECHNICIAN_PERMISSIONS] },
+  { name: 'Admin Cabang', permissions: ADMIN_CABANG_PERMISSIONS },
   {
-    name: 'Admin Cabang',
-    permissions: ['dashboard:view', 'ai:view', 'wo:view', 'wo:create', 'wo:edit', 'invoice:view', 'invoice:create', 'invoice:edit',
-      'payment:view', 'payment:create', 'payment:edit', 'cash:deposit', 'customer:view', 'customer:create', 'customer:edit',
-      'vehicle:view', 'vehicle:create', 'vehicle:edit', 'item:view', 'item:create', 'item:edit',
-      'receipt:view', 'receipt:create', 'receipt:edit', 'request:view', 'request:create', 'request:edit',
-      'purchase:view', 'purchase:create', 'item_usage:view', 'item_usage:create', 'item_usage:edit',
+    name: 'Gudang',
+    permissions: ['dashboard:view', 'ai:view', 'item:view', 'item:create', 'item:edit', 'receipt:view', 'receipt:create', 'receipt:edit',
+      'request:view', 'request:create', 'request:edit', 'item_usage:view', 'item_usage:create', 'item_usage:edit',
       'stock_opname:view', 'stock_opname:create', 'stock_opname:count',
-      'report:workorders', 'report:sales', 'report:inventory', 'report:stock_card', 'report:stock_movements'],
+      'report:inventory', 'report:stock_card', 'report:stock_movements', 'report:stock_opname'],
+  },
+  {
+    name: 'Keuangan',
+    permissions: ['dashboard:view', 'ai:view', 'invoice:view', 'payment:view', 'payment:create', 'payment:edit', 'purchase:view', 'purchase:pay',
+      'customer:view', 'cash:deposit', 'report:workorders', 'report:sales', 'report:purchases', 'report:financial'],
+  },
+  {
+    name: 'Supervisor',
+    permissions: [...ADMIN_CABANG_PERMISSIONS, 'purchase:edit', 'request:order', 'item_usage:post', 'item_usage:cancel', 'stock_opname:post',
+      'report:purchases', 'report:stock_opname', 'report:performance'],
   },
 ];
 

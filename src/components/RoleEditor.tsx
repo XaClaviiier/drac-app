@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { ArrowLeft, Save, Search } from 'lucide-react';
-import { PERMISSION_GROUPS, ROLE_TEMPLATES, forcedRolePermissions, permissionColumn, togglePermission, type PermissionColumn } from '../lib/roleMatrix';
+import { PERMISSION_GROUPS, ROLE_TEMPLATES, forcedRolePermissions, permissionColumn, togglePermission, viewOnlyPermissions, type PermissionColumn } from '../lib/roleMatrix';
 import type { Permission } from '../types';
 
 export type RoleForm = { code: string; name: string; description: string; permissions: Permission[]; isActive: boolean; userIds: string[] };
@@ -110,6 +110,7 @@ export default function RoleEditor({ title, roleId, users, canAssign, initial, m
         </div>
         <span className="text-xs text-gray-500">Isi dari template:</span>
         {ROLE_TEMPLATES.map(template => <button type="button" key={template.name} onClick={() => setForm(current => ({ ...current, permissions: [...template.permissions] }))} className="rounded-lg border border-blue-200 bg-white px-3 py-2 text-xs font-semibold text-blue-700 hover:bg-blue-50">{template.name}</button>)}
+        <button type="button" onClick={() => setForm(current => ({ ...current, permissions: viewOnlyPermissions(current.permissions) }))} className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-xs font-semibold text-gray-600 hover:bg-gray-100">Hanya lihat</button>
         <button type="button" onClick={() => setForm(current => ({ ...current, permissions: [] }))} className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-xs font-semibold text-gray-600 hover:bg-gray-100">Kosongkan</button>
       </div>
       {forced.length > 0 && <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">Role Teknisi selalu memiliki hak dasar WO, pelanggan, kendaraan, dan barang. Centang yang terkunci tidak bisa dicabut.</p>}
