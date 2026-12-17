@@ -1,7 +1,7 @@
 import { useEffect, useState, useMemo, useRef } from 'react';
 import { useUnsavedEditorGuard } from '../hooks/useUnsavedEditorGuard';
 import { nextEditorBaseline, type EditorBaseline } from '../lib/editorGuardRegistry';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Plus, Search, Edit, Trash2, FileText, X, Save, Download, Printer, Wrench, CheckCircle2, Receipt, User, Car, Copy, MessageCircle, RefreshCw, ChevronDown, Eye, AlertTriangle, List } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import BillingTreatmentSelect from '../components/BillingTreatmentSelect';
@@ -34,8 +34,8 @@ const printFormats: { value: SalesInvoicePrintFormat; label: string }[] = [
   { value: 'thermal80', label: 'Struk thermal 80 mm' },
 ];
 
-function MobileInvoicePrint({ onPrint }: { onPrint: (format: SalesInvoicePrintFormat) => void }) {
-  return <select className="h-9 w-20 rounded border border-gray-300 bg-white px-2 text-sm font-semibold lg:hidden"
+function MobileInvoicePrint({ onPrint, className = 'h-9' }: { onPrint: (format: SalesInvoicePrintFormat) => void; className?: string }) {
+  return <select className={`${className} w-20 rounded border border-gray-300 bg-white px-2 text-sm font-semibold lg:hidden`}
     aria-label="Pilih format cetak faktur" value="" onChange={event => {
       const choice = printFormats.find(format => format.value === event.target.value);
       if (choice) onPrint(choice.value);
@@ -81,6 +81,7 @@ const SALES_INVOICE_COLUMN_WIDTHS: Record<InvoiceColumnKey, number> = {
 
 export default function SalesInvoice() {
   const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
   const { data, addInvoice, updateInvoice, deleteInvoice, createInvoiceFromWO, hasPermission, currentUser, currentBranchId, resolveBranchId, generateDocumentNumber, refreshData, isLoading, hasLoadedData } = useApp();
   const { askAccurateConfirmation, showAccurateNotice, accurateDialogs } = useAccurateDialogs();
   const printTemplateStorageKey = `dokterac_sales_invoice_print_template_${currentUser?.id || currentUser?.username || 'default'}`;
@@ -695,15 +696,17 @@ export default function SalesInvoice() {
           normalizedManualReceiptNumber,
           formData.printNote,
         );
+        // Editor ditutup lebih dulu: faktur sudah tersimpan, jadi tidak boleh
+        // ada peringatan "Leave site?" dan tidak perlu muat ulang halaman.
+        handleCloseModal();
         if (invoice) {
           if (options.openPaymentAfterSave && !isGoodwill(formData)) {
-            window.location.assign(`/customer-payments?invoiceId=${encodeURIComponent(invoice.id)}`);
+            navigate(`/customer-payments?invoiceId=${encodeURIComponent(invoice.id)}`);
           } else {
             setSuccessMsg(`Faktur ${invoice.invoiceNumber} berhasil dibuat dari ${selectedWO.woNumber}!`);
             setTimeout(() => setSuccessMsg(''), 4000);
           }
         }
-        handleCloseModal();
       } catch (error: any) {
         window.alert(`Gagal membuat faktur: ${error?.message || 'terjadi kesalahan'}`);
       } finally {
@@ -1785,23 +1788,40 @@ export default function SalesInvoice() {
                 {invoiceDocumentTab === 'payment' && <div className="min-h-[320px] p-4"><h4 className="border-b border-gray-300 pb-2 text-base font-semibold text-blue-700">Pembayaran / Saldo</h4><div className="mt-4 grid max-w-2xl gap-3 sm:grid-cols-2"><div className="rounded border border-gray-300 bg-white p-3"><span className="text-xs text-gray-500">Sudah dibayar</span><strong className="mt-1 block text-lg">Rp {(editingInvoice?.payment || 0).toLocaleString('id-ID')}</strong></div><div className="rounded border border-gray-300 bg-white p-3"><span className="text-xs text-gray-500">Sisa tagihan</span><strong className="mt-1 block text-lg">Rp {Math.max(0, formGrandTotal - (editingInvoice?.payment || 0)).toLocaleString('id-ID')}</strong></div><div className="rounded border border-gray-300 bg-white p-3"><span className="text-xs text-gray-500">Status</span><strong className="mt-1 block">{isGoodwill(formData) ? 'Gratis / Goodwill' : editingInvoice && editingInvoice.payment >= formGrandTotal && formGrandTotal > 0 ? 'Lunas' : 'Belum Lunas'}</strong></div><div className="rounded border border-gray-300 bg-white p-3"><span className="text-xs text-gray-500">Metode terakhir</span><strong className="mt-1 block">{editingInvoice?.paymentMethod || '-'}</strong></div></div></div>}
               </DocumentSheet>
 
-              <div className="flex flex-wrap items-center justify-end gap-3 border-t border-gray-300 bg-gray-100 px-4 py-2 lg:hidden">
-                <MobileInvoicePrint onPrint={format => choosePrintTemplate(format, printForm)}/>
-                <button
-                  type="button"
-                  onClick={() => void requestCloseInvoiceEditor()}
-                  className="px-5 py-2.5 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 font-medium transition-colors"
-                >
-                  Batal
-                </button>
-                <button
-                  type="submit"
-                  disabled={!manualInvoiceReady}
-                  className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-5 py-2.5 font-medium text-white shadow-lg shadow-blue-600/20 transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-gray-300 disabled:shadow-none"
-                >
-                  <Save className="w-4 h-4" />
-                  {editingInvoice ? 'Simpan Perubahan' : 'Simpan Faktur'}
-                </button>
+              <div className="sticky bottom-0 z-10 -mx-4 -mb-4 space-y-2 border-t border-gray-200 bg-white px-4 pt-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] shadow-[0_-8px_20px_rgba(15,23,42,0.08)] sm:-mx-6 sm:-mb-6 sm:px-6 lg:hidden">
+                {!editingInvoice && formFromWO && (
+                  isGoodwill(formData) ? (
+                    <p className="rounded-lg bg-blue-50 px-3 py-2 text-center text-xs font-medium text-blue-800">Gratis / Goodwill: faktur Rp0, tanpa tagihan dan tanpa pembayaran.</p>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={!manualInvoiceReady || isCreatingFromWO}
+                      onClick={() => void handleSubmit({ preventDefault: () => {} } as React.FormEvent, { openPaymentAfterSave: true })}
+                      className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-gray-300 disabled:shadow-none"
+                    >
+                      <Receipt className="h-4 w-4" />
+                      {isCreatingFromWO ? 'Menyimpan...' : 'Simpan & Lanjut Pembayaran'}
+                    </button>
+                  )
+                )}
+                <div className="flex items-center gap-2">
+                  <MobileInvoicePrint className="h-11" onPrint={format => choosePrintTemplate(format, printForm)}/>
+                  <button
+                    type="button"
+                    onClick={() => void requestCloseInvoiceEditor()}
+                    className="h-11 flex-1 rounded-lg border border-gray-300 px-3 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50"
+                  >
+                    Batal
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={!manualInvoiceReady || isCreatingFromWO}
+                    className={`inline-flex h-11 flex-[1.4] items-center justify-center gap-2 rounded-lg px-3 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:border-gray-200 disabled:bg-gray-100 disabled:text-gray-400 ${!editingInvoice && formFromWO && !isGoodwill(formData) ? 'border border-blue-600 bg-white text-blue-700 hover:bg-blue-50' : 'bg-blue-600 text-white shadow-sm hover:bg-blue-700'}`}
+                  >
+                    <Save className="h-4 w-4" />
+                    {editingInvoice ? 'Simpan Perubahan' : 'Simpan Faktur'}
+                  </button>
+                </div>
               </div>
             </form>
           </div>

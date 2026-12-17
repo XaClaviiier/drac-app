@@ -94,7 +94,8 @@ test('editor mobile hanya mempunyai satu footer persisten dan aksi status terpis
   assert.equal(markerCount(page, 'data-wo-mobile-footer'), 1);
   const footerStart = page.indexOf('data-wo-mobile-footer');
   assert.notEqual(footerStart, -1);
-  const footer = page.slice(footerStart, footerStart + 9000);
+  // Tombol Simpan didefinisikan sebelum JSX footer (aksi utama berganti ke Buat Faktur), jadi irisan dimulai dari definisinya.
+  const footer = page.slice(Math.min(footerStart, page.indexOf('const saveButton')), footerStart + 9000);
   assert.match(footer, /flex-shrink-0/);
   assert.ok(page.lastIndexOf('</form>', footerStart) < footerStart, 'form scroll harus ditutup sebelum footer persisten');
   assert.equal(markerCount(footer, 'data-wo-mobile-process'), 1);
@@ -102,9 +103,10 @@ test('editor mobile hanya mempunyai satu footer persisten dan aksi status terpis
 
   const processStart = footer.indexOf('data-wo-mobile-process');
   const saveStart = footer.indexOf('data-wo-mobile-save');
-  assert.ok(processStart < saveStart, 'menu proses harus berdiri sendiri sebelum tombol Simpan');
+  const saveSlot = footer.indexOf('{invoiceIsPrimary && saveButton}');
+  assert.ok(processStart !== -1 && saveSlot > processStart, 'menu proses harus berdiri sendiri sebelum tombol Simpan');
 
-  const processControl = footer.slice(Math.max(0, footer.lastIndexOf('<', processStart)), saveStart);
+  const processControl = footer.slice(Math.max(0, footer.lastIndexOf('<', processStart)), saveSlot);
   assert.match(processControl, /type="button"/);
   assert.match(processControl, /requestStartProcessing|openCompletionModal|requestStatusChange|handleOpenInvoiceFromEditor/);
   assert.doesNotMatch(processControl, /type="submit"/);
