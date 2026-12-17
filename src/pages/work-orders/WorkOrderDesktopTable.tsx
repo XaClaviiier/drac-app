@@ -6,7 +6,7 @@ import { formatAuditTime, formatBusinessDate } from '../../lib/format';
 import { isLostSalesStatus, isTransferredWorkOrder, workOrderDocumentStatus } from '../../lib/workOrderStatus';
 import type { WorkOrder } from '../../types';
 import { WORK_ORDER_COLUMN_WIDTHS, WORK_ORDER_COLUMNS, WORK_ORDER_SORTABLE_COLUMNS, type WorkOrderColumnKey } from './workOrderListColumns';
-import { isDeletableWorkOrderStatus, WorkOrderCustomerVehicleIdentity, WorkOrderEstimateAmount } from './workOrderListParts';
+import { isDeletableWorkOrderStatus, WorkOrderCustomerVehicleIdentity, WorkOrderEstimateAmount, WorkOrderOriginalReceipt } from './workOrderListParts';
 import type { WorkOrderListSharedProps } from './WorkOrderMobileList';
 
 export interface WorkOrderDesktopTableProps extends WorkOrderListSharedProps {
@@ -21,7 +21,7 @@ export interface WorkOrderDesktopTableProps extends WorkOrderListSharedProps {
 export default function WorkOrderDesktopTable({
   workOrders, data, statusColors, attentionByWorkOrderId, customerIdentityForWO, hasPermission, canShowAdminRowActions,
   canEditWorkOrderInActiveBranch, openWorkOrderStandard, handleOpenModal, handleDelete,
-  columns, table, openCustomerPayments, handleOpenInvoiceModal, shareWorkOrderToWhatsApp,
+  columns, table, openCustomerPayments, handleOpenInvoiceModal, shareWorkOrderToWhatsApp, saveInvoiceReceipt,
 }: WorkOrderDesktopTableProps) {
   return (
     <>
@@ -62,6 +62,7 @@ export default function WorkOrderDesktopTable({
                         <span className="mt-0.5 block text-xs font-semibold text-gray-500">{data.branches.find(b => b.id === wo.branchId)?.name.replace('CABANG ', '') || wo.branchId}</span>
                         {wo.invoiceId && <span className="mt-0.5 block text-[10px] font-semibold text-emerald-700">Faktur {wo.invoiceNumber || 'tersedia'}</span>}
                       </button>
+                      <WorkOrderOriginalReceipt wo={wo} invoices={data.invoices} className="mt-0.5" onSaveReceipt={saveInvoiceReceipt} />
                     </td>;
                       if (key === 'date') return <td key={key} className="overflow-hidden whitespace-nowrap px-4 py-3">
                       <span className="block text-sm text-gray-800">{formatBusinessDate(wo.date)}</span>

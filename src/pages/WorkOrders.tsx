@@ -143,6 +143,7 @@ export default function WorkOrders() {
     continueWorkOrder, findActiveWoByPlate, changeWorkOrderStatus,
     addItem,
     currentUser, currentBranchId, resolveBranchId, hasPermission, generateDocumentNumber, refreshData, isLoading, isDemoMode,
+    setInvoiceReceiptNumber,
   } = useApp();
   const [showModal, setShowModal] = useState(false);
   useAccurateDocumentCanvas(showModal);
@@ -2058,6 +2059,7 @@ export default function WorkOrders() {
 
   const workOrderListProps = {
     data,
+    saveInvoiceReceipt: hasPermission('invoice:edit') ? setInvoiceReceiptNumber : undefined,
     statusColors,
     attentionByWorkOrderId,
     customerIdentityForWO,
