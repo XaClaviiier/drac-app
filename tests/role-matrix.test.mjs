@@ -30,7 +30,7 @@ test('hak bawaan Teknisi sama dengan yang dipaksa server', () => {
 
 test('template hanya memakai hak akses yang dikenal dan tidak memberi kuasa pengelolaan', () => {
   const page = read('src/pages/UsersAndRoles.tsx');
-  assert.deepEqual(templates.map(item => item.name), ['Kasir', 'Teknisi', 'Admin Cabang']);
+  assert.deepEqual(templates.map(item => item.name), ['Kasir', 'Teknisi', 'Admin Cabang', 'Gudang', 'Keuangan', 'Supervisor']);
   for (const template of templates) for (const permission of template.permissions) {
     assert.ok(page.includes(`'${permission}'`), permission);
     assert.doesNotMatch(permission, /^(user|role|branch|settings|supplier):|^all_branches$|:delete$/);
