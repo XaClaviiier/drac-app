@@ -9,7 +9,7 @@ test('reorder report uses the Order Kerja list toolbar and tool icons', () => {
   assert.match(page, /<InventoryListToolbar[\s\S]*name="Stok Kurang"/);
   assert.match(page, /title="Terima Barang"[^\n]*stock-movement-tool-button|stock-movement-tool-button[^\n]*title="Terima Barang"/);
   assert.match(page, /Hanya stok kosong/);
-  assert.match(page, /Semua Kategori/);
+  assert.match(page, /Semua kategori/);
   assert.match(page, /reorderCategoryOptions\(/);
   assert.match(page, /params\.getAll\('category'\)/);
   assert.match(page, /params\.get\('activity'\)/);
@@ -64,7 +64,7 @@ test('category filter is a searchable multi-select with blue removable chips, sh
   assert.match(picker, /aria-label=\{`Buka pilihan \$\{label\.toLocaleLowerCase\('id-ID'\)\}`\}[^\n]*\n[^\n]*setOpen[^\n]*\n\s*<Search /, 'kaca pembesar di ujung kanan membuka daftar');
   assert.doesNotMatch(picker, /ChevronDown/);
   assert.match(picker, /searchable-multi-chip/);
-  assert.match(page, /<SearchableMultiSelect[^>]*label="Kategori"[^>]*allLabel="Semua Kategori"/);
+  assert.match(page, /<SearchableMultiSelect[^>]*label="Kategori"[^>]*allLabel="Semua kategori"/);
   assert.match(page, /onChange=\{setCategories\}/);
   assert.match(page, /primaryFilters=\{<>\s*<SearchableMultiSelect/, 'kotak kategori sebaris dengan tombol Filter');
   assert.doesNotMatch(page, /reorder-category-row/, 'tanpa judul Kategori terpisah');

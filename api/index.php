@@ -32,6 +32,7 @@ try {
     runVersionedApiBootstrap($pdo, 'api_support_20261117_billing_treatment_v2', 'ensureBillingTreatmentSchema');
     runVersionedApiBootstrap($pdo, 'api_support_20261124_report_permissions_v1', 'grantInitialReportPermissions');
     runVersionedApiBootstrap($pdo, 'api_support_20261215_team_board_v1', 'ensureTeamBoardSchema');
+    runVersionedApiBootstrap($pdo, 'api_support_20261215_branch_person_v1', 'ensureBranchPersonSchema');
     runVersionedApiBootstrap($pdo, 'api_support_20261129_work_order_notes_v1', static function(PDO $pdo): void {
         $pdo->exec("CREATE TABLE IF NOT EXISTS work_order_notes (
             id VARCHAR(64) NOT NULL PRIMARY KEY,

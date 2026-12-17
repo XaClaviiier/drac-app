@@ -261,7 +261,7 @@ test('baris identitas editor WO memakai tiga komponen terpisah', () => {
 const mobileHeaderProps = (overrides = {}) => ({
   editingWO: { ...wo, status: 'Proses', technicianName: 'Andi' }, diagnosisMode: false, formData: { technicianName: '' },
   data: { branches: [{ id: 'BR-1', name: 'CABANG PALU' }] }, resolveBranchId: () => 'BR-1', selectedBranchLabel: 'Cabang aktif',
-  statusLabel: status => `Label ${status}`, statusLampColors: { Proses: 'bg-amber-500' }, requestCloseEditor: async () => true, printEditorWorkOrder: noop, ...overrides,
+  statusLabel: status => `Label ${status}`, statusLampColors: { Proses: 'bg-amber-500' }, requestCloseEditor: async () => true, printEditorWorkOrder: noop, printEditorQuotation: noop, shareWorkOrderToWhatsApp: noop, copyWorkOrder: async () => {}, ...overrides,
 });
 
 test('header mobile editor WO: identitas, konteks cabang/teknisi, dan bilah tab', async () => {
@@ -273,7 +273,8 @@ test('header mobile editor WO: identitas, konteks cabang/teknisi, dan bilah tab'
   assert.match(html, />CABANG PALU</);
   assert.match(html, />Andi</);
   assert.match(html, /Rincian WO/);
-  assert.match(html, /aria-label="Cetak Order Kerja"/);
+  assert.match(html, /aria-label="Cetak dan bagikan"/);
+  assert.doesNotMatch(html, /Bagikan lewat WhatsApp/, 'menu cetak tertutup sampai dibuka');
   const fresh = render(Header, mobileHeaderProps({ editingWO: null, resolveBranchId: () => 'BR-X' }));
   assert.match(fresh, />Register Baru</);
   assert.match(fresh, />Cabang aktif</);
@@ -357,4 +358,23 @@ test('editor WO memakai komponen sisa kepala dan kaki', () => {
     assert.match(page(), new RegExp(`<${name}(?![A-Za-z])`), name);
   }
   assert.doesNotMatch(page(), /<AccurateFormActionRail|wo-quotation-note|Alasan koreksi customer/);
+});
+
+test('footer mobile editor WO: satu aksi utama sesuai status', async () => {
+  const Footer = await loadComponent('src/pages/work-orders/WorkOrderMobileFooter.tsx');
+  const register = render(Footer, footerProps({ editingWO: { ...wo, status: 'Register' } }));
+  assert.match(register, /data-wo-mobile-primary[^>]*>Dikerjakan</);
+  const noServices = render(Footer, footerProps({ editingWO: { ...wo, status: 'Register' }, formData: { services: [], billingTreatment: 'normal' }, totalServices: 0 }));
+  assert.match(noServices, /data-wo-mobile-primary[^>]*disabled=""/);
+  assert.match(render(Footer, footerProps()), /data-wo-mobile-primary[^>]*>Tandai Selesai</);
+  assert.match(render(Footer, footerProps({ editingWO: { ...wo, status: 'Selesai' } })), /data-wo-mobile-primary[^>]*>Buat Faktur</);
+  assert.doesNotMatch(render(Footer, footerProps({ editingWO: null })), /data-wo-mobile-primary/);
+  assert.doesNotMatch(render(Footer, footerProps({ hasPermission: () => false, editingWO: { ...wo, status: 'Selesai' } })), /data-wo-mobile-primary/);
+});
+
+test('Dikerjakan tanpa teknisi membuka pemilih teknisi dan melanjutkan otomatis', () => {
+  const source = page();
+  assert.match(source, /if \(!technicianId && useEditorDraft\) \{\s*setTechnicianPickOpen\(true\);\s*return;/);
+  assert.match(source, /pickTechnicianAndStart/);
+  assert.match(source, /<TechnicianPickDialog technicians=\{eligibleTechnicians\}/);
 });

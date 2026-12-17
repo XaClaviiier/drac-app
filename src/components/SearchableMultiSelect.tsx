@@ -37,7 +37,7 @@ export default function SearchableMultiSelect({ label, allLabel, values, options
   const openList = () => { setOpen(true); inputRef.current?.focus(); };
 
   return (
-    <div ref={rootRef} className="searchable-multi">
+    <div ref={rootRef} className={`searchable-multi${values.length ? ' has-values' : ''}`}>
       <div role="combobox" aria-expanded={open} aria-haspopup="listbox" aria-label={label}
         className={`searchable-multi-field${open ? ' is-open' : ''}`} onClick={openList}>
         {values.map(entry => (
