@@ -124,12 +124,15 @@ test('WO Timeline HP menjaga identitas, indikator, fokus sekarang, dan mode hari
   assert.match(page, /mobileTimelineRef/);
   assert.match(page, /scrollMobileToNow/);
   assert.match(page, /mobileView.*'focus'.*'full'/);
-  assert.match(page, /sticky left-0 z-30/);
-  assert.match(page, /sticky right-0 z-30/);
+  // Kartu HP: identitas dan total menempel kiri selebar layar; jalur waktu memakai satu scroller.
+  assert.match(page, /const renderMobileFocusBoard =/);
+  assert.match(page, /sticky left-0 z-20 flex items-start gap-2[\s\S]*?calc\(100vw - 24px\)/);
+  assert.doesNotMatch(page, /sticky right-0/);
   assert.match(page, />Sekarang<\/button>/);
   assert.match(page, />Hari Penuh<\/button>/);
   assert.match(page, /md:hidden.*mobileView === 'full'/);
-  assert.match(page, /hidden md:block.*renderFocusBoard\(false\)/);
+  assert.match(page, /hidden md:block.*renderFocusBoard\(\)/);
+  assert.match(page, /md:hidden.*renderMobileFocusBoard\(\)/);
   assert.match(page, /renderFinancialSummary\(row, true\)/);
   assert.doesNotMatch(page, /Boolean\(row\.invoice\).*stage === 'done'|stage === 'done'.*Boolean\(row\.invoice\)/);
 });
@@ -217,24 +220,22 @@ test('Lost Sales tampil merah dengan angka ringkasan dan durasi berwarna abu-abu
   assert.match(page, /isLostSales \? 'Tidak ada tagihan' : 'Belum ditagih'/);
 });
 
-test('lebar kolom mobile dipakai konsisten oleh grid dan centering Sekarang', () => {
+test('centering Sekarang di HP memakai lebar jalur waktu yang sama dengan kartu', () => {
   const page = source('src/pages/WorkOrderTimeline.tsx');
 
-  assert.match(page, /const MOBILE_IDENTITY_WIDTH = 192/);
-  assert.match(page, /const MOBILE_FINANCIAL_WIDTH = 76/);
-  assert.match(page, /mobileIdentityWidth = MOBILE_IDENTITY_WIDTH/);
-  assert.match(page, /mobileFinancialWidth = MOBILE_FINANCIAL_WIDTH/);
-  assert.match(page, /identityWidth = mobile \? MOBILE_IDENTITY_WIDTH : 260/);
-  assert.match(page, /indicatorWidth = mobile \? MOBILE_FINANCIAL_WIDTH : 168/);
-  assert.doesNotMatch(page, /mobileIndicatorWidth = 84/);
+  assert.doesNotMatch(page, /MOBILE_IDENTITY_WIDTH|MOBILE_FINANCIAL_WIDTH/);
+  assert.match(page, /const absoluteNow = \(currentPosition \/ 100\) \* mobileTimelineWidth/);
+  assert.match(page, /const target = absoluteNow - scroller\.clientWidth \/ 2/);
+  assert.match(page, /style=\{\{ minWidth: `\$\{mobileTimelineWidth\}px` \}\}/);
+  assert.match(page, /w-\[104px\] flex-none[\s\S]*?renderFinancialSummary\(row, true\)/);
 });
 
 test('desktop menempatkan Total Invoice di samping identitas dan merapatkan timeline', () => {
   const page = source('src/pages/WorkOrderTimeline.tsx');
 
   assert.match(page, /const timelineWidth = Math\.max\(620, Math\.round\(axisSpan \* 1\.05\)\)/);
-  assert.match(page, /const gridColumns = mobile[\s\S]*?\$\{identityWidth\}px \$\{boardTimelineWidth\}px \$\{indicatorWidth\}px`[\s\S]*?\$\{identityWidth\}px \$\{indicatorWidth\}px \$\{boardTimelineWidth\}px`/);
-  assert.match(page, /!mobile && <div className=\{`flex items-end justify-end bg-slate-50 px-2 py-2\.5 text-right \$\{stickyIndicator\}`\}>Total · Invoice/);
+  assert.match(page, /const gridColumns = `\$\{identityWidth\}px \$\{indicatorWidth\}px \$\{timelineWidth\}px`/);
+  assert.match(page, /items-end justify-end bg-slate-50 px-2 py-2\.5 text-right">Total · Invoice/);
 });
 
 test('kolom Total Invoice rata kanan', () => {

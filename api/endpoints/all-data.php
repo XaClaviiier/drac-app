@@ -493,6 +493,7 @@ try {
     foreach ($rows as &$r) {
         $r['invoiceNumber'] = $r['invoice_number'];
         $r['billingTreatment'] = $r['billing_treatment'] ?? 'normal';
+        $r['goodwillReason'] = $r['goodwill_reason'] ?? '';
         $r['printNote'] = $r['print_note'] ?? '';
         $r['vehicleInfo'] = $r['vehicle_info'];
         $r['total'] = (float)$r['total'];

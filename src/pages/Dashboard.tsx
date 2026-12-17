@@ -8,6 +8,7 @@ import { buildWorkOrderAttentionItems, countWorkOrderAttentionByKind } from '../
 import { buildDashboardMetrics, dashboardDays, getDashboardRange, getDashboardComparisonRange, isDashboardRangeValid, type DashboardPeriod, type DashboardComparison, type DashboardRange } from '../lib/dashboardMetrics';
 import type { BranchMonthlyTargets } from '../lib/branchPerformance';
 import TeamBoard from '../components/TeamBoard';
+import MobileShortcuts from '../components/MobileShortcuts';
 import TechnicianDashboard from '../components/TechnicianDashboard';
 import { isTechnicianRole } from '../lib/teamBoard';
 import { SummaryCard, ActionCard, SectionTitle, SalesChart, BranchTable, Unavailable, SalesChange, money, compact, shortDate, rangeLabel, panelClass } from '../components/DashboardPanels';
@@ -133,6 +134,7 @@ function ManagementDashboard() {
       <div className="flex items-center gap-3"><span className="text-right text-xs text-slate-500">Transaksi diperbarui<br /><span className="font-medium text-slate-700">{updatedLabel}</span></span>
         <button type="button" aria-label="Perbarui dashboard" disabled={refreshing} onClick={() => { void Promise.all([refreshData(), loadFinance()]); }} className="flex h-10 w-10 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-600 hover:border-blue-400 hover:text-blue-700 disabled:opacity-50"><RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} /></button></div>
     </header>
+    <MobileShortcuts />
     <section className={`${panelClass} p-3 sm:p-4`} aria-label="Filter dashboard">
       <div className="flex items-center gap-2 sm:hidden">
         <select aria-label="Periode dashboard" value={period} onChange={event => updateFilters(event.target.value as DashboardPeriod)} className={`${fieldClass} min-w-0 flex-1`}>

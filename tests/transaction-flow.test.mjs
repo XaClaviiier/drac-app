@@ -38,7 +38,7 @@ test('faktur dari WO hanya lewat modul Faktur; server mengizinkan stok negatif',
   const endpoint = source('api/endpoints/sales-invoices.php');
   // Modal faktur di halaman WO tidak pernah bisa terbuka (dihapus 2026-12-10, keputusan Owner).
   assert.doesNotMatch(page, /invoiceWO|handleCreateInvoice|invoiceItemWarehouses|createInvoiceFromWO/);
-  assert.match(page, /window\.location\.assign\(`\/invoices\?woId=\$\{encodeURIComponent\(wo\.id\)\}`\)/);
+  assert.match(page, /navigate\(`\/invoices\?woId=\$\{encodeURIComponent\(wo\.id\)\}`\)/);
   assert.match(endpoint, /prepareSalesStockItems/);
   assert.match(endpoint, /adjustWarehouseStockAllowNegative\([^;]+-\(int\)\$service\['qty'\]/s);
   assert.doesNotMatch(endpoint, /Stok \{\$requirement\['code'\]\} - \{\$requirement\['name'\]\}/);
@@ -1089,7 +1089,7 @@ test('faktur baru dari WO dibuka sebagai subtab Data Baru tanpa modal melayang',
   assert.match(page, /showWOPicker \? 'hidden' : showModal \|\| viewingInvoice \? 'lg:hidden'/);
   assert.doesNotMatch(page, /showWOPicker\s*&&\s*\(\s*<div className="fixed inset-0 bg-black\/50/);
   assert.match(page, /createInvoiceFromWO\([\s\S]*?woDraftItems[\s\S]*?normalizedManualReceiptNumber/);
-  assert.match(workOrders, /window\.location\.assign\(`\/invoices\?woId=\$\{encodeURIComponent\(wo\.id\)\}`\)/);
+  assert.match(workOrders, /navigate\(`\/invoices\?woId=\$\{encodeURIComponent\(wo\.id\)\}`\)/);
   assert.doesNotMatch(workOrders, /const handleOpenInvoiceModal[\s\S]*?setInvoiceWO\(wo\)[\s\S]*?\n\s*};/);
 });
 

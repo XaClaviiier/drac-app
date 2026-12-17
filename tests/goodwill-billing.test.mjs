@@ -46,3 +46,22 @@ test('free stock goods retain actual inventory expense without revenue or a fict
   assert.equal(result.journals.length, 1);
   assert.deepEqual(result.lines, [{ account_id: 'COGS', debit: 100000, credit: 0 }, { account_id: 'INVENTORY', debit: 0, credit: 100000 }]);
 });
+
+test('goodwill dipilih saat faktur dibuat dari WO: alasan wajib, harga faktur nol, harga WO utuh', () => {
+  const run = code => JSON.parse(execFileSync('php', ['-r', 'require "api/billing-treatment.php"; ' + code], { encoding: 'utf8' }));
+  assert.equal(run('try { normalizeGoodwillReason("  ", true); echo json_encode("no"); } catch (InvalidArgumentException $e) { echo json_encode($e->getMessage()); }'), 'Alasan Gratis / Goodwill wajib diisi.');
+  assert.equal(run('echo json_encode(normalizeGoodwillReason(" komplain AC ", true));'), 'komplain AC');
+  assert.equal(run('echo json_encode(normalizeGoodwillReason(null, false));'), '');
+  assert.equal(run('echo json_encode(mb_strlen(normalizeGoodwillReason(str_repeat("a", 900), true)));'), 500);
+
+  const endpoint = readFileSync(new URL('../api/endpoints/sales-invoices.php', import.meta.url), 'utf8');
+  assert.match(endpoint, /array_key_exists\('billingTreatment', \$d\) \? normalizeBillingTreatment\(\$d\['billingTreatment'\]\) : \$woTreatment/);
+  assert.match(endpoint, /normalizeGoodwillReason\(\$d\['goodwillReason'\] \?\? null, \$woTreatment !== 'goodwill'\)/);
+  assert.match(endpoint, /array_merge\(\$item, \['price' => 0\.0\]\)/);
+  assert.match(endpoint, /SET billing_treatment=\?, print_note=\?, goodwill_reason=\? WHERE id=\?/);
+
+  const context = readFileSync(new URL('../src/context/AppContext.tsx', import.meta.url), 'utf8');
+  assert.match(context, /const billingTreatment = goodwill \? 'goodwill' : wo\.billingTreatment/);
+  const wo = readFileSync(new URL('../src/components/BillingTreatmentSelect.tsx', import.meta.url), 'utf8');
+  assert.match(wo, /if \(onlyWhenGoodwill && value !== 'goodwill'\) return null/);
+});

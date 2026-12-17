@@ -75,6 +75,8 @@ export type BillingTreatment = 'normal' | 'goodwill';
 
 export interface SalesInvoice {
   billingTreatment?: BillingTreatment;
+  /** Alasan tertulis bila faktur dibuat sebagai Gratis / Goodwill dari tahap pembayaran. */
+  goodwillReason?: string;
   id: string;
   invoiceNumber: string;
   /** Nomor pada nota fisik asli. Opsional, tetapi unik jika diisi. */

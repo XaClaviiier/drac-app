@@ -1,8 +1,8 @@
 import { useEffect, useState, useMemo, useRef } from 'react';
 import { useUnsavedEditorGuard } from '../hooks/useUnsavedEditorGuard';
 import { nextEditorBaseline, type EditorBaseline } from '../lib/editorGuardRegistry';
-import { useSearchParams } from 'react-router-dom';
-import { Plus, Search, Edit, Trash2, FileText, X, Save, Download, Printer, Wrench, CheckCircle2, Receipt, User, Car, Copy, MessageCircle, RefreshCw, ChevronDown, Eye, AlertTriangle, List } from 'lucide-react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Plus, Search, Edit, Trash2, FileText, X, Save, Download, Printer, Wrench, CheckCircle2, Gift, Receipt, User, Car, Copy, MessageCircle, RefreshCw, ChevronDown, Eye, AlertTriangle, List } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import BillingTreatmentSelect from '../components/BillingTreatmentSelect';
 import DocumentTotals from '../components/document/DocumentTotals';
@@ -34,8 +34,8 @@ const printFormats: { value: SalesInvoicePrintFormat; label: string }[] = [
   { value: 'thermal80', label: 'Struk thermal 80 mm' },
 ];
 
-function MobileInvoicePrint({ onPrint }: { onPrint: (format: SalesInvoicePrintFormat) => void }) {
-  return <select className="h-9 w-20 rounded border border-gray-300 bg-white px-2 text-sm font-semibold lg:hidden"
+function MobileInvoicePrint({ onPrint, className = 'h-9' }: { onPrint: (format: SalesInvoicePrintFormat) => void; className?: string }) {
+  return <select className={`${className} w-20 rounded border border-gray-300 bg-white px-2 text-sm font-semibold lg:hidden`}
     aria-label="Pilih format cetak faktur" value="" onChange={event => {
       const choice = printFormats.find(format => format.value === event.target.value);
       if (choice) onPrint(choice.value);
@@ -81,8 +81,9 @@ const SALES_INVOICE_COLUMN_WIDTHS: Record<InvoiceColumnKey, number> = {
 
 export default function SalesInvoice() {
   const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
   const { data, addInvoice, updateInvoice, deleteInvoice, createInvoiceFromWO, hasPermission, currentUser, currentBranchId, resolveBranchId, generateDocumentNumber, refreshData, isLoading, hasLoadedData } = useApp();
-  const { askAccurateConfirmation, showAccurateNotice, accurateDialogs } = useAccurateDialogs();
+  const { askAccurateConfirmation, askAccurateText, showAccurateNotice, accurateDialogs } = useAccurateDialogs();
   const printTemplateStorageKey = `dokterac_sales_invoice_print_template_${currentUser?.id || currentUser?.username || 'default'}`;
   const [showModal, setShowModal] = useState(false);
   const [invoiceEditorSession, setInvoiceEditorSession] = useState(0);
@@ -648,7 +649,7 @@ export default function SalesInvoice() {
     keepsDraftOnNavigate: true,
   });
 
-  const handleSubmit = async (e: React.FormEvent, options: { openPaymentAfterSave?: boolean } = {}) => {
+  const handleSubmit = async (e: React.FormEvent, options: { openPaymentAfterSave?: boolean; asGoodwill?: boolean } = {}) => {
     e.preventDefault();
     const normalizedManualReceiptNumber = formData.manualReceiptNumber.trim().toUpperCase();
     const duplicateManualReceipt = normalizedManualReceiptNumber && data.invoices.find(invoice =>
@@ -677,11 +678,26 @@ export default function SalesInvoice() {
       return;
     }
     const finalTotal = lineTotal(formItems);
-    if (!validBillingTotal(finalTotal, formData.billingTreatment)) {
+    // Goodwill dari tahap pembayaran menolkan harga di server; total yang divalidasi di sini adalah total normal.
+    if (!options.asGoodwill && !validBillingTotal(finalTotal, formData.billingTreatment)) {
       window.alert(isGoodwill(formData) ? 'Gratis / Goodwill harus memiliki total Rp0.' : 'Pilih Gratis / Goodwill untuk faktur Rp0, atau isi harga untuk faktur Normal.');
       return;
     }
     if (formFromWOId && selectedWO) {
+      let goodwillReason: string | null = null;
+      if (options.asGoodwill) {
+        goodwillReason = await askAccurateText({
+          title: 'Simpan sebagai Gratis / Goodwill',
+          message: `Faktur dibuat Rp0 tanpa tagihan dan tanpa pembayaran. Nilai pekerjaan Rp ${finalTotal.toLocaleString('id-ID')} tetap tercatat di WO. Faktur tidak bisa diubah menjadi berbayar setelah disimpan.`,
+          label: 'Alasan Goodwill',
+          placeholder: 'Contoh: komplain pekerjaan sebelumnya',
+          confirmLabel: 'Simpan Goodwill',
+        });
+        if (!goodwillReason || goodwillReason.length < 3) {
+          if (goodwillReason !== null) window.alert('Alasan Gratis / Goodwill wajib diisi (minimal 3 karakter).');
+          return;
+        }
+      }
       setIsCreatingFromWO(true);
       try {
         const invoice = await createInvoiceFromWO(
@@ -694,16 +710,21 @@ export default function SalesInvoice() {
           formItems,
           normalizedManualReceiptNumber,
           formData.printNote,
+          goodwillReason ? { reason: goodwillReason } : undefined,
         );
+        // Editor ditutup lebih dulu: faktur sudah tersimpan, jadi tidak boleh
+        // ada peringatan "Leave site?" dan tidak perlu muat ulang halaman.
+        handleCloseModal();
         if (invoice) {
-          if (options.openPaymentAfterSave && !isGoodwill(formData)) {
-            window.location.assign(`/customer-payments?invoiceId=${encodeURIComponent(invoice.id)}`);
+          if (options.openPaymentAfterSave && !options.asGoodwill && !isGoodwill(formData)) {
+            navigate(`/customer-payments?invoiceId=${encodeURIComponent(invoice.id)}`);
           } else {
-            setSuccessMsg(`Faktur ${invoice.invoiceNumber} berhasil dibuat dari ${selectedWO.woNumber}!`);
+            setSuccessMsg(options.asGoodwill
+              ? `Faktur ${invoice.invoiceNumber} dibuat sebagai Gratis / Goodwill (Rp0) dari ${selectedWO.woNumber}.`
+              : `Faktur ${invoice.invoiceNumber} berhasil dibuat dari ${selectedWO.woNumber}!`);
             setTimeout(() => setSuccessMsg(''), 4000);
           }
         }
-        handleCloseModal();
       } catch (error: any) {
         window.alert(`Gagal membuat faktur: ${error?.message || 'terjadi kesalahan'}`);
       } finally {
@@ -885,6 +906,19 @@ export default function SalesInvoice() {
     handleSelectWO(woId);
     setSearchParams({}, { replace: true });
   }, [searchParams, data.workOrders, setSearchParams]);
+
+  // Aksi cepat "Buat baru" di bar bawah HP: /invoices?new=1 membuka faktur kosong.
+  useEffect(() => {
+    if (searchParams.get('new') !== '1') return;
+    setSearchParams({}, { replace: true });
+    if (!hasPermission('invoice:create')) return;
+    if (currentBranchId === 'ALL') {
+      window.alert('Pilih satu cabang di bagian atas sebelum membuat faktur.');
+      return;
+    }
+    handleOpenModal();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams]);
 
   useEffect(() => {
     const requestedDate = searchParams.get('date');
@@ -1613,6 +1647,7 @@ export default function SalesInvoice() {
                   <div>
                     <h3 className="mb-3 border-b border-gray-300 pb-2 text-base font-medium text-blue-600">Keterangan</h3>
                     <div className="min-h-32 border border-gray-300 bg-white p-3 uppercase text-gray-700">{invoice.description || linkedWO?.description || 'TIDAK ADA KETERANGAN SERVICE'}</div>
+                    {isGoodwill(invoice) && invoice.goodwillReason?.trim() && <div className="mt-4"><h3 className="mb-2 font-medium text-blue-600">Alasan Goodwill</h3><p className="whitespace-pre-wrap text-sm text-gray-700">{invoice.goodwillReason}</p></div>}
                     {invoice.printNote?.trim() && <div className="mt-4"><h3 className="mb-2 font-medium text-blue-600">Catatan</h3><p className="whitespace-pre-wrap break-words border border-gray-300 p-3">{invoice.printNote}</p></div>}
                   </div>
                 </section>}
@@ -1688,7 +1723,7 @@ export default function SalesInvoice() {
                   <div className="hidden lg:block" />
                   <div className="flex justify-end gap-1 lg:col-span-2">
                     <div className="relative"><button type="button" onClick={() => setFormActionMenu(menu => menu === 'ambil' ? null : 'ambil')} className={ui.documentAction}>Ambil <ChevronDown className="h-4 w-4"/></button>{formActionMenu === 'ambil' && <div className="absolute right-0 top-full z-30 mt-1 w-56 rounded border bg-white p-1 shadow-xl"><button type="button" onClick={() => { setFormActionMenu(null); setShowModal(false); handleOpenWOPicker(); }} className="flex w-full items-center gap-2 rounded px-3 py-2 text-left text-sm hover:bg-blue-50"><Wrench className="h-4 w-4 text-emerald-600"/>Ambil dari Order Kerja</button></div>}</div>
-                    {editingInvoice || formFromWO ? <div className="relative"><button type="button" onClick={() => setFormActionMenu(menu => menu === 'proses' ? null : 'proses')} className={ui.documentAction}>Proses <ChevronDown className="h-4 w-4"/></button>{formActionMenu === 'proses' && <div className="absolute right-0 top-full z-30 mt-1 w-60 rounded border bg-white p-1 shadow-xl">{editingInvoice ? <><button type="button" onClick={() => window.location.assign(`/customer-payments?viewInvoiceId=${encodeURIComponent(editingInvoice.id)}`)} className="flex w-full items-center gap-2 rounded px-3 py-2 text-left text-sm hover:bg-blue-50"><Eye className="h-4 w-4"/>Lihat Riwayat Pembayaran</button><button type="button" disabled={formGrandTotal <= editingInvoice.payment} onClick={() => formGrandTotal > editingInvoice.payment && window.location.assign(`/customer-payments?invoiceId=${encodeURIComponent(editingInvoice.id)}`)} className="flex w-full items-center gap-2 rounded px-3 py-2 text-left text-sm hover:bg-blue-50 disabled:cursor-not-allowed disabled:text-gray-400"><Receipt className="h-4 w-4"/>Tambah Pembayaran</button></> : <button type="button" onClick={() => void handleSubmit({ preventDefault: () => {} } as React.FormEvent, { openPaymentAfterSave: true })} className="flex w-full items-center gap-2 rounded px-3 py-2 text-left text-sm hover:bg-blue-50"><Receipt className="h-4 w-4"/>Simpan &amp; lanjut Pembayaran</button>}</div>}</div> : <button type="button" disabled title="Simpan faktur terlebih dahulu" className={ui.documentAction}>Proses <ChevronDown className="h-4 w-4"/></button>}
+                    {editingInvoice || formFromWO ? <div className="relative"><button type="button" onClick={() => setFormActionMenu(menu => menu === 'proses' ? null : 'proses')} className={ui.documentAction}>Proses <ChevronDown className="h-4 w-4"/></button>{formActionMenu === 'proses' && <div className="absolute right-0 top-full z-30 mt-1 w-60 rounded border bg-white p-1 shadow-xl">{editingInvoice ? <><button type="button" onClick={() => window.location.assign(`/customer-payments?viewInvoiceId=${encodeURIComponent(editingInvoice.id)}`)} className="flex w-full items-center gap-2 rounded px-3 py-2 text-left text-sm hover:bg-blue-50"><Eye className="h-4 w-4"/>Lihat Riwayat Pembayaran</button><button type="button" disabled={formGrandTotal <= editingInvoice.payment} onClick={() => formGrandTotal > editingInvoice.payment && window.location.assign(`/customer-payments?invoiceId=${encodeURIComponent(editingInvoice.id)}`)} className="flex w-full items-center gap-2 rounded px-3 py-2 text-left text-sm hover:bg-blue-50 disabled:cursor-not-allowed disabled:text-gray-400"><Receipt className="h-4 w-4"/>Tambah Pembayaran</button></> : <button type="button" onClick={() => void handleSubmit({ preventDefault: () => {} } as React.FormEvent, { openPaymentAfterSave: true })} className="flex w-full items-center gap-2 rounded px-3 py-2 text-left text-sm hover:bg-blue-50"><Receipt className="h-4 w-4"/>Simpan &amp; lanjut Pembayaran</button>}{!editingInvoice && formFromWO && !isGoodwill(formData) && <button type="button" onClick={() => { setFormActionMenu(null); void handleSubmit({ preventDefault: () => {} } as React.FormEvent, { asGoodwill: true }); }} className="flex w-full items-center gap-2 rounded px-3 py-2 text-left text-sm hover:bg-blue-50"><Gift className="h-4 w-4"/>Simpan sebagai Goodwill (Rp0)</button>}</div>}</div> : <button type="button" disabled title="Simpan faktur terlebih dahulu" className={ui.documentAction}>Proses <ChevronDown className="h-4 w-4"/></button>}
                   </div>
                 </div>
                 <div className="mt-2 grid grid-cols-1 items-center gap-2 lg:grid-cols-[120px_minmax(0,1fr)_minmax(0,.8fr)_82px_190px_44px] lg:gap-x-1">
@@ -1784,28 +1819,55 @@ export default function SalesInvoice() {
                       placeholder="Catatan untuk dicetak pada faktur A4" className="app-field mt-2 w-full resize-y p-3 text-sm" />
                   </label>
                   {editingInvoice?.woNumber && <p className="mt-3 text-sm text-gray-600">Referensi Order Kerja: <strong>{editingInvoice.woNumber}</strong></p>}</div>}
-                <BillingTreatmentSelect id="invoice-billing-treatment" value={formData.billingTreatment} disabled={Boolean(formFromWOId)} onChange={billingTreatment => { setFormData(current => ({ ...current, billingTreatment })); if (billingTreatment === 'goodwill') { setFormItems(items => items.map(item => ({ ...item, price: 0 }))); setFormDiscount(0); setWoPayment(0); } }} />
+                {!(formFromWOId && !editingInvoice && !isGoodwill(formData)) && <BillingTreatmentSelect id="invoice-billing-treatment" value={formData.billingTreatment} disabled={Boolean(formFromWOId)} onChange={billingTreatment => { setFormData(current => ({ ...current, billingTreatment })); if (billingTreatment === 'goodwill') { setFormItems(items => items.map(item => ({ ...item, price: 0 }))); setFormDiscount(0); setWoPayment(0); } }} />}
                 {invoiceDocumentTab === 'estimate' && <div className="min-h-[320px] p-4"><h4 className="border-b border-gray-300 pb-2 text-base font-semibold text-blue-700">Perhitungan Faktur</h4><div className="mt-4 ml-auto max-w-xl space-y-3 text-sm"><div className="flex justify-between border-b pb-2"><span>Subtotal barang/jasa</span><strong>Rp {formItemsTotal.toLocaleString('id-ID')}</strong></div><div className="flex justify-between border-b pb-2"><span>Diskon</span><strong>Rp {formDiscount.toLocaleString('id-ID')}</strong></div><div className="flex justify-between text-base"><span>Total Faktur</span><strong>Rp {formGrandTotal.toLocaleString('id-ID')}</strong></div></div></div>}
                 {invoiceDocumentTab === 'payment' && <div className="min-h-[320px] p-4"><h4 className="border-b border-gray-300 pb-2 text-base font-semibold text-blue-700">Pembayaran / Saldo</h4><div className="mt-4 grid max-w-2xl gap-3 sm:grid-cols-2"><div className="rounded border border-gray-300 bg-white p-3"><span className="text-xs text-gray-500">Sudah dibayar</span><strong className="mt-1 block text-lg">Rp {(editingInvoice?.payment || 0).toLocaleString('id-ID')}</strong></div><div className="rounded border border-gray-300 bg-white p-3"><span className="text-xs text-gray-500">Sisa tagihan</span><strong className="mt-1 block text-lg">Rp {Math.max(0, formGrandTotal - (editingInvoice?.payment || 0)).toLocaleString('id-ID')}</strong></div><div className="rounded border border-gray-300 bg-white p-3"><span className="text-xs text-gray-500">Status</span><strong className="mt-1 block">{isGoodwill(formData) ? 'Gratis / Goodwill' : editingInvoice && editingInvoice.payment >= formGrandTotal && formGrandTotal > 0 ? 'Lunas' : 'Belum Lunas'}</strong></div><div className="rounded border border-gray-300 bg-white p-3"><span className="text-xs text-gray-500">Metode terakhir</span><strong className="mt-1 block">{editingInvoice?.paymentMethod || '-'}</strong></div></div></div>}
               </DocumentSheet>
 
-              <div className="flex flex-wrap items-center justify-end gap-3 border-t border-gray-300 bg-gray-100 px-4 py-2 lg:hidden">
-                <MobileInvoicePrint onPrint={format => choosePrintTemplate(format, printForm)}/>
-                <button
-                  type="button"
-                  onClick={() => void requestCloseInvoiceEditor()}
-                  className="px-5 py-2.5 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 font-medium transition-colors"
-                >
-                  Batal
-                </button>
-                <button
-                  type="submit"
-                  disabled={!manualInvoiceReady}
-                  className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-5 py-2.5 font-medium text-white shadow-lg shadow-blue-600/20 transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-gray-300 disabled:shadow-none"
-                >
-                  <Save className="w-4 h-4" />
-                  {editingInvoice ? 'Simpan Perubahan' : 'Simpan Faktur'}
-                </button>
+              <div className="sticky bottom-0 z-10 -mx-4 -mb-4 space-y-2 border-t border-gray-200 bg-white px-4 pt-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] shadow-[0_-8px_20px_rgba(15,23,42,0.08)] sm:-mx-6 sm:-mb-6 sm:px-6 lg:hidden">
+                {!editingInvoice && formFromWO && (
+                  isGoodwill(formData) ? (
+                    <p className="rounded-lg bg-blue-50 px-3 py-2 text-center text-xs font-medium text-blue-800">Gratis / Goodwill: faktur Rp0, tanpa tagihan dan tanpa pembayaran.</p>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={!manualInvoiceReady || isCreatingFromWO}
+                      onClick={() => void handleSubmit({ preventDefault: () => {} } as React.FormEvent, { openPaymentAfterSave: true })}
+                      className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-gray-300 disabled:shadow-none"
+                    >
+                      <Receipt className="h-4 w-4" />
+                      {isCreatingFromWO ? 'Menyimpan...' : 'Simpan & Lanjut Pembayaran'}
+                    </button>
+                  )
+                )}
+                {!editingInvoice && formFromWO && !isGoodwill(formData) && (
+                  <button
+                    type="button"
+                    disabled={!manualInvoiceReady || isCreatingFromWO}
+                    onClick={() => void handleSubmit({ preventDefault: () => {} } as React.FormEvent, { asGoodwill: true })}
+                    className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg text-sm font-semibold text-blue-700 transition-colors hover:bg-blue-50 disabled:cursor-not-allowed disabled:text-gray-400"
+                  >
+                    <Gift className="h-4 w-4" /> Simpan sebagai Gratis / Goodwill (Rp0)
+                  </button>
+                )}
+                <div className="flex items-center gap-2">
+                  <MobileInvoicePrint className="h-11" onPrint={format => choosePrintTemplate(format, printForm)}/>
+                  <button
+                    type="button"
+                    onClick={() => void requestCloseInvoiceEditor()}
+                    className="h-11 flex-1 rounded-lg border border-gray-300 px-3 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50"
+                  >
+                    Batal
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={!manualInvoiceReady || isCreatingFromWO}
+                    className={`inline-flex h-11 flex-[1.4] items-center justify-center gap-2 rounded-lg px-3 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:border-gray-200 disabled:bg-gray-100 disabled:text-gray-400 ${!editingInvoice && formFromWO && !isGoodwill(formData) ? 'border border-blue-600 bg-white text-blue-700 hover:bg-blue-50' : 'bg-blue-600 text-white shadow-sm hover:bg-blue-700'}`}
+                  >
+                    <Save className="h-4 w-4" />
+                    {editingInvoice ? 'Simpan Perubahan' : 'Simpan Faktur'}
+                  </button>
+                </div>
               </div>
             </form>
           </div>

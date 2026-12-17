@@ -29,7 +29,7 @@ try {
     // mem-posting Pemakaian Barang tanpa memberi akses koreksi HPP.
     runVersionedApiBootstrap($pdo, 'api_support_20261116_item_usage_permissions_v2', 'grantInitialItemUsagePermissions');
     runVersionedApiBootstrap($pdo, 'api_support_20261116_inventory_revaluation_v1', 'ensureInventoryRevaluationSchema');
-    runVersionedApiBootstrap($pdo, 'api_support_20261117_billing_treatment_v1', 'ensureBillingTreatmentSchema');
+    runVersionedApiBootstrap($pdo, 'api_support_20261117_billing_treatment_v2', 'ensureBillingTreatmentSchema');
     runVersionedApiBootstrap($pdo, 'api_support_20261124_report_permissions_v1', 'grantInitialReportPermissions');
     runVersionedApiBootstrap($pdo, 'api_support_20261215_team_board_v1', 'ensureTeamBoardSchema');
     runVersionedApiBootstrap($pdo, 'api_support_20261215_branch_person_v1', 'ensureBranchPersonSchema');

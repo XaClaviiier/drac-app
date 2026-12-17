@@ -1,6 +1,6 @@
 import { formatItemName, isItemNameUpper } from '../lib/itemNameFormat';
 import { useState, useMemo, useEffect, useRef } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Wrench, X, FileText, CheckCircle2, List, Lightbulb } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import type { BillingTreatment, Customer, Vehicle, WorkOrder, WorkOrderService } from '../types';
@@ -137,6 +137,7 @@ const workOrderEditorFingerprint = (source: Partial<WorkOrder>) => JSON.stringif
 export default function WorkOrders() {
   const attentionNow = useMinuteClock();
   const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
   const {
     data,
     addWorkOrder, updateWorkOrder, deleteWorkOrder,
@@ -1642,7 +1643,7 @@ export default function WorkOrders() {
     // Pembuatan faktur memakai satu alur baku di modul Faktur Penjualan.
     // Parameter woId langsung membuka subtab Data Baru dan memilih WO ini,
     // sehingga tidak ada lagi formulir modal duplikat yang melayang di atas daftar WO.
-    window.location.assign(`/invoices?woId=${encodeURIComponent(wo.id)}`);
+    navigate(`/invoices?woId=${encodeURIComponent(wo.id)}`);
   };
 
   const handleOpenInvoiceFromEditor = (wo: WorkOrder) => {
