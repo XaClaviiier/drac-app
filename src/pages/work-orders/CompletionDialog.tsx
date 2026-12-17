@@ -57,7 +57,7 @@ export default function CompletionDialog({ wo, form, error, busy, onBillingTreat
           <div className="mt-1 flex justify-between gap-4"><span className="text-gray-500">Total pekerjaan</span><strong className="text-blue-700">Rp {wo.total.toLocaleString('id-ID')}</strong></div>
         </div>
 
-        <BillingTreatmentSelect id="completion-billing-treatment" value={wo.billingTreatment} disabled={busy} onChange={onBillingTreatmentChange} />
+        <BillingTreatmentSelect id="completion-billing-treatment" onlyWhenGoodwill value={wo.billingTreatment} disabled={busy} onChange={onBillingTreatmentChange} />
         {hasDiagnosisMeasurement && (
           <div className="rounded-xl border border-cyan-200 bg-cyan-50 p-3 text-sm text-cyan-900">
             <p className="font-semibold">Pengukuran saat diagnosa</p>

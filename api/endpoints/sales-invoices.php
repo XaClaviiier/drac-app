@@ -127,6 +127,7 @@ switch ($method) {
         foreach ($rows as &$r) {
             $r['invoiceNumber'] = $r['invoice_number'];
             $r['billingTreatment'] = $r['billing_treatment'] ?? 'normal';
+            $r['goodwillReason'] = $r['goodwill_reason'] ?? '';
             $r['printNote'] = $r['print_note'] ?? '';
             $r['manualReceiptNumber'] = $r['manual_receipt_number'] ?? null;
             $r['vehicleInfo'] = $r['vehicle_info'];
@@ -204,7 +205,15 @@ switch ($method) {
                         'description' => $service['description'], 'price' => (float)$service['price'], 'qty' => (int)$service['qty'],
                     ];
                 }, $services);
-                $billingTreatment = normalizeBillingTreatment($wo['billing_treatment'] ?? 'normal');
+                // Goodwill dipilih saat faktur dibuat (langkah pembayaran), bukan di WO: WO tetap
+                // menyimpan harga normal, sedangkan faktur menolkan harga dan wajib beralasan.
+                $woTreatment = normalizeBillingTreatment($wo['billing_treatment'] ?? 'normal');
+                $billingTreatment = array_key_exists('billingTreatment', $d) ? normalizeBillingTreatment($d['billingTreatment']) : $woTreatment;
+                $goodwillReason = '';
+                if ($billingTreatment === 'goodwill') {
+                    $goodwillReason = normalizeGoodwillReason($d['goodwillReason'] ?? null, $woTreatment !== 'goodwill');
+                    $rawInvoiceItems = array_map(static fn($item) => array_merge($item, ['price' => 0.0]), $rawInvoiceItems);
+                }
                 $normalizedInvoice = $normalizeSalesInvoiceItems($pdo,$rawInvoiceItems,$billingTreatment);
                 $invoiceItems=$prepareSalesStockItems($pdo,(string)$wo['branch_id'],$normalizedInvoice['items']);$total=$normalizedInvoice['total'];
                 // Pembayaran awal boleh sebagian. Status dan saldo berikutnya
@@ -238,7 +247,7 @@ switch ($method) {
                     $description, $total, $payment, $paymentDate, $backdateReason ?: null, $paymentMethod, $status,
                     $woId, $wo['wo_number'], $wo['branch_id'],
                 ]);
-                $pdo->prepare('UPDATE sales_invoices SET billing_treatment=?, print_note=? WHERE id=?')->execute([$billingTreatment, trim((string)($d['printNote'] ?? '')), $invoiceId]);
+                $pdo->prepare('UPDATE sales_invoices SET billing_treatment=?, print_note=?, goodwill_reason=? WHERE id=?')->execute([$billingTreatment, trim((string)($d['printNote'] ?? '')), $goodwillReason !== '' ? $goodwillReason : null, $invoiceId]);
 
                 $insertItem = $pdo->prepare("
                     INSERT INTO sales_invoice_items

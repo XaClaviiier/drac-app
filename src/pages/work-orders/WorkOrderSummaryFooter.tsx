@@ -23,7 +23,7 @@ export default function WorkOrderSummaryFooter({
       <textarea id="wo-quotation-note" rows={3} maxLength={2000} value={formData.quotationNote || ''} disabled={serviceEditorReadOnly} onChange={event => setFormData(current => ({ ...current, quotationNote: event.target.value }))} placeholder="Tampil di cetakan Order Kerja / Estimasi" className="min-h-[72px] w-full flex-1 resize-y rounded border border-gray-300 bg-white px-3 py-2 text-sm disabled:bg-gray-100" />
     </div>
     <div className="flex w-full flex-col lg:w-[700px] lg:shrink-0">
-    <BillingTreatmentSelect id="wo-billing-treatment" value={formData.billingTreatment} disabled={serviceEditorReadOnly || Boolean(editingWO?.invoiceId)} onChange={billingTreatment => setFormData(current => ({ ...current, billingTreatment, services: billingTreatment === 'goodwill' ? current.services.map(service => ({ ...service, price: 0 })) : current.services }))} />
+    <BillingTreatmentSelect id="wo-billing-treatment" onlyWhenGoodwill value={formData.billingTreatment} disabled={serviceEditorReadOnly || Boolean(editingWO?.invoiceId)} onChange={billingTreatment => setFormData(current => ({ ...current, billingTreatment, services: billingTreatment === 'goodwill' ? current.services.map(service => ({ ...service, price: 0 })) : current.services }))} />
     <DocumentTotals data-wo-total-summary className="ml-auto mt-2 hidden w-full max-w-[700px] sm:grid" subtotal={totalServices} discount={0} total={totalServices} />
     </div>
     </div>

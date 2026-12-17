@@ -63,7 +63,7 @@ interface AppContextType {
   /** Catat tahap operasional timeline tanpa mengubah status inti WO. */
   changeWorkOrderTimelineStage: (woId: string, stage: WorkOrderTimelineStage, note?: string) => Promise<{ ok: boolean; message?: string }>;
   changeWorkOrderOverTime: (woId: string, enabled: boolean) => Promise<{ ok: boolean; message?: string }>;
-  createInvoiceFromWO: (woId: string, cashPayment: number, transferPayment: number, invoiceDate?: string, paymentDate?: string, backdateReason?: string, items?: WorkOrder['services'], manualReceiptNumber?: string, printNote?: string) => Promise<SalesInvoice | null>;
+  createInvoiceFromWO: (woId: string, cashPayment: number, transferPayment: number, invoiceDate?: string, paymentDate?: string, backdateReason?: string, items?: WorkOrder['services'], manualReceiptNumber?: string, printNote?: string, goodwill?: { reason: string }) => Promise<SalesInvoice | null>;
   addItem: (item: Item & { autoCode?: boolean; provisional?: boolean }) => Promise<Item>;
   updateItem: (id: string, item: Item) => Promise<void>;
   deleteItem: (id: string) => Promise<void>;
@@ -987,15 +987,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
     backdateReason?: string,
     invoiceItems?: WorkOrder['services'],
     manualReceiptNumber?: string,
-    printNote?: string
+    printNote?: string,
+    goodwill?: { reason: string },
   ): Promise<SalesInvoice | null> => {
     const wo = data.workOrders.find((w) => w.id === woId);
     if (!wo) return null;
 
     const today = invoiceDate || localDateKey();
-    const finalItems = (invoiceItems || wo.services).map((item, index) => ({ ...item, id: `${Date.now()}-${index}` }));
+    // Goodwill dipilih saat faktur dibuat: harga faktur dinolkan, harga di WO tidak berubah.
+    const billingTreatment = goodwill ? 'goodwill' : wo.billingTreatment;
+    const finalItems = (invoiceItems || wo.services).map((item, index) => ({ ...item, id: `${Date.now()}-${index}`, ...(goodwill ? { price: 0 } : {}) }));
     const invoiceTotal = finalItems.reduce((sum, item) => sum + item.price * item.qty, 0);
-    if (!finalItems.length || !validBillingTotal(invoiceTotal, wo.billingTreatment)) {
+    if (!finalItems.length || !validBillingTotal(invoiceTotal, billingTreatment)) {
       throw new Error('Isi barang/jasa dan harga untuk faktur Normal, atau pilih Gratis / Goodwill pada WO untuk total Rp0.');
     }
     const payment = cashPayment + transferPayment;
@@ -1009,7 +1012,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     let invoiceId = Date.now().toString();
 
     if (!isDemoMode) {
-      const result = await api.createInvoiceFromWorkOrder(woId, cashPayment, transferPayment, today, paymentDate, backdateReason, finalItems, manualReceiptNumber, printNote);
+      const result = await api.createInvoiceFromWorkOrder(woId, cashPayment, transferPayment, today, paymentDate, backdateReason, finalItems, manualReceiptNumber, printNote, goodwill);
       if (!result.success || !result.data) {
         throw new Error(result.message || 'Gagal membuat faktur dari WO');
       }
@@ -1018,7 +1021,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
 
     const newInvoice: SalesInvoice = {
-      billingTreatment: wo.billingTreatment || 'normal',
+      billingTreatment: billingTreatment || 'normal',
+      goodwillReason: goodwill?.reason,
       id: invoiceId,
       invoiceNumber, date: today,
       manualReceiptNumber: manualReceiptNumber?.trim().toUpperCase() || undefined,

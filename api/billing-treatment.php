@@ -22,4 +22,15 @@ function ensureBillingTreatmentSchema(PDO $pdo): void {
     foreach (['work_orders', 'sales_invoices'] as $table) {
         ensureTableColumn($pdo, $table, 'billing_treatment', "VARCHAR(20) NOT NULL DEFAULT 'normal'");
     }
+    // Alasan tertulis saat faktur dibuat sebagai Gratis / Goodwill dari tahap pembayaran.
+    ensureTableColumn($pdo, 'sales_invoices', 'goodwill_reason', 'VARCHAR(500) NULL');
+}
+
+/** Faktur Goodwill yang dipilih pada tahap pembayaran wajib beralasan (min. 3 karakter). */
+function normalizeGoodwillReason($value, bool $required): string {
+    $reason = trim((string)($value ?? ''));
+    if ($required && mb_strlen($reason) < 3) {
+        throw new InvalidArgumentException('Alasan Gratis / Goodwill wajib diisi.');
+    }
+    return mb_substr($reason, 0, 500);
 }
