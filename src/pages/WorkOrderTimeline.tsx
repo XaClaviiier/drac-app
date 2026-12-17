@@ -417,16 +417,17 @@ export default function WorkOrderTimeline() {
   return (
     <div className="min-w-0 space-y-3">
       {accurateDialogs}
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <div className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-gray-400">
+      <header className="flex flex-wrap items-start justify-between gap-2 sm:gap-3">
+        <div className="min-w-0">
+          <div className="mb-1 hidden items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-gray-500 sm:flex">
             <span>Servis Order</span><ChevronRight className="h-3 w-3"/><span className="text-blue-700">WO Timeline</span>
           </div>
-          <h1 className="text-xl font-bold tracking-tight text-gray-950 sm:text-2xl">WO Timeline Control Board</h1>
-          <p className="mt-0.5 text-xs text-gray-500">{branchName} · {selectedDateLabel(date)}</p>
+          {/* Di HP judul dan cabang sudah ada di bar atas aplikasi; heading tetap ada untuk pembaca layar. */}
+          <h1 className="sr-only text-2xl font-bold tracking-tight text-gray-950 sm:not-sr-only">WO Timeline Control Board</h1>
+          <p className="mt-0.5 hidden text-xs text-gray-500 sm:block">{branchName} · {selectedDateLabel(date)}</p>
         </div>
         <div className="flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto">
-          <span className="w-full rounded-lg border bg-white px-3 py-2 text-xs font-semibold text-gray-600 sm:w-auto"><b className="text-blue-700">{activeCount}</b> Aktif · <b className="text-emerald-700">{counts.done || 0}</b> Selesai · <b className="text-gray-500">{counts.lost || 0}</b> <span className="text-red-600">Lost Sales</span></span>
+          <span className="w-full px-0.5 text-xs font-semibold text-gray-600 sm:w-auto sm:rounded-lg sm:border sm:bg-white sm:px-3 sm:py-2"><b className="text-blue-700">{activeCount}</b> Aktif · <b className="text-emerald-700">{counts.done || 0}</b> Selesai · <b className="text-gray-500">{counts.lost || 0}</b> <span className="text-red-600">Lost Sales</span></span>
           <IndonesianDateInput value={date} max={localDateKey()} onChange={value => { setDate(value); setSelectedId(''); }} className="h-10 min-w-[10rem] flex-1 text-xs sm:h-9 sm:w-40 sm:flex-none"/>
           <button type="button" aria-label="Refresh" onClick={() => void refreshData()} className="inline-flex h-10 w-10 items-center justify-center gap-1.5 rounded-lg border bg-white text-xs font-bold text-gray-600 hover:bg-gray-50 sm:h-9 sm:w-auto sm:px-3"><RefreshCw className={`h-3.5 w-3.5 ${isLoading ? 'animate-spin' : ''}`}/><span className="hidden sm:inline">Refresh</span></button>
           <div className="relative">
@@ -434,6 +435,7 @@ export default function WorkOrderTimeline() {
             {showSettings && <div className="absolute right-0 z-40 mt-2 w-56 rounded-xl border bg-white p-3 text-sm shadow-xl">
               <label className="flex items-center justify-between gap-3 py-2"><span>Tampilkan WO selesai</span><input type="checkbox" checked={showCompleted} onChange={event => setShowCompleted(event.target.checked)}/></label>
               <label className="flex items-center justify-between gap-3 py-2"><span>Tampilkan Lost Sales</span><input type="checkbox" checked={showLost} onChange={event => setShowLost(event.target.checked)}/></label>
+              <p className="mt-1 border-t pt-2 text-[11px] leading-4 text-gray-600">Jam normal 08:00–17:30 WITA setiap hari. Over Time berakhir saat dihentikan atau pukul 08:00 berikutnya.</p>
             </div>}
           </div>
         </div>
@@ -500,16 +502,16 @@ export default function WorkOrderTimeline() {
         <div className="flex flex-wrap items-center gap-2 border-b bg-gray-50/80 px-3 py-2">
           <label className={`inline-flex h-9 min-w-0 flex-1 items-center gap-2 rounded-lg border px-2.5 text-xs font-semibold md:h-8 md:min-w-[190px] md:flex-none ${stageFilter ? 'border-blue-300 bg-blue-50 text-blue-800' : 'border-gray-200 bg-white text-gray-600'}`}>
             <span className={`h-2 w-2 rounded-full ${stageFilter ? 'bg-blue-600' : 'bg-gray-300'}`}/>
-            <select value={stageFilter || ''} onChange={event => { setStageFilter((event.target.value || null) as BoardStageKey | null); setSelectedId(''); }} className="min-w-0 flex-1 bg-transparent outline-none">
+            <select value={stageFilter || ''} onChange={event => { setStageFilter((event.target.value || null) as BoardStageKey | null); setSelectedId(''); }} className="min-w-0 flex-1 bg-transparent text-xs font-semibold outline-none">
               <option value="">Semua status ({rows.length})</option>
               {(Object.keys(STAGES) as TimelineStageKey[]).map(key => <option key={key} value={key}>{STAGES[key].label} ({counts[key] || 0})</option>)}
               <option value="done">Selesai ({counts.done || 0})</option>
             </select>
           </label>
           <ActiveFilterResetButton active={Boolean(stageFilter)} onReset={() => { setStageFilter(null); setSelectedId(''); }} className="h-9 w-9 md:h-8 md:w-8"/>
-          <div className="flex items-center gap-1 md:hidden">
-            <button type="button" onClick={showCurrentTime} className={`inline-flex h-9 items-center gap-1 rounded-lg border px-2 text-[10px] font-bold ${mobileView === 'focus' ? 'border-blue-600 bg-blue-600 text-white' : 'border-gray-200 bg-white text-gray-600'}`}><Clock3 className="h-3.5 w-3.5"/>Sekarang</button>
-            <button type="button" onClick={() => setMobileView('full')} className={`inline-flex h-9 items-center gap-1 rounded-lg border px-2 text-[10px] font-bold ${mobileView === 'full' ? 'border-blue-600 bg-blue-600 text-white' : 'border-gray-200 bg-white text-gray-600'}`}><Activity className="h-3.5 w-3.5"/>Hari Penuh</button>
+          <div role="group" aria-label="Tampilan hari" className="inline-flex overflow-hidden rounded-lg border border-gray-200 bg-white md:hidden">
+            <button type="button" onClick={showCurrentTime} aria-pressed={mobileView === 'focus'} className={`inline-flex h-9 items-center gap-1 px-3 text-xs font-bold ${mobileView === 'focus' ? 'bg-blue-600 text-white' : 'text-gray-600'}`}><Clock3 className="h-3.5 w-3.5"/>Sekarang</button>
+            <button type="button" onClick={() => setMobileView('full')} aria-pressed={mobileView === 'full'} className={`inline-flex h-9 items-center gap-1 border-l border-gray-200 px-3 text-xs font-bold ${mobileView === 'full' ? 'bg-blue-600 text-white' : 'text-gray-600'}`}><Activity className="h-3.5 w-3.5"/>Hari Penuh</button>
           </div>
           <div className="ml-auto hidden flex-wrap gap-x-3 gap-y-1 text-[10px] text-gray-500 md:flex">
             {(Object.keys(STAGES) as TimelineStageKey[]).map(key => <span key={key} className={`inline-flex items-center gap-1 ${key === 'lost' ? 'text-red-600' : ''}`}><i className={`h-2 w-2 rounded-sm ${STAGES[key].bar}`}/>{STAGES[key].label}</span>)}
@@ -521,7 +523,7 @@ export default function WorkOrderTimeline() {
 
       <footer className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-gray-400">
         <span className="inline-flex items-center gap-1.5"><Activity className="h-3.5 w-3.5"/>Pembaruan otomatis setiap 2 menit · operator {currentUser?.name || '-'}</span>
-        <span className="inline-flex items-center gap-1.5"><Clock3 className="h-3.5 w-3.5"/>Jam normal 08:00–17:30 WITA setiap hari · Over Time berakhir saat dihentikan atau pukul 08:00 berikutnya</span>
+        <span className="hidden items-center gap-1.5 sm:inline-flex"><Clock3 className="h-3.5 w-3.5"/>Jam normal 08:00–17:30 WITA setiap hari · Over Time berakhir saat dihentikan atau pukul 08:00 berikutnya</span>
       </footer>
     </div>
   );
