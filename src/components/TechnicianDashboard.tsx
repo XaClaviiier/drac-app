@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import MobileShortcuts from './MobileShortcuts';
 import { ChevronRight, Plus } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import TeamBoard from './TeamBoard';
@@ -15,6 +16,7 @@ export default function TechnicianDashboard() {
 
   return <div className="mx-auto w-full max-w-3xl space-y-4 pb-6">
     <header><h1 className="text-xl font-bold text-slate-950">Halo, {currentUser?.name}</h1></header>
+    <MobileShortcuts />
     <TeamBoard branchId={currentBranchId} />
     {hasPermission('wo:view') && <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
       <h2 className="flex justify-between text-base font-bold text-slate-900"><span>Pekerjaan saya</span><span className="tabular-nums text-slate-500">{myWorkOrders.length}</span></h2>

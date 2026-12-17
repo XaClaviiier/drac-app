@@ -20,7 +20,7 @@ const groups = ["Servis", "Persediaan", "Pembelian", "Umum"];
 const all = "Semua";
 const favorites = "Favorit";
 
-const initialFavorites = ["/workorders", "/invoices", "/customers", "/items", "/receipts", "/reports/stock-count-sheet"];
+const initialFavorites = ["/workorders/timeline", "/workorders", "/invoices", "/customer-payments", "/customers", "/items"];
 
 function readFavorites(key: string): string[] | null {
   try {

@@ -107,6 +107,15 @@ const navItems = [
     color: "from-orange-500 to-red-600",
   },
   {
+    path: "/workorders/timeline",
+    group: "Servis",
+    label: "Timeline WO",
+    short: "Timeline",
+    icon: Activity,
+    perm: "wo:view" as const,
+    color: "from-cyan-500 to-blue-600",
+  },
+  {
     path: "/invoices",
     group: "Servis",
     label: "Faktur Penjualan",
@@ -1532,18 +1541,10 @@ export default function Layout() {
           <nav className="fixed inset-x-0 bottom-0 z-30 mx-auto flex max-w-md items-end justify-around rounded-t-3xl border border-white/10 bg-[#092542]/95 px-2 pb-[max(10px,env(safe-area-inset-bottom))] pt-2 text-white shadow-2xl backdrop-blur-xl lg:hidden">
             <MobileBottom
               icon={Home}
-              label="Beranda"
+              label="Dashboard"
               active={location.pathname === "/"}
               onClick={() => { void navigateWithEditorGuard("/"); }}
             />
-            {hasPermission("wo:view") && (
-              <MobileBottom
-                icon={Wrench}
-                label="Order Kerja"
-                active={location.pathname.startsWith("/workorders")}
-                onClick={() => { void navigateWithEditorGuard("/workorders/timeline"); }}
-              />
-            )}
             {canQuickCreate && (
               <button
                 type="button"
@@ -1556,14 +1557,6 @@ export default function Layout() {
                 </span>
                 Buat
               </button>
-            )}
-            {(hasPermission("invoice:view") || hasPermission("payment:view")) && (
-              <MobileBottom
-                icon={ReceiptText}
-                label="Kasir"
-                active={location.pathname.startsWith("/invoices") || location.pathname.startsWith("/customer-payments")}
-                onClick={() => { void navigateWithEditorGuard("/invoices"); }}
-              />
             )}
             <MobileBottom
               icon={LayoutGrid}

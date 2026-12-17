@@ -8,6 +8,7 @@ import { buildWorkOrderAttentionItems, countWorkOrderAttentionByKind } from '../
 import { buildDashboardMetrics, dashboardDays, getDashboardRange, getDashboardComparisonRange, isDashboardRangeValid, type DashboardPeriod, type DashboardComparison, type DashboardRange } from '../lib/dashboardMetrics';
 import type { BranchMonthlyTargets } from '../lib/branchPerformance';
 import TeamBoard from '../components/TeamBoard';
+import MobileShortcuts from '../components/MobileShortcuts';
 import TechnicianDashboard from '../components/TechnicianDashboard';
 import { isTechnicianRole } from '../lib/teamBoard';
 import { SummaryCard, ActionCard, SectionTitle, SalesChart, BranchTable, Unavailable, SalesChange, money, compact, shortDate, rangeLabel, panelClass } from '../components/DashboardPanels';
@@ -133,6 +134,7 @@ function ManagementDashboard() {
       <div className="flex items-center gap-3"><span className="text-right text-xs text-slate-500">Transaksi diperbarui<br /><span className="font-medium text-slate-700">{updatedLabel}</span></span>
         <button type="button" aria-label="Perbarui dashboard" disabled={refreshing} onClick={() => { void Promise.all([refreshData(), loadFinance()]); }} className="flex h-10 w-10 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-600 hover:border-blue-400 hover:text-blue-700 disabled:opacity-50"><RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} /></button></div>
     </header>
+    <MobileShortcuts />
     <section className={`${panelClass} p-4`} aria-label="Filter dashboard">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-wrap gap-1 rounded-lg bg-slate-100 p-1" role="group" aria-label="Periode dashboard">{periods.map(item => <button key={item.value} type="button" aria-pressed={period === item.value} onClick={() => updateFilters(item.value)} className={`min-h-9 rounded-md px-3 text-xs font-medium transition-colors sm:text-sm ${period === item.value ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-600 hover:bg-white/70'}`}>{item.label}</button>)}</div>
