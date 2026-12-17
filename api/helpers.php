@@ -1404,6 +1404,8 @@ function withApiMigrationLock(PDO $pdo, string $key, callable $callback): void {
 }
 
 function runVersionedApiBootstrap(PDO $pdo, string $version, callable $bootstrap): void {
+    // Dicatat sebelum cek marker, supaya endpoint schema-status tahu semua kunci yang diharapkan.
+    $GLOBALS['drac_api_bootstrap_keys'][$version] = true;
     ensureApiMigrationTable($pdo);
     $check = $pdo->prepare('SELECT COUNT(*) FROM app_schema_migrations WHERE migration_key=?');
     $check->execute([$version]);
@@ -1418,6 +1420,49 @@ function runVersionedApiBootstrap(PDO $pdo, string $version, callable $bootstrap
     };
     if($version==='api_support_20260903_historical_stock_opname_v1')withInventorySchemaMigrationLock($pdo,$apply);
     else withApiMigrationLock($pdo,'bootstrap:'.$version,$apply);
+}
+
+/**
+ * Ringkasan status migrasi: kunci bootstrap yang belum tercatat di app_schema_migrations
+ * dan kolom penting yang belum ada. Nama tabel/kolom hanya huruf, angka, dan garis bawah.
+ */
+function apiSchemaStatus(PDO $pdo, array $expectedKeys, array $columnChecks): array {
+    $expectedKeys = array_values(array_unique(array_map('strval', $expectedKeys)));
+    $rows = $pdo->query('SELECT migration_key, applied_at FROM app_schema_migrations')->fetchAll();
+    $applied = [];
+    $lastAppliedAt = null;
+    foreach ($rows as $row) {
+        $applied[(string)$row['migration_key']] = true;
+        $at = (string)($row['applied_at'] ?? '');
+        if ($at !== '' && ($lastAppliedAt === null || strcmp($at, $lastAppliedAt) > 0)) $lastAppliedAt = $at;
+    }
+    $pending = array_values(array_filter($expectedKeys, static fn(string $key): bool => !isset($applied[$key])));
+    $columns = [];
+    foreach ($columnChecks as [$table, $column]) {
+        $table = (string)$table;
+        $column = (string)$column;
+        $exists = false;
+        if (preg_match('/^[A-Za-z0-9_]+$/', $table) && preg_match('/^[A-Za-z0-9_]+$/', $column)) {
+            try {
+                $pdo->query('SELECT `'.$column.'` FROM `'.$table.'` LIMIT 0');
+                $exists = true;
+            } catch (Throwable $error) {
+                $exists = false;
+            }
+        }
+        $columns[] = ['table' => $table, 'column' => $column, 'exists' => $exists];
+    }
+    $missingColumns = array_filter($columns, static fn(array $item): bool => !$item['exists']);
+    return [
+        'ok' => $pending === [] && $missingColumns === [],
+        'migrations' => [
+            'expected' => count($expectedKeys),
+            'applied' => count($expectedKeys) - count($pending),
+            'pending' => $pending,
+            'lastAppliedAt' => $lastAppliedAt,
+        ],
+        'columns' => $columns,
+    ];
 }
 
 function getBearerToken(): string {

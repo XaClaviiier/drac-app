@@ -219,6 +219,9 @@ if ($requestUser && $resource === 'branch-targets') {
         }
     }
 }
+if ($requestUser && $resource === 'schema-status' && !authenticatedUserIsOwnerOrAdministrator($pdo, $requestUser)) {
+    respondError('Status migrasi hanya untuk Owner dan Administrator', 403);
+}
 if ($requestUser && $resource === 'transaction-backup' && empty($requestUser['is_owner'])) {
     respondError('Backup dan restore transaksi hanya dapat dilakukan Owner', 403);
 }
@@ -374,6 +377,9 @@ if ($requestUser && $resource === 'transaction-backup' && empty($requestUser['is
             break;
         case 'data-maintenance':
             require 'endpoints/data-maintenance.php';
+            break;
+        case 'schema-status':
+            require 'endpoints/schema-status.php';
             break;
         case 'transaction-backup':
             require 'endpoints/transaction-backup.php';
