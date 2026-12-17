@@ -745,21 +745,6 @@ test('daftar Pembayaran Pelanggan mengikuti kepadatan dan perataan Order Kerja',
   assert.doesNotMatch(page, /label="Tunai Belum Disetor"/);
 });
 
-test('dashboard HP menukar posisi Pembayaran dengan Terima Barang', () => {
-  const page = source('src/components/MobileDashboard.tsx');
-  assert.match(page, /\['Terima Barang','Penerimaan & Riwayat',PackagePlus,'\/receipts','from-green-400 to-emerald-600','receipt:view'\]/);
-  assert.match(page, /\['Pembayaran',Banknote,'\/customer-payments','payment:view'\]/);
-  assert.doesNotMatch(page, /\['Pembayaran','Terima & Riwayat Bayar',Banknote,'\/customer-payments'/);
-});
-
-test('dashboard HP tidak menampilkan kartu ringkasan transaksi', () => {
-  const page = source('src/components/MobileDashboard.tsx');
-  assert.doesNotMatch(page, /\[orderNew,'Order Baru'\]/);
-  assert.doesNotMatch(page, /Dalam Proses/);
-  assert.doesNotMatch(page, /Faktur Hari Ini/);
-  assert.match(page, /<section className="mt-5 grid grid-cols-3 gap-3">/);
-});
-
 test('pemilih cabang HP terlihat untuk akses multi cabang dan tidak tertutup halaman', () => {
   const layout = source('src/components/Layout.tsx');
   assert.match(layout, /const canSwitchBranches = canSelectAllBranches \|\| activeBranches\.length > 1/);
@@ -1132,7 +1117,6 @@ test('detail Faktur Penjualan mengikuti kanvas dokumen dan tab samping baku WO',
 test('lonceng, filter, dan kolom Perhatian memakai aturan tindak lanjut WO yang sama', () => {
   const rules = source('src/lib/workOrderAttention.ts');
   const layout = source('src/components/Layout.tsx');
-  const mobileDashboard = source('src/components/MobileDashboard.tsx');
   const workOrders = readWorkOrderSources();
   const help = source('src/data/helpArticles.ts');
 
@@ -1145,11 +1129,6 @@ test('lonceng, filter, dan kolom Perhatian memakai aturan tindak lanjut WO yang 
   assert.match(layout, /buildWorkOrderAttentionItems/);
   assert.match(layout, /aria-label=\{`Peringatan, \$\{warning\.total\} perlu tindakan`\}/);
   assert.match(layout, /navigateWithEditorGuard\('\/workorders\?attention=1'\)/);
-  assert.match(mobileDashboard, /buildWorkOrderAttentionItems/);
-  assert.match(mobileDashboard, /aria-label=\{`Peringatan, \$\{warning\.total\} perlu tindakan`\}/);
-  assert.match(mobileDashboard, /navigate\('\/workorders\?attention=1'\)/);
-  assert.match(mobileDashboard, /useWarningLamp\(attentionItems, ?today\)/);
-  assert.doesNotMatch(mobileDashboard, /right-2 top-2 h-2 w-2 rounded-full bg-red-500/);
   assert.match(workOrders, /Aktif — Register &amp; Dikerjakan/);
   assert.match(workOrders, /Nonaktif — Selesai &amp; Lost Sales/);
   assert.match(workOrders, /<option value="attention">Butuh Tindakan<\/option>/);
