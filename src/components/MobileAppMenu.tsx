@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Building2, ChevronDown, LogOut, Star, Wrench, X, type LucideIcon } from "lucide-react";
+import { Building2, ChevronDown, LogOut, Search, Settings, Star, Wrench, X, type LucideIcon } from "lucide-react";
 
 type MenuItem = { path: string; label: string; group: string; color: string; icon: LucideIcon };
 type MenuProps = {
@@ -39,6 +39,10 @@ export default function MobileAppMenu({ items, userKey, userName, branches, bran
   });
   const favoriteItems = saved.flatMap(path => items.find(item => item.path === path) || []);
   const [selected, setSelected] = useState(favorites);
+  const [query, setQuery] = useState("");
+  const searching = query.trim().length > 0;
+  const results = searching ? items.filter(item => item.label.toLowerCase().includes(query.trim().toLowerCase())) : [];
+  const settingsItem = items.find(item => item.path === "/settings");
   const availableGroups = groups.filter(group => items.some(item => item.group === group));
   const tabs = [favorites, all, ...availableGroups];
   const active = tabs.includes(selected) ? selected : favorites;
@@ -91,7 +95,15 @@ export default function MobileAppMenu({ items, userKey, userName, branches, bran
           </>}
         </div>
       </header>
-      <div ref={tabList} role="tablist" aria-label="Kategori menu" className="flex shrink-0 gap-1 overflow-x-auto border-b border-slate-200 bg-white px-3 [scrollbar-width:none]">
+      <div className="shrink-0 border-b border-slate-200 bg-white px-3 py-2">
+        <label className="relative block">
+          <span className="sr-only">Cari menu</span>
+          <Search size={17} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500"/>
+          <input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Cari menu…" enterKeyHint="search"
+            className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50 pl-10 pr-3 text-sm text-slate-900 placeholder:text-slate-500 focus:border-cyan-600 focus:outline-none focus:ring-2 focus:ring-cyan-600/20"/>
+        </label>
+      </div>
+      <div ref={tabList} role="tablist" aria-label="Kategori menu" className={`flex shrink-0 gap-1 overflow-x-auto border-b border-slate-200 bg-white px-3 [scrollbar-width:none] ${searching ? "hidden" : ""}`}>
         {tabs.map((tab,index) => <button key={tab} id={`mobile-menu-tab-${index}`} type="button" role="tab" aria-selected={active === tab}
           aria-controls="mobile-menu-panel" tabIndex={active === tab ? 0 : -1} onClick={() => selectTab(index)}
           onKeyDown={event => {
@@ -104,16 +116,25 @@ export default function MobileAppMenu({ items, userKey, userName, branches, bran
       </div>
       <div key={active} id="mobile-menu-panel" role="tabpanel" aria-labelledby={`mobile-menu-tab-${tabs.indexOf(active)}`}
         className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-4">
-        {active === favorites && favoriteItems.length > 0 && <ul className="mt-4 grid grid-cols-3 gap-2.5 sm:grid-cols-4">
+        {searching && <ul className="mt-3 divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white">
+          {results.map(item => <li key={item.path}>
+            <button type="button" onClick={() => onNavigate(item.path)} className="flex min-h-13 w-full items-center gap-3 px-3 py-2 text-left text-sm font-semibold active:bg-slate-100">
+              <span className={`grid size-8 shrink-0 place-items-center rounded-lg bg-gradient-to-br text-white ${item.color}`}><item.icon size={17}/></span>{item.label}
+              <span className="ml-auto text-xs font-normal text-slate-500">{item.group}</span>
+            </button>
+          </li>)}
+          {results.length === 0 && <li className="px-3 py-6 text-center text-sm text-slate-600">Tidak ada menu bernama “{query.trim()}”.</li>}
+        </ul>}
+        {!searching && active === favorites && favoriteItems.length > 0 && <ul className="mt-3 grid grid-cols-4 gap-2">
           {favoriteItems.map(item => <li key={item.path}>
             <button type="button" aria-current={currentPath === item.path ? "page" : undefined} onClick={() => onNavigate(item.path)}
-              className={`flex aspect-square min-h-24 w-full flex-col items-center justify-center gap-2 rounded-2xl border px-1.5 py-2 text-center shadow-sm active:scale-[.97] ${currentPath === item.path ? "border-cyan-500 bg-cyan-50" : "border-slate-200 bg-white"}`}>
-              <span className={`grid size-11 place-items-center rounded-lg bg-gradient-to-br text-white ${item.color}`}><item.icon size={22}/></span>
-              <span className="text-xs font-semibold leading-tight">{item.label}</span>
+              className={`flex h-[6.25rem] w-full flex-col items-center justify-start gap-1.5 rounded-xl border px-1 pt-3 text-center shadow-sm active:scale-[.97] ${currentPath === item.path ? "border-cyan-500 bg-cyan-50" : "border-slate-200 bg-white"}`}>
+              <span className={`grid size-10 place-items-center rounded-lg bg-gradient-to-br text-white ${item.color}`}><item.icon size={20}/></span>
+              <span className="text-[11px] font-semibold leading-tight">{item.label}</span>
             </button>
           </li>)}
         </ul>}
-        {sections.map(({group,entries}) => entries.length > 0 && <section key={group} className="mt-3">
+        {!searching && sections.map(({group,entries}) => entries.length > 0 && <section key={group} className="mt-3">
           {active === all && <h3 className="mb-1.5 pl-1 text-xs font-bold tracking-wide text-slate-600">{group}</h3>}
           <ul className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white">
             {entries.map(item => {
@@ -131,14 +152,15 @@ export default function MobileAppMenu({ items, userKey, userName, branches, bran
             })}
           </ul>
         </section>)}
-        {active === favorites && !favoriteItems.length && <div className="mx-auto mt-12 max-w-64 text-center">
+        {!searching && active === favorites && !favoriteItems.length && <div className="mx-auto mt-12 max-w-64 text-center">
           <Star size={26} className="mx-auto text-amber-500"/>
           <h3 className="mt-3 font-semibold">Belum ada menu favorit</h3>
           <p className="mt-1 text-sm text-slate-600">Ketuk bintang di samping menu yang sering dipakai.</p>
           <button type="button" onClick={() => selectTab(tabs.indexOf(all))} className="mt-3 min-h-11 rounded-lg px-4 font-semibold text-cyan-800">Lihat semua menu</button>
         </div>}
       </div>
-      <footer className="shrink-0 border-t border-slate-200 bg-white px-4 pb-[max(4px,env(safe-area-inset-bottom))]">
+      <footer className="flex shrink-0 items-center justify-between border-t border-slate-200 bg-white px-4 pb-[max(4px,env(safe-area-inset-bottom))]">
+        {settingsItem ? <button type="button" onClick={() => onNavigate(settingsItem.path)} className="flex min-h-11 items-center gap-2 px-2 text-sm font-semibold text-slate-700"><Settings size={16}/>Akun &amp; Pengaturan</button> : <span/>}
         <button type="button" onClick={onLogout} className="flex min-h-11 items-center gap-2 px-2 text-sm font-semibold text-red-700"><LogOut size={16}/>Keluar</button>
       </footer>
     </div>

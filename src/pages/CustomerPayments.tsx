@@ -323,6 +323,14 @@ export default function CustomerPayments() {
     setSearchParams({}, { replace: true });
   }, [searchParams, data.invoices, today, setSearchParams]);
 
+  // Aksi cepat "Buat baru" di bar bawah HP: /customer-payments?new=1 membuka form pembayaran kosong.
+  useEffect(() => {
+    if (searchParams.get("new") !== "1") return;
+    setSearchParams({}, { replace: true });
+    openForm();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams]);
+
   // Sama dengan matchesInventoryPeriod: Tanggal awal saja = satu hari. Batas akhir saja hanya
   // datang dari tautan lama dan tetap dipakai sebagai batas atas.
   const periodRange = useMemo(() => [dateFrom, dateTo || dateFrom], [dateFrom, dateTo]);

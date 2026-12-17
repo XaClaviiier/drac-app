@@ -889,6 +889,19 @@ export default function SalesInvoice() {
     setSearchParams({}, { replace: true });
   }, [searchParams, data.workOrders, setSearchParams]);
 
+  // Aksi cepat "Buat baru" di bar bawah HP: /invoices?new=1 membuka faktur kosong.
+  useEffect(() => {
+    if (searchParams.get('new') !== '1') return;
+    setSearchParams({}, { replace: true });
+    if (!hasPermission('invoice:create')) return;
+    if (currentBranchId === 'ALL') {
+      window.alert('Pilih satu cabang di bagian atas sebelum membuat faktur.');
+      return;
+    }
+    handleOpenModal();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams]);
+
   useEffect(() => {
     const requestedDate = searchParams.get('date');
     const requestedStatus = searchParams.get('status');

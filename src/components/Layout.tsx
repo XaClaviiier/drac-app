@@ -1,5 +1,6 @@
 import { NavLink, useOutlet, useLocation, useNavigate } from "react-router-dom";
 import MobileAppMenu from "./MobileAppMenu";
+import MobileQuickCreate, { quickCreateActions } from "./MobileQuickCreate";
 import { clearTransferWorkspaces } from '../lib/transferWorkspaceSession';
 import { ui, workspaceTabClass } from "./ui/interfaceStandards";
 import {
@@ -28,7 +29,8 @@ import {
   Warehouse,
   ArrowLeft,
   Home,
-  CirclePlus,
+  LayoutGrid,
+  Plus,
   ChevronRight,
   BookOpen,
   Landmark,
@@ -629,6 +631,7 @@ export default function Layout() {
   const [notificationMenuOpen, setNotificationMenuOpen] = useState(false);
   const [branchMenuOpen, setBranchMenuOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [mobileCreateOpen, setMobileCreateOpen] = useState(false);
   const [desktopMenuOpen, setDesktopMenuOpen] = useState<string | null>(null);
   const [processMenuOpen, setProcessMenuOpen] = useState(false);
   const [systemProcesses, setSystemProcesses] = useState<SystemProcess[]>(() =>
@@ -773,6 +776,7 @@ export default function Layout() {
       (item.path !== "/suppliers" || canUseSupplier),
   );
   // Supplier dikelola dari desktop saja; jangan tampilkan pada menu HP.
+  const canQuickCreate = quickCreateActions.some((action) => hasPermission(action.perm));
   const mobileVisibleNavItems = visibleNavItems.filter(
     (item) => item.path !== "/suppliers",
   );
@@ -1121,15 +1125,16 @@ export default function Layout() {
             </div>
           </div>
           <div className="flex min-w-0 items-center gap-2 sm:gap-4 lg:hidden">
-            {location.pathname !== "/" && <button type="button" aria-label="Buka menu aplikasi" onClick={() => setMobileMenuOpen(true)}
-              className="grid size-11 shrink-0 place-items-center rounded-lg text-white hover:bg-white/10"><Menu size={20}/></button>}
-            <button
-              onClick={() => { if (location.pathname === "/") setMobileMenuOpen(true); else void navigateWithEditorGuard("/"); }}
-              className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-blue-600 to-indigo-700 text-white shadow-md active:scale-95 lg:hidden"
-              aria-label={location.pathname === "/" ? "Buka menu aplikasi" : "Kembali ke Beranda"}
-            >
-              {location.pathname === "/" ? <Menu className="h-5 w-5" /> : <ArrowLeft className="h-5 w-5" />}
-            </button>
+            {location.pathname !== "/" && (
+              <button
+                type="button"
+                onClick={() => { void navigateWithEditorGuard("/"); }}
+                className="grid size-11 flex-shrink-0 place-items-center rounded-xl text-white active:bg-white/10 lg:hidden"
+                aria-label="Kembali ke Beranda"
+              >
+                <ArrowLeft className="h-5 w-5" />
+              </button>
+            )}
             <div className="min-w-0">
               <h2 className="truncate text-base font-semibold text-white sm:text-xl">
                 {getPageTitle()}
@@ -1531,37 +1536,54 @@ export default function Layout() {
               active={location.pathname === "/"}
               onClick={() => { void navigateWithEditorGuard("/"); }}
             />
-            <MobileBottom
-              icon={Activity}
-              label="Timeline"
-              active={location.pathname === "/workorders/timeline"}
-              onClick={() => { void navigateWithEditorGuard("/workorders/timeline"); }}
-            />
-            <MobileBottom
-              icon={CirclePlus}
-              label="Tambah"
-              active={false}
-              onClick={() => {
-                void navigateWithEditorGuard(currentBranchId === "ALL" ? "/" : "/workorders");
-              }}
-            />
-            {hasPermission("ai:view") && (
+            {hasPermission("wo:view") && (
               <MobileBottom
-                icon={Bot}
-                label="Asisten AI"
-                active={location.pathname === "/ai"}
-                onClick={() => { void navigateWithEditorGuard("/ai"); }}
+                icon={Wrench}
+                label="Order Kerja"
+                active={location.pathname.startsWith("/workorders")}
+                onClick={() => { void navigateWithEditorGuard("/workorders/timeline"); }}
+              />
+            )}
+            {canQuickCreate && (
+              <button
+                type="button"
+                onClick={() => setMobileCreateOpen(true)}
+                aria-label="Buat baru"
+                className="flex w-16 flex-col items-center gap-1 text-[11px] font-medium text-sky-300"
+              >
+                <span className="-mt-6 grid size-14 place-items-center rounded-full bg-sky-500 text-white shadow-lg shadow-sky-900/40 ring-4 ring-[#092542] active:scale-95">
+                  <Plus className="h-7 w-7" />
+                </span>
+                Buat
+              </button>
+            )}
+            {(hasPermission("invoice:view") || hasPermission("payment:view")) && (
+              <MobileBottom
+                icon={ReceiptText}
+                label="Kasir"
+                active={location.pathname.startsWith("/invoices") || location.pathname.startsWith("/customer-payments")}
+                onClick={() => { void navigateWithEditorGuard("/invoices"); }}
               />
             )}
             <MobileBottom
-              icon={Settings}
-              label="Akun"
-              active={location.pathname === "/settings"}
-              onClick={() => { void navigateWithEditorGuard("/settings"); }}
+              icon={LayoutGrid}
+              label="Menu"
+              active={mobileMenuOpen}
+              onClick={() => setMobileMenuOpen(true)}
             />
           </nav>
         )}
       </div>
+
+      {mobileCreateOpen && (
+        <MobileQuickCreate
+          hasPermission={hasPermission}
+          needsBranch={currentBranchId === "ALL"}
+          onPickBranch={() => { setMobileCreateOpen(false); setBranchMenuOpen(true); }}
+          onNavigate={path => { setMobileCreateOpen(false); void navigateWithEditorGuard(path); }}
+          onClose={() => setMobileCreateOpen(false)}
+        />
+      )}
 
       {mobileMenuOpen && (
         <MobileAppMenu
@@ -1596,8 +1618,10 @@ function MobileBottom({
 }) {
   return (
     <button
+      type="button"
       onClick={onClick}
-      className={`flex w-16 flex-col items-center gap-1 py-1 text-[10px] ${active ? "text-sky-400" : "text-slate-400"}`}
+      aria-current={active ? "page" : undefined}
+      className={`flex min-h-12 w-16 flex-col items-center justify-center gap-1 py-1 text-[11px] font-medium ${active ? "text-sky-400" : "text-slate-300"}`}
     >
       <Icon className="h-5 w-5" />
       {label}
