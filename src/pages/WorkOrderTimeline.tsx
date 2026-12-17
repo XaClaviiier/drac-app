@@ -36,8 +36,6 @@ const STAGES: Record<TimelineStageKey, {
 const AXIS_START_MINUTE = 8 * 60;
 const DEFAULT_AXIS_END_MINUTE = 17 * 60 + 30;
 const HALF_HOUR = 30;
-const MOBILE_IDENTITY_WIDTH = 192;
-const MOBILE_FINANCIAL_WIDTH = 76;
 
 function parseDateTime(value: string | undefined, fallbackDate: string, fallbackTime = '08:00') {
   const fallback = new Date(`${fallbackDate}T${fallbackTime}:00`);
@@ -158,12 +156,9 @@ export default function WorkOrderTimeline() {
   const scrollMobileToNow = (behavior: ScrollBehavior = 'smooth') => {
     const scroller = mobileTimelineRef.current;
     if (!scroller) return;
-    const mobileIdentityWidth = MOBILE_IDENTITY_WIDTH;
-    const mobileFinancialWidth = MOBILE_FINANCIAL_WIDTH;
-    const availableTimelineWidth = Math.max(80, scroller.clientWidth - mobileIdentityWidth - mobileFinancialWidth);
     const currentPosition = Math.max(0, Math.min(100, ((minuteOfDay(new Date()) - axisStartMinute) / axisSpan) * 100));
-    const absoluteNow = mobileIdentityWidth + (currentPosition / 100) * mobileTimelineWidth;
-    const target = absoluteNow - mobileIdentityWidth - availableTimelineWidth / 2;
+    const absoluteNow = (currentPosition / 100) * mobileTimelineWidth;
+    const target = absoluteNow - scroller.clientWidth / 2;
     scroller.scrollTo({ left: Math.max(0, target), behavior });
   };
 
@@ -332,25 +327,19 @@ export default function WorkOrderTimeline() {
     </span>;
   });
 
-  const renderFocusBoard = (mobile: boolean) => {
-    const identityWidth = mobile ? MOBILE_IDENTITY_WIDTH : 260;
-    const indicatorWidth = mobile ? MOBILE_FINANCIAL_WIDTH : 168;
-    const boardTimelineWidth = mobile ? mobileTimelineWidth : timelineWidth;
-    const gridColumns = mobile
-      ? `${identityWidth}px ${boardTimelineWidth}px ${indicatorWidth}px`
-      : `${identityWidth}px ${indicatorWidth}px ${boardTimelineWidth}px`;
-    const stickyIdentity = mobile ? 'sticky left-0 z-30 border-r border-slate-200' : '';
-    const stickyIndicator = mobile ? 'sticky right-0 z-30 border-l border-slate-200' : '';
-    return <div ref={mobile ? mobileTimelineRef : undefined} className="overflow-x-auto overscroll-x-contain">
-      <div style={{ minWidth: `${identityWidth + boardTimelineWidth + indicatorWidth}px` }}>
+  const renderFocusBoard = () => {
+    const identityWidth = 260;
+    const indicatorWidth = 168;
+    const gridColumns = `${identityWidth}px ${indicatorWidth}px ${timelineWidth}px`;
+    return <div className="overflow-x-auto overscroll-x-contain">
+      <div style={{ minWidth: `${identityWidth + timelineWidth + indicatorWidth}px` }}>
         <div className="grid border-b bg-slate-50 text-[10px] font-bold uppercase tracking-wide text-slate-500" style={{ gridTemplateColumns: gridColumns }}>
-          <div className={`flex items-end bg-slate-50 px-3 py-2.5 ${stickyIdentity}`}>{mobile ? 'Kendaraan' : 'Kendaraan / Customer'}</div>
-          {!mobile && <div className={`flex items-end justify-end bg-slate-50 px-2 py-2.5 text-right ${stickyIndicator}`}>Total · Invoice</div>}
+          <div className="flex items-end bg-slate-50 px-3 py-2.5">Kendaraan / Customer</div>
+          <div className="flex items-end justify-end bg-slate-50 px-2 py-2.5 text-right">Total · Invoice</div>
           <div className="relative h-11 border-x border-slate-200">
             {axisLabels.map(minute => <span key={minute} className="absolute bottom-0 top-0 border-l border-slate-200" style={{ left: `${((minute - axisStartMinute) / axisSpan) * 100}%` }}><i className="absolute left-1 top-2 whitespace-nowrap not-italic">{String(Math.floor(minute / 60)).padStart(2, '0')}:{String(minute % 60).padStart(2, '0')}</i></span>)}
             {showNowLine && <span className="absolute bottom-0 top-0 z-20 w-px bg-red-500" style={{ left: `${nowPosition}%` }}><i className="absolute bottom-1 -translate-x-1/2 whitespace-nowrap rounded bg-red-50 px-1 text-[9px] font-bold not-italic text-red-600">Sekarang {formatClock(clock)}</i></span>}
           </div>
-          {mobile && <div className={`flex items-end justify-center bg-slate-50 px-1 py-2.5 ${stickyIndicator}`}>Total</div>}
         </div>
         {visibleRows.map(row => {
           const { wo, segments, stage } = row;
@@ -360,19 +349,17 @@ export default function WorkOrderTimeline() {
           const activeSegment = [...segments].reverse().find(segment => segment.active);
           const warning = activeSegment && currentConfig?.warningMinutes && activeSegment.duration > currentConfig.warningMinutes * 60000;
           const attention = attentionByWorkOrder.get(wo.id);
-          const stickyBackground = isSelected ? 'bg-blue-50' : 'bg-white group-hover:bg-slate-50';
           return <button key={wo.id} type="button" onClick={() => setSelectedId(wo.id)} className={`group grid w-full border-b text-left last:border-b-0 ${isSelected ? 'bg-blue-50/70 shadow-[inset_3px_0_0_#2563eb]' : 'hover:bg-slate-50/80'}`} style={{ gridTemplateColumns: gridColumns }}>
-            <div className={`min-w-0 px-3 py-2.5 ${stickyIdentity} ${stickyBackground}`} title={`${wo.plateNumber}${wo.customerName ? ` - ${wo.customerName}` : ''} · ${wo.woNumber} · ${wo.vehicleInfo} · Teknisi: ${wo.technicianName || '-'}`}>
-              <div className="flex items-center gap-1"><b className={`min-w-0 flex-1 text-gray-950 ${mobile ? 'break-words text-xs' : 'truncate text-sm'}`}>{wo.plateNumber}{wo.customerName ? ` - ${wo.customerName}` : ''}</b><span className={`inline-flex flex-none rounded border px-1 py-0.5 text-[7px] font-bold uppercase ${isDone ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : currentConfig?.soft + ' ' + currentConfig?.text}`}>{isDone ? 'Selesai' : currentConfig?.short}</span>{attention ? <span title={`${attention.label}: ${attention.description}`} className={`inline-flex flex-none items-center gap-0.5 text-[9px] font-bold ${attention.severity === 'critical' ? 'text-red-700' : 'text-amber-700'}`}><CircleAlert className="h-3 w-3"/>{mobile ? '' : 'Periksa'}</span> : warning && <span title="Durasi tahap aktif melewati batas perhatian" className="inline-flex flex-none items-center gap-0.5 text-[9px] font-bold text-amber-700"><CircleAlert className="h-3 w-3"/>{mobile ? '' : durationLabel(activeSegment.duration)}</span>}</div>
-              <p className={`truncate text-gray-500 ${mobile ? 'text-[9px]' : 'text-[11px]'}`}>{wo.vehicleInfo || '-'}</p>
+            <div className="min-w-0 px-3 py-2.5" title={`${wo.plateNumber}${wo.customerName ? ` - ${wo.customerName}` : ''} · ${wo.woNumber} · ${wo.vehicleInfo} · Teknisi: ${wo.technicianName || '-'}`}>
+              <div className="flex items-center gap-1"><b className="min-w-0 flex-1 truncate text-sm text-gray-950">{wo.plateNumber}{wo.customerName ? ` - ${wo.customerName}` : ''}</b><span className={`inline-flex flex-none rounded border px-1 py-0.5 text-[7px] font-bold uppercase ${isDone ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : currentConfig?.soft + ' ' + currentConfig?.text}`}>{isDone ? 'Selesai' : currentConfig?.short}</span>{attention ? <span title={`${attention.label}: ${attention.description}`} className={`inline-flex flex-none items-center gap-0.5 text-[9px] font-bold ${attention.severity === 'critical' ? 'text-red-700' : 'text-amber-700'}`}><CircleAlert className="h-3 w-3"/>Periksa</span> : warning && <span title="Durasi tahap aktif melewati batas perhatian" className="inline-flex flex-none items-center gap-0.5 text-[9px] font-bold text-amber-700"><CircleAlert className="h-3 w-3"/>{durationLabel(activeSegment.duration)}</span>}</div>
+              <p className="truncate text-[11px] text-gray-500">{wo.vehicleInfo || '-'}</p>
               {renderOriginalReceiptNumber(row.invoice)}{renderDuration(row)}
             </div>
-            {!mobile && <div className={`bg-white group-hover:bg-slate-50 ${stickyIndicator} ${isSelected ? '!bg-blue-50' : ''}`}>{renderFinancialSummary(row, mobile)}</div>}
+            <div className={`bg-white group-hover:bg-slate-50 ${isSelected ? '!bg-blue-50' : ''}`}>{renderFinancialSummary(row, false)}</div>
             <div className="relative my-2 min-h-[48px] overflow-hidden border-x border-slate-100 bg-[linear-gradient(to_right,rgba(226,232,240,.75)_1px,transparent_1px)]" style={{ backgroundSize: `${(HALF_HOUR / axisSpan) * 100}% 100%` }}>
-              {renderSegments(segments, mobile ? 2.8 : 4.2)}
+              {renderSegments(segments, 4.2)}
               <>{showNowLine && <span className="absolute bottom-0 top-0 z-20 w-px bg-red-500" style={{ left: `${nowPosition}%` }}/>}</>
             </div>
-            {mobile && <div className={`bg-white group-hover:bg-slate-50 ${stickyIndicator} ${isSelected ? '!bg-blue-50' : ''}`}>{renderFinancialSummary(row, mobile)}</div>}
             <div className={`sticky left-0 z-20 flex min-w-0 items-start justify-start gap-1 overflow-x-auto border-t border-slate-100 px-3 py-1.5 text-left text-gray-500 ${isSelected ? 'bg-blue-50/70' : 'bg-white group-hover:bg-slate-50'}`} style={{ gridColumn: '1 / -1', width: 'min(100%, calc(100vw - 24px))', maxWidth: 'calc(100vw - 24px)' }} title={`Item pekerjaan: ${workItemSummary(wo)}`}><Wrench className="mt-0.5 h-3 w-3 flex-none text-gray-400" aria-label="Item pekerjaan" /><span className="block w-max whitespace-nowrap text-left text-[10px] leading-4">{workItemSummary(wo)}</span></div>
           </button>;
         })}
@@ -380,6 +367,43 @@ export default function WorkOrderTimeline() {
       </div>
     </div>;
   };
+
+  // HP: satu kartu per WO. Identitas dan total menempel di kiri selebar layar,
+  // sedangkan jalur waktu di bawahnya bergulir bersama dan hanya memakai satu scroller.
+  const renderMobileFocusBoard = () => <div ref={mobileTimelineRef} className="overflow-x-auto overscroll-x-contain">
+    <div style={{ minWidth: `${mobileTimelineWidth}px` }}>
+      <div className="relative h-9 border-b bg-slate-50 text-[10px] font-bold text-slate-500">
+        {axisLabels.map(minute => <span key={minute} className="absolute bottom-0 top-0 border-l border-slate-200" style={{ left: `${((minute - axisStartMinute) / axisSpan) * 100}%` }}><i className="absolute left-1 top-2.5 whitespace-nowrap not-italic">{String(Math.floor(minute / 60)).padStart(2, '0')}:{String(minute % 60).padStart(2, '0')}</i></span>)}
+        {showNowLine && <span className="absolute bottom-0 top-0 z-20 w-px bg-red-500" style={{ left: `${nowPosition}%` }}><i className="absolute bottom-0.5 left-1 whitespace-nowrap rounded bg-red-50 px-1 text-[9px] font-bold not-italic text-red-600">Sekarang {formatClock(clock)}</i></span>}
+      </div>
+      {visibleRows.map(row => {
+        const { wo, segments, stage } = row;
+        const isSelected = selectedId === wo.id;
+        const isDone = stage === 'done';
+        const currentConfig = isDone ? null : STAGES[stage as TimelineStageKey];
+        const activeSegment = [...segments].reverse().find(segment => segment.active);
+        const warning = activeSegment && currentConfig?.warningMinutes && activeSegment.duration > currentConfig.warningMinutes * 60000;
+        const attention = attentionByWorkOrder.get(wo.id);
+        const stickyBackground = isSelected ? 'bg-blue-50' : 'bg-white';
+        return <button key={wo.id} type="button" onClick={() => setSelectedId(wo.id)} className={`block w-full border-b text-left last:border-b-0 ${isSelected ? 'bg-blue-50/70 shadow-[inset_3px_0_0_#2563eb]' : 'bg-white'}`}>
+          <div className={`sticky left-0 z-20 flex items-start gap-2 px-3 pb-1 pt-2.5 ${stickyBackground}`} style={{ width: 'min(100%, calc(100vw - 24px))' }}>
+            <div className="min-w-0 flex-1" title={`${wo.plateNumber}${wo.customerName ? ` - ${wo.customerName}` : ''} · ${wo.woNumber} · ${wo.vehicleInfo} · Teknisi: ${wo.technicianName || '-'}`}>
+              <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5"><b className="min-w-0 break-words text-sm text-gray-950">{wo.plateNumber}{wo.customerName ? ` - ${wo.customerName}` : ''}</b><span className={`inline-flex flex-none rounded border px-1 py-0.5 text-[8px] font-bold uppercase ${isDone ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : currentConfig?.soft + ' ' + currentConfig?.text}`}>{isDone ? 'Selesai' : currentConfig?.short}</span>{attention ? <span title={`${attention.label}: ${attention.description}`} className={`inline-flex flex-none items-center gap-0.5 text-[10px] font-bold ${attention.severity === 'critical' ? 'text-red-700' : 'text-amber-700'}`}><CircleAlert className="h-3 w-3"/>Periksa</span> : warning && <span title="Durasi tahap aktif melewati batas perhatian" className="inline-flex flex-none items-center gap-0.5 text-[10px] font-bold text-amber-700"><CircleAlert className="h-3 w-3"/>{durationLabel(activeSegment.duration)}</span>}</div>
+              <p className="truncate text-[11px] text-gray-500">{wo.vehicleInfo || '-'}</p>
+              {renderOriginalReceiptNumber(row.invoice)}{renderDuration(row)}
+            </div>
+            <div className="w-[104px] flex-none">{renderFinancialSummary(row, true)}</div>
+          </div>
+          <div className="relative mb-1 h-12 border-y border-slate-100 bg-[linear-gradient(to_right,rgba(226,232,240,.75)_1px,transparent_1px)]" style={{ backgroundSize: `${(HALF_HOUR / axisSpan) * 100}% 100%` }}>
+            {renderSegments(segments, 2.8)}
+            <>{showNowLine && <span className="absolute bottom-0 top-0 z-20 w-px bg-red-500" style={{ left: `${nowPosition}%` }}/>}</>
+          </div>
+          <div className={`sticky left-0 z-20 flex items-start gap-1 px-3 pb-2 pt-1 text-gray-600 ${stickyBackground}`} style={{ width: 'min(100%, calc(100vw - 24px))' }} title={`Item pekerjaan: ${workItemSummary(wo)}`}><Wrench className="mt-0.5 h-3 w-3 flex-none text-gray-400" aria-label="Item pekerjaan" /><span className="line-clamp-2 min-w-0 text-[11px] leading-4">{workItemSummary(wo)}</span></div>
+        </button>;
+      })}
+      {!visibleRows.length && <div className="sticky left-0 p-10 text-center text-sm text-gray-400" style={{ width: 'min(100%, calc(100vw - 24px))' }}>Tidak ada WO pada {selectedDateLabel(date)}{stageFilter ? ' untuk status yang dipilih' : ''}.</div>}
+    </div>
+  </div>;
 
   const renderMobileFullDay = () => <div className="divide-y divide-slate-100">
     {visibleRows.map(row => {
@@ -500,7 +524,7 @@ export default function WorkOrderTimeline() {
 
       <section className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
         <div className="flex flex-wrap items-center gap-2 border-b bg-gray-50/80 px-3 py-2">
-          <label className={`inline-flex h-9 min-w-0 flex-1 items-center gap-2 rounded-lg border px-2.5 text-xs font-semibold md:h-8 md:min-w-[190px] md:flex-none ${stageFilter ? 'border-blue-300 bg-blue-50 text-blue-800' : 'border-gray-200 bg-white text-gray-600'}`}>
+          <label className={`inline-flex h-10 min-w-0 flex-1 basis-[calc(100%-3rem)] items-center gap-2 rounded-lg border px-2.5 text-xs font-semibold md:h-8 md:min-w-[190px] md:flex-none md:basis-auto ${stageFilter ? 'border-blue-300 bg-blue-50 text-blue-800' : 'border-gray-200 bg-white text-gray-600'}`}>
             <span className={`h-2 w-2 rounded-full ${stageFilter ? 'bg-blue-600' : 'bg-gray-300'}`}/>
             <select value={stageFilter || ''} onChange={event => { setStageFilter((event.target.value || null) as BoardStageKey | null); setSelectedId(''); }} className="min-w-0 flex-1 bg-transparent text-xs font-semibold outline-none">
               <option value="">Semua status ({rows.length})</option>
@@ -508,17 +532,17 @@ export default function WorkOrderTimeline() {
               <option value="done">Selesai ({counts.done || 0})</option>
             </select>
           </label>
-          <ActiveFilterResetButton active={Boolean(stageFilter)} onReset={() => { setStageFilter(null); setSelectedId(''); }} className="h-9 w-9 md:h-8 md:w-8"/>
-          <div role="group" aria-label="Tampilan hari" className="inline-flex overflow-hidden rounded-lg border border-gray-200 bg-white md:hidden">
-            <button type="button" onClick={showCurrentTime} aria-pressed={mobileView === 'focus'} className={`inline-flex h-9 items-center gap-1 px-3 text-xs font-bold ${mobileView === 'focus' ? 'bg-blue-600 text-white' : 'text-gray-600'}`}><Clock3 className="h-3.5 w-3.5"/>Sekarang</button>
-            <button type="button" onClick={() => setMobileView('full')} aria-pressed={mobileView === 'full'} className={`inline-flex h-9 items-center gap-1 border-l border-gray-200 px-3 text-xs font-bold ${mobileView === 'full' ? 'bg-blue-600 text-white' : 'text-gray-600'}`}><Activity className="h-3.5 w-3.5"/>Hari Penuh</button>
+          <ActiveFilterResetButton active={Boolean(stageFilter)} onReset={() => { setStageFilter(null); setSelectedId(''); }} className="h-10 w-10 md:h-8 md:w-8"/>
+          <div role="group" aria-label="Tampilan hari" className="flex w-full overflow-hidden rounded-lg border border-gray-200 bg-white md:hidden">
+            <button type="button" onClick={showCurrentTime} aria-pressed={mobileView === 'focus'} className={`inline-flex h-10 flex-1 items-center justify-center gap-1 px-3 text-xs font-bold ${mobileView === 'focus' ? 'bg-blue-600 text-white' : 'text-gray-600'}`}><Clock3 className="h-3.5 w-3.5"/>Sekarang</button>
+            <button type="button" onClick={() => setMobileView('full')} aria-pressed={mobileView === 'full'} className={`inline-flex h-10 flex-1 items-center justify-center gap-1 border-l border-gray-200 px-3 text-xs font-bold ${mobileView === 'full' ? 'bg-blue-600 text-white' : 'text-gray-600'}`}><Activity className="h-3.5 w-3.5"/>Hari Penuh</button>
           </div>
           <div className="ml-auto hidden flex-wrap gap-x-3 gap-y-1 text-[10px] text-gray-500 md:flex">
             {(Object.keys(STAGES) as TimelineStageKey[]).map(key => <span key={key} className={`inline-flex items-center gap-1 ${key === 'lost' ? 'text-red-600' : ''}`}><i className={`h-2 w-2 rounded-sm ${STAGES[key].bar}`}/>{STAGES[key].label}</span>)}
           </div>
         </div>
-        <div className="md:hidden">{mobileView === 'full' ? renderMobileFullDay() : renderFocusBoard(true)}</div>
-        <div className="hidden md:block">{renderFocusBoard(false)}</div>
+        <div className="md:hidden">{mobileView === 'full' ? renderMobileFullDay() : renderMobileFocusBoard()}</div>
+        <div className="hidden md:block">{renderFocusBoard()}</div>
       </section>
 
       <footer className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-gray-400">
