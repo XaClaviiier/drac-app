@@ -3,6 +3,7 @@ require_once __DIR__ . '/../customer-document-identity.php';
 require_once __DIR__.'/../auto-close-diagnosis.php';
 require_once __DIR__ . '/../item-branch-minimum.php';
 require_once __DIR__ . '/../item-substitutes.php';
+require_once __DIR__ . '/../item-images.php';
 require_once __DIR__ . '/../item-category-order.php';
 ensureItemMinimumStockSchema($pdo);
 ensureItemBranchMinimumSchema($pdo);
@@ -38,6 +39,7 @@ foreach ([
     ['items','oem_part_number','VARCHAR(100) NULL AFTER barcode'],
     ['items','alternate_part_numbers','VARCHAR(500) NULL AFTER oem_part_number'],
     ['items','technical_notes','TEXT NULL AFTER alternate_part_numbers'],
+    ['items','image_path','VARCHAR(40) NULL AFTER technical_notes'],
 ] as [$table,$column,$definition]) ensureTableColumn($pdo,$table,$column,$definition);
 $pdo->exec("CREATE TABLE IF NOT EXISTS item_product_types(id VARCHAR(64) NOT NULL PRIMARY KEY,code VARCHAR(20) NOT NULL UNIQUE,name VARCHAR(100) NOT NULL UNIQUE,category_id VARCHAR(64) NULL,is_active TINYINT(1) NOT NULL DEFAULT 1,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 $inventoryColumns = [
@@ -358,6 +360,7 @@ try {
         $r['oemPartNumber']=$r['oem_part_number']??'';
         $r['alternatePartNumbers']=$r['alternate_part_numbers']??'';
         $r['technicalNotes']=$r['technical_notes']??'';
+        $r['imageUrl']=itemImageUrl($r['image_path']??null);
         $r['verificationStatus'] = $r['verification_status'] ?? 'Verified';
         $r['createdBy'] = $r['created_by'] ?? null;
         $r['verifiedBy'] = $r['verified_by'] ?? null;

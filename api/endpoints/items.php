@@ -1,7 +1,9 @@
 <?php
 require_once __DIR__ . '/../item-branch-minimum.php';
 require_once __DIR__ . '/../item-substitutes.php';
+require_once __DIR__ . '/../item-images.php';
 ensureItemMinimumStockSchema($pdo);
+ensureItemImageSchema($pdo);
 ensureItemBranchMinimumSchema($pdo);
 ensureItemSubstituteSchema($pdo);
 function safeItemSchemaExec(PDO $pdo, string $sql, string $label): void {
@@ -381,6 +383,20 @@ switch ($method) {
     case 'PUT':
         if (!$id) respondError('ID required');
         $d = getInput();
+        if ($action === 'image') {
+            // Foto barang: izin item:edit sudah diperiksa router. Isi kosong = hapus foto.
+            try {
+                $url = saveItemImage($pdo, (string)$id, isset($d['image']) ? (string)$d['image'] : null);
+            } catch (InvalidArgumentException $e) {
+                respondError($e->getMessage(), 422);
+            } catch (DomainException $e) {
+                respondError($e->getMessage(), 404);
+            } catch (Throwable $e) {
+                error_log('item image failed: ' . $e->getMessage());
+                respondError('Foto barang gagal disimpan', 500);
+            }
+            respondSuccess(['imageUrl' => $url], 'Foto barang disimpan');
+        }
         assertItemTextLength($d['oemPartNumber'] ?? '', 100, 'Nomor OEM');
         assertItemTextLength($d['alternatePartNumbers'] ?? '', 500, 'Nomor part alternatif');
         $actor = $requestUser ?? requireAuthenticatedUser($pdo);
@@ -632,8 +648,10 @@ switch ($method) {
             $pdo->prepare("DELETE FROM item_vehicle_compatibilities WHERE item_id=?")->execute([$id]);
             $pdo->prepare("DELETE FROM item_vehicle_brands WHERE item_id=?")->execute([$id]);
             deleteItemSubstitutes($pdo,(string)$id);
+            $imageRow=$pdo->prepare("SELECT image_path FROM items WHERE id=?");$imageRow->execute([$id]);$oldImage=$imageRow->fetchColumn();
             $pdo->prepare("DELETE FROM items WHERE id=?")->execute([$id]);
             $pdo->commit();
+            deleteItemImageFile($oldImage?:null);
         } catch (DomainException $e) {
             if ($pdo->inTransaction()) $pdo->rollBack();
             respondError($e->getMessage(),transactionExceptionStatus($e,422));

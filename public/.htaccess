@@ -56,7 +56,7 @@
   Header set X-XSS-Protection "1; mode=block"
   Header always set Strict-Transport-Security "max-age=15552000; includeSubDomains"
   Header set Referrer-Policy "strict-origin-when-cross-origin"
-  Header set Permissions-Policy "camera=(), microphone=(), geolocation=(self)"
+  Header set Permissions-Policy "camera=(self), microphone=(), geolocation=(self)"
 </IfModule>
 
 # ==========================================
