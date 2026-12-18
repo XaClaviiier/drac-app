@@ -1,13 +1,13 @@
 import { Link } from "react-router-dom";
-import { Activity, Banknote, FileText, Wrench, type LucideIcon } from "lucide-react";
+import { Bot, FileText, PackagePlus, Wrench, type LucideIcon } from "lucide-react";
 import { useApp } from "../context/AppContext";
 import type { Permission } from "../types";
 
 const shortcuts: Array<{ label: string; path: string; perm: Permission; icon: LucideIcon; tone: string }> = [
-  { label: "Timeline WO", path: "/workorders/timeline", perm: "wo:view", icon: Activity, tone: "bg-cyan-100 text-cyan-800" },
   { label: "Order Kerja", path: "/workorders", perm: "wo:view", icon: Wrench, tone: "bg-orange-100 text-orange-800" },
+  { label: "Terima Barang", path: "/receipts", perm: "receipt:view", icon: PackagePlus, tone: "bg-rose-100 text-rose-700" },
   { label: "Faktur", path: "/invoices", perm: "invoice:view", icon: FileText, tone: "bg-emerald-100 text-emerald-800" },
-  { label: "Pembayaran", path: "/customer-payments", perm: "payment:view", icon: Banknote, tone: "bg-sky-100 text-sky-800" },
+  { label: "Asisten AI", path: "/ai", perm: "ai:view", icon: Bot, tone: "bg-cyan-100 text-cyan-800" },
 ];
 
 /** Pintasan harian di Dashboard HP; bar bawah hanya Dashboard, Buat, dan Menu. */
