@@ -17,6 +17,8 @@ type Payment = { id: string; date: string; amount: number; paymentMethod: string
 type Account = { id: string; name: string; accountType: string; branchId?: string; balance: number; isActive: boolean };
 type Deposit = { branchId: string; unsubmitted: number };
 type Finance = { payments: Payment[] | null; accounts: Account[] | null; deposits: Deposit[] | null; targets: BranchMonthlyTargets | null; errors: string[] };
+// Sementara disembunyikan: kartu Target tercapai dan Saldo kas. Ubah ke true setelah diperbaiki.
+const SHOW_TARGET_AND_CASH = false;
 const emptyFinance: Finance = { payments: null, accounts: null, deposits: null, targets: null, errors: [] };
 const periods: Array<{ value: DashboardPeriod; label: string }> = [
   { value: 'today', label: 'Hari ini' }, { value: 'yesterday', label: 'Kemarin' }, { value: 'last7', label: '7 hari' },
@@ -156,13 +158,13 @@ function ManagementDashboard() {
       <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-slate-500 sm:mt-3"><span className="inline-flex items-center gap-1.5 font-medium text-slate-700"><CalendarDays className="h-3.5 w-3.5" />{rangeLabel(range)} <span className="font-normal text-slate-400">· {dashboardDays(range)} hari</span></span>{comparisonRange && <span className="hidden sm:inline">Pembanding: {rangeLabel(comparisonRange)} · {dashboardDays(comparisonRange)} hari</span>}</div>
     </section>
     {(dataLoadError || finance.errors.length > 0) && <div role="alert" className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"><Info className="mt-0.5 h-4 w-4 flex-shrink-0" /><span>{dataLoadError ? 'Data transaksi belum berhasil diperbarui. ' : ''}{finance.errors.length > 0 ? `Data ${finance.errors.join(', ')} belum tersedia. ` : ''}Gunakan tombol perbarui untuk mencoba lagi.</span></div>}
-    {canViewFinancial && <section className="grid grid-cols-2 gap-3 xl:grid-cols-4" aria-label="Angka utama">
+    {canViewFinancial && <section className={`grid grid-cols-2 gap-3 ${SHOW_TARGET_AND_CASH ? 'xl:grid-cols-4' : 'xl:grid-cols-3'}`} aria-label="Angka utama">
       <SummaryCard label="Omzet" icon={<TrendingUp className="h-4 w-4" />} value={invoicesReady ? money(metrics.sales) : unavailable} shortValue={invoicesReady ? compact(metrics.sales) : undefined} scope="Periode terpilih" to={invoiceLink} accent>
         {invoicesReady && <><p>{metrics.invoiceCount} faktur · rata-rata {compact(metrics.averageInvoice)}</p><SalesChange value={metrics.sales} previous={metrics.previousSales} /></>}
       </SummaryCard>
-      <SummaryCard label="Target tercapai" icon={<Target className="h-4 w-4" />} value={invoicesReady && metrics.achievementPercent !== null ? `${metrics.achievementPercent.toLocaleString('id-ID')}%` : pending || financeLoading ? 'Memuat…' : currentMonth ? 'Belum tersedia' : '—'} scope="Target bulan berjalan">
+      {SHOW_TARGET_AND_CASH && <SummaryCard label="Target tercapai" icon={<Target className="h-4 w-4" />} value={invoicesReady && metrics.achievementPercent !== null ? `${metrics.achievementPercent.toLocaleString('id-ID')}%` : pending || financeLoading ? 'Memuat…' : currentMonth ? 'Belum tersedia' : '—'} scope="Target bulan berjalan">
         {invoicesReady && metrics.target !== null ? <><div className="mb-2 h-1.5 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-label="Pencapaian target omzet" aria-valuenow={Math.min(100, metrics.achievementPercent || 0)} aria-valuemin={0} aria-valuemax={100}><div className="h-full rounded-full bg-blue-600" style={{ width: `${Math.min(100, metrics.achievementPercent || 0)}%` }} /></div><p>Dari target {compact(metrics.target)}</p></> : <p>{currentMonth ? 'Target seluruh cabang pilihan harus tersedia.' : 'Pilih Bulan ini untuk melihat target.'}</p>}
-      </SummaryCard>
+      </SummaryCard>}
       <SummaryCard label="Pembayaran diterima" icon={<Banknote className="h-4 w-4" />} value={dataReady && canViewPayments && finance.payments !== null ? money(metrics.receipts) : !canViewPayments ? 'Akses terbatas' : financeLoading ? 'Memuat…' : unavailable} shortValue={dataReady && canViewPayments && finance.payments !== null ? compact(metrics.receipts) : undefined} scope="Tanggal pembayaran" to={canViewPayments ? link('/customer-payments') : undefined}>
         {dataReady && canViewPayments && finance.payments !== null ? <><p>Tunai {compact(metrics.cash)}</p><p>Non-tunai {compact(metrics.nonCash)}</p></> : <p>{canViewPayments ? 'Penerimaan pelanggan dalam periode pilihan.' : 'Memerlukan akses pembayaran pelanggan.'}</p>}
       </SummaryCard>
@@ -207,8 +209,8 @@ function ManagementDashboard() {
     </div>
     {canViewFinancial && <section className={`${panelClass} p-4 sm:p-5`}>
       <SectionTitle title="Posisi uang saat ini" subtitle="Saldo berjalan seluruh periode · tidak berubah mengikuti filter tanggal" aside={<Landmark className="h-4 w-4 text-slate-400" />} />
-      <div className="mt-4 grid gap-3 sm:grid-cols-3">{[
-        { label: 'Saldo kas', value: dataReady && cashAccounts ? money(cashAccounts.reduce((sum, row) => sum + Number(row.balance || 0), 0)) : unavailable, note: cashAccounts ? `${cashAccounts.length} rekening kas aktif` : 'Data rekening belum tersedia', to: '/cash-accounts' },
+      <div className={`mt-4 grid gap-3 ${SHOW_TARGET_AND_CASH ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>{[
+        ...(SHOW_TARGET_AND_CASH ? [{ label: 'Saldo kas', value: dataReady && cashAccounts ? money(cashAccounts.reduce((sum, row) => sum + Number(row.balance || 0), 0)) : unavailable, note: cashAccounts ? `${cashAccounts.length} rekening kas aktif` : 'Data rekening belum tersedia', to: '/cash-accounts' }] : []),
         { label: 'Saldo bank & QRIS', value: dataReady && bankAccounts ? money(bankAccounts.reduce((sum, row) => sum + Number(row.balance || 0), 0)) : unavailable, note: bankAccounts ? `${bankAccounts.length} rekening aktif` : 'Data rekening belum tersedia', to: '/bank-accounts' },
         { label: 'Tunai belum disetor', value: dataReady && unsubmitted !== null ? money(unsubmitted) : unavailable, note: 'Bagian dari kas · tidak dijumlahkan lagi', to: '/branch-deposits' },
       ].map(row => <Link key={row.label} to={row.to} className="rounded-lg bg-slate-50 p-4 transition-colors hover:bg-blue-50"><p className="text-xs font-medium text-slate-600">{row.label}</p><p className="mt-2 break-words text-lg font-bold tabular-nums text-slate-900">{row.value}</p><p className="mt-1 text-[11px] text-slate-500">{row.note}</p></Link>)}</div>
