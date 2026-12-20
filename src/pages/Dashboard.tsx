@@ -19,6 +19,8 @@ type Deposit = { branchId: string; unsubmitted: number };
 type Finance = { payments: Payment[] | null; accounts: Account[] | null; deposits: Deposit[] | null; targets: BranchMonthlyTargets | null; errors: string[] };
 // Sementara disembunyikan: kartu Target tercapai dan Saldo kas. Ubah ke true setelah diperbaiki.
 const SHOW_TARGET_AND_CASH = false;
+const dashboardTabs = [{ value: 'omzet', label: 'Omzet' }, { value: 'kas', label: 'Laporan Kas' }, { value: 'piutang', label: 'Laporan Piutang' }] as const;
+type DashboardTab = typeof dashboardTabs[number]['value'];
 const emptyFinance: Finance = { payments: null, accounts: null, deposits: null, targets: null, errors: [] };
 const periods: Array<{ value: DashboardPeriod; label: string }> = [
   { value: 'today', label: 'Hari ini' }, { value: 'yesterday', label: 'Kemarin' }, { value: 'last7', label: '7 hari' },
@@ -45,6 +47,8 @@ function ManagementDashboard() {
   const invalidRange = !isDashboardRangeValid(proposedRange, today);
   const range = invalidRange ? getDashboardRange('thisMonth', today, requestedRange) : proposedRange;
   const comparisonRange = getDashboardComparisonRange(range, comparison, invalidRange ? 'thisMonth' : period);
+  const tab: DashboardTab = dashboardTabs.find(item => item.value === searchParams.get('tab'))?.value || 'omzet';
+  const updateTab = (next: DashboardTab) => { const params = new URLSearchParams(searchParams); params.set('tab', next); setSearchParams(params, { replace: true }); };
   const [draft, setDraft] = useState(requestedRange);
   const [rangeError, setRangeError] = useState('');
   const [finance, setFinance] = useState<Finance>(emptyFinance);
@@ -158,19 +162,41 @@ function ManagementDashboard() {
       <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-slate-500 sm:mt-3"><span className="inline-flex items-center gap-1.5 font-medium text-slate-700"><CalendarDays className="h-3.5 w-3.5" />{rangeLabel(range)} <span className="font-normal text-slate-400">· {dashboardDays(range)} hari</span></span>{comparisonRange && <span className="hidden sm:inline">Pembanding: {rangeLabel(comparisonRange)} · {dashboardDays(comparisonRange)} hari</span>}</div>
     </section>
     {(dataLoadError || finance.errors.length > 0) && <div role="alert" className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"><Info className="mt-0.5 h-4 w-4 flex-shrink-0" /><span>{dataLoadError ? 'Data transaksi belum berhasil diperbarui. ' : ''}{finance.errors.length > 0 ? `Data ${finance.errors.join(', ')} belum tersedia. ` : ''}Gunakan tombol perbarui untuk mencoba lagi.</span></div>}
-    {canViewFinancial && <section className={`grid grid-cols-2 gap-3 ${SHOW_TARGET_AND_CASH ? 'xl:grid-cols-4' : 'xl:grid-cols-3'}`} aria-label="Angka utama">
-      <SummaryCard label="Omzet" icon={<TrendingUp className="h-4 w-4" />} value={invoicesReady ? money(metrics.sales) : unavailable} shortValue={invoicesReady ? compact(metrics.sales) : undefined} scope="Periode terpilih" to={invoiceLink} accent>
+    {canViewFinancial && <div role="tablist" aria-label="Laporan dashboard" className="flex gap-1 rounded-lg bg-slate-100 p-1">{dashboardTabs.map(item => <button key={item.value} type="button" role="tab" aria-selected={tab === item.value} onClick={() => updateTab(item.value)} className={`flex min-h-10 flex-1 items-center justify-center rounded-md px-3 text-center text-sm font-medium transition-colors ${tab === item.value ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-600 hover:bg-white/70'}`}>{item.label}</button>)}</div>}
+    {canViewFinancial && <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3" aria-label="Angka utama">
+      {tab === 'omzet' && <SummaryCard label="Omzet" icon={<TrendingUp className="h-4 w-4" />} value={invoicesReady ? money(metrics.sales) : unavailable} shortValue={invoicesReady ? compact(metrics.sales) : undefined} scope="Periode terpilih" to={invoiceLink} accent>
         {invoicesReady && <><p>{metrics.invoiceCount} faktur · rata-rata {compact(metrics.averageInvoice)}</p><SalesChange value={metrics.sales} previous={metrics.previousSales} /></>}
-      </SummaryCard>
-      {SHOW_TARGET_AND_CASH && <SummaryCard label="Target tercapai" icon={<Target className="h-4 w-4" />} value={invoicesReady && metrics.achievementPercent !== null ? `${metrics.achievementPercent.toLocaleString('id-ID')}%` : pending || financeLoading ? 'Memuat…' : currentMonth ? 'Belum tersedia' : '—'} scope="Target bulan berjalan">
+      </SummaryCard>}
+      {SHOW_TARGET_AND_CASH && tab === 'omzet' && <SummaryCard label="Target tercapai" icon={<Target className="h-4 w-4" />} value={invoicesReady && metrics.achievementPercent !== null ? `${metrics.achievementPercent.toLocaleString('id-ID')}%` : pending || financeLoading ? 'Memuat…' : currentMonth ? 'Belum tersedia' : '—'} scope="Target bulan berjalan">
         {invoicesReady && metrics.target !== null ? <><div className="mb-2 h-1.5 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-label="Pencapaian target omzet" aria-valuenow={Math.min(100, metrics.achievementPercent || 0)} aria-valuemin={0} aria-valuemax={100}><div className="h-full rounded-full bg-blue-600" style={{ width: `${Math.min(100, metrics.achievementPercent || 0)}%` }} /></div><p>Dari target {compact(metrics.target)}</p></> : <p>{currentMonth ? 'Target seluruh cabang pilihan harus tersedia.' : 'Pilih Bulan ini untuk melihat target.'}</p>}
       </SummaryCard>}
-      <SummaryCard label="Pembayaran diterima" icon={<Banknote className="h-4 w-4" />} value={dataReady && canViewPayments && finance.payments !== null ? money(metrics.receipts) : !canViewPayments ? 'Akses terbatas' : financeLoading ? 'Memuat…' : unavailable} shortValue={dataReady && canViewPayments && finance.payments !== null ? compact(metrics.receipts) : undefined} scope="Tanggal pembayaran" to={canViewPayments ? link('/customer-payments') : undefined}>
+      {tab === 'kas' && <SummaryCard label="Pembayaran diterima" icon={<Banknote className="h-4 w-4" />} value={dataReady && canViewPayments && finance.payments !== null ? money(metrics.receipts) : !canViewPayments ? 'Akses terbatas' : financeLoading ? 'Memuat…' : unavailable} shortValue={dataReady && canViewPayments && finance.payments !== null ? compact(metrics.receipts) : undefined} scope="Tanggal pembayaran" to={canViewPayments ? link('/customer-payments') : undefined}>
         {dataReady && canViewPayments && finance.payments !== null ? <><p>Tunai {compact(metrics.cash)}</p><p>Non-tunai {compact(metrics.nonCash)}</p></> : <p>{canViewPayments ? 'Penerimaan pelanggan dalam periode pilihan.' : 'Memerlukan akses pembayaran pelanggan.'}</p>}
-      </SummaryCard>
-      <SummaryCard label="Total piutang" icon={<Wallet className="h-4 w-4" />} value={invoicesReady ? money(metrics.receivable) : unavailable} shortValue={invoicesReady ? compact(metrics.receivable) : undefined} scope="Saldo saat ini · semua periode" to={receivableLink}>
+      </SummaryCard>}
+      {tab === 'piutang' && <SummaryCard label="Total piutang" icon={<Wallet className="h-4 w-4" />} value={invoicesReady ? money(metrics.receivable) : unavailable} shortValue={invoicesReady ? compact(metrics.receivable) : undefined} scope="Saldo saat ini · semua periode" to={receivableLink}>
         {invoicesReady && <><p>{metrics.receivableCount} faktur belum lunas</p><p className={agedBalance > 0 ? 'font-medium text-amber-700' : ''}>{compact(agedBalance)} berumur &gt;7 hari</p></>}
-      </SummaryCard>
+      </SummaryCard>}
+    </section>}
+    {tab === 'omzet' && canViewBranchPerformance && <section className={panelClass} id="dashboard-branches">
+      <div className="p-4 sm:p-5"><SectionTitle title={currentBranchId === 'ALL' ? 'Performa cabang' : `Performa ${branchName}`} subtitle={`Realisasi berdasarkan tanggal faktur · ${rangeLabel(range)}`} aside={<span className="text-xs font-medium text-slate-500">{metrics.rows.length} cabang</span>} /></div>
+      {!invoicesReady ? <Unavailable loading={pending} /> : <>
+        {!currentMonth && <p className="mx-4 mb-4 flex items-start gap-2 rounded-lg bg-slate-50 p-3 text-xs text-slate-600"><Info className="h-4 w-4 flex-shrink-0" />Target dan estimasi ditampilkan untuk bulan berjalan. Target historis belum tersedia.</p>}
+        <BranchTable metrics={metrics} onBranch={setCurrentBranchId} />
+        {currentMonth && <p className="border-t border-slate-100 px-5 py-3 text-[11px] leading-relaxed text-slate-500">Estimasi memakai rata-rata omzet per hari kalender, bukan pendapatan yang sudah pasti. Tanda — berarti target belum tersedia atau belum ditetapkan.</p>}
+      </>}
+    </section>}
+      {tab === 'omzet' && canViewBranchPerformance && <section className={`${panelClass} p-4 sm:p-5`}>
+        <SectionTitle title="Tren omzet" subtitle={`${metrics.trendUnit === 'week' ? 'Per kelompok 7 hari' : 'Harian'} · berdasarkan tanggal faktur`} aside={invoiceLink && <Link to={invoiceLink} className="inline-flex items-center gap-1 whitespace-nowrap text-xs font-semibold text-blue-700">Lihat faktur<ArrowRight className="h-3.5 w-3.5" /></Link>} />
+        {invoicesReady ? <SalesChart metrics={metrics} range={range} comparisonRange={comparisonRange} canOpenInvoices={hasPermission('invoice:view')} /> : <Unavailable loading={pending} />}
+      </section>}
+    {tab === 'kas' && canViewFinancial && <section className={`${panelClass} p-4 sm:p-5`}>
+      <SectionTitle title="Posisi uang saat ini" subtitle="Saldo berjalan seluruh periode · tidak berubah mengikuti filter tanggal" aside={<Landmark className="h-4 w-4 text-slate-400" />} />
+      <div className={`mt-4 grid gap-3 ${SHOW_TARGET_AND_CASH ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>{[
+        ...(SHOW_TARGET_AND_CASH ? [{ label: 'Saldo kas', value: dataReady && cashAccounts ? money(cashAccounts.reduce((sum, row) => sum + Number(row.balance || 0), 0)) : unavailable, note: cashAccounts ? `${cashAccounts.length} rekening kas aktif` : 'Data rekening belum tersedia', to: '/cash-accounts' }] : []),
+        { label: 'Saldo bank & QRIS', value: dataReady && bankAccounts ? money(bankAccounts.reduce((sum, row) => sum + Number(row.balance || 0), 0)) : unavailable, note: bankAccounts ? `${bankAccounts.length} rekening aktif` : 'Data rekening belum tersedia', to: '/bank-accounts' },
+        { label: 'Tunai belum disetor', value: dataReady && unsubmitted !== null ? money(unsubmitted) : unavailable, note: 'Bagian dari kas · tidak dijumlahkan lagi', to: '/branch-deposits' },
+      ].map(row => <Link key={row.label} to={row.to} className="rounded-lg bg-slate-50 p-4 transition-colors hover:bg-blue-50"><p className="text-xs font-medium text-slate-600">{row.label}</p><p className="mt-2 break-words text-lg font-bold tabular-nums text-slate-900">{row.value}</p><p className="mt-1 text-[11px] text-slate-500">{row.note}</p></Link>)}</div>
+      {currentBranchId !== 'ALL' && <p className="mt-3 text-xs text-slate-500">Rekening tanpa penetapan cabang hanya ditampilkan pada Semua Cabang.</p>}
     </section>}
     <section className={`${panelClass} p-4 sm:p-5`} aria-label="Prioritas tindakan">
       <SectionTitle title="Perlu tindakan" subtitle="Kondisi saat ini · termasuk pekerjaan dan tagihan dari periode sebelumnya" aside={<span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-medium text-slate-600">{shortDate(today)}</span>} />
@@ -185,19 +211,6 @@ function ManagementDashboard() {
       </div>
     </section>
     <TeamBoard branchId={currentBranchId} />
-    {canViewBranchPerformance && <section className={panelClass} id="dashboard-branches">
-      <div className="p-4 sm:p-5"><SectionTitle title={currentBranchId === 'ALL' ? 'Performa cabang' : `Performa ${branchName}`} subtitle={`Realisasi berdasarkan tanggal faktur · ${rangeLabel(range)}`} aside={<span className="text-xs font-medium text-slate-500">{metrics.rows.length} cabang</span>} /></div>
-      {!invoicesReady ? <Unavailable loading={pending} /> : <>
-        {!currentMonth && <p className="mx-4 mb-4 flex items-start gap-2 rounded-lg bg-slate-50 p-3 text-xs text-slate-600"><Info className="h-4 w-4 flex-shrink-0" />Target dan estimasi ditampilkan untuk bulan berjalan. Target historis belum tersedia.</p>}
-        <BranchTable metrics={metrics} onBranch={setCurrentBranchId} />
-        {currentMonth && <p className="border-t border-slate-100 px-5 py-3 text-[11px] leading-relaxed text-slate-500">Estimasi memakai rata-rata omzet per hari kalender, bukan pendapatan yang sudah pasti. Tanda — berarti target belum tersedia atau belum ditetapkan.</p>}
-      </>}
-    </section>}
-    <div className={`grid gap-4 ${canViewBranchPerformance && canViewWorkOrders ? 'xl:grid-cols-[minmax(0,1.7fr)_minmax(280px,1fr)]' : ''}`}>
-      {canViewBranchPerformance && <section className={`${panelClass} p-4 sm:p-5`}>
-        <SectionTitle title="Tren omzet" subtitle={`${metrics.trendUnit === 'week' ? 'Per kelompok 7 hari' : 'Harian'} · berdasarkan tanggal faktur`} aside={invoiceLink && <Link to={invoiceLink} className="inline-flex items-center gap-1 whitespace-nowrap text-xs font-semibold text-blue-700">Lihat faktur<ArrowRight className="h-3.5 w-3.5" /></Link>} />
-        {invoicesReady ? <SalesChart metrics={metrics} range={range} comparisonRange={comparisonRange} canOpenInvoices={hasPermission('invoice:view')} /> : <Unavailable loading={pending} />}
-      </section>}
       {canViewWorkOrders && <section className={`${panelClass} p-4 sm:p-5`}>
         <SectionTitle title="Alur order kerja" subtitle="WO yang dibuat dalam periode pilihan" aside={<Activity className="h-4 w-4 text-blue-600" />} />
         {!dataReady ? <Unavailable loading={pending} /> : <div className="mt-4">
@@ -206,16 +219,6 @@ function ManagementDashboard() {
           {canUseInvoiceData && <div className="mt-3 border-t border-slate-100 pt-4"><div className="flex justify-between text-xs text-slate-500"><span>WO menjadi faktur</span><strong className="text-slate-700">{metrics.workOrders.conversionPercent.toLocaleString('id-ID')}%</strong></div><div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-blue-500" style={{ width: `${Math.min(100, metrics.workOrders.conversionPercent)}%` }} /></div><p className="mt-2 text-xs text-slate-500">{metrics.workOrders.invoiced} dari {metrics.workOrders.total} WO sudah difakturkan.</p></div>}
         </div>}
       </section>}
-    </div>
-    {canViewFinancial && <section className={`${panelClass} p-4 sm:p-5`}>
-      <SectionTitle title="Posisi uang saat ini" subtitle="Saldo berjalan seluruh periode · tidak berubah mengikuti filter tanggal" aside={<Landmark className="h-4 w-4 text-slate-400" />} />
-      <div className={`mt-4 grid gap-3 ${SHOW_TARGET_AND_CASH ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>{[
-        ...(SHOW_TARGET_AND_CASH ? [{ label: 'Saldo kas', value: dataReady && cashAccounts ? money(cashAccounts.reduce((sum, row) => sum + Number(row.balance || 0), 0)) : unavailable, note: cashAccounts ? `${cashAccounts.length} rekening kas aktif` : 'Data rekening belum tersedia', to: '/cash-accounts' }] : []),
-        { label: 'Saldo bank & QRIS', value: dataReady && bankAccounts ? money(bankAccounts.reduce((sum, row) => sum + Number(row.balance || 0), 0)) : unavailable, note: bankAccounts ? `${bankAccounts.length} rekening aktif` : 'Data rekening belum tersedia', to: '/bank-accounts' },
-        { label: 'Tunai belum disetor', value: dataReady && unsubmitted !== null ? money(unsubmitted) : unavailable, note: 'Bagian dari kas · tidak dijumlahkan lagi', to: '/branch-deposits' },
-      ].map(row => <Link key={row.label} to={row.to} className="rounded-lg bg-slate-50 p-4 transition-colors hover:bg-blue-50"><p className="text-xs font-medium text-slate-600">{row.label}</p><p className="mt-2 break-words text-lg font-bold tabular-nums text-slate-900">{row.value}</p><p className="mt-1 text-[11px] text-slate-500">{row.note}</p></Link>)}</div>
-      {currentBranchId !== 'ALL' && <p className="mt-3 text-xs text-slate-500">Rekening tanpa penetapan cabang hanya ditampilkan pada Semua Cabang.</p>}
-    </section>}
     {hasPermission('report:view') && <div className="flex flex-wrap gap-4 text-xs font-medium text-blue-700"><Link to="/reports">Buka laporan lengkap →</Link><Link to="/reports/inventory?availability=ATTENTION">Periksa stok kosong / minus →</Link></div>}
     <details className="text-xs text-slate-500"><summary className="w-fit cursor-pointer font-medium text-slate-600">Cara membaca angka Dashboard</summary><ul className="mt-3 list-disc space-y-2 pl-5 leading-relaxed"><li>Omzet mengikuti tanggal faktur. Pembayaran mengikuti tanggal penerimaan, termasuk pelunasan faktur periode sebelumnya.</li><li>Piutang, tindakan tertunda, dan saldo rekening menunjukkan kondisi saat ini. Pilihan tanggal tidak menyembunyikan kewajiban dari periode lama.</li><li>Belum lunas &gt;7 hari adalah umur faktur untuk tindak lanjut, bukan tanggal jatuh tempo kontraktual.</li><li>Target dan estimasi hanya tersedia untuk bulan berjalan. Perbandingan menampilkan rentang tanggal dan jumlah hari sebenarnya.</li></ul></details>
   </div>;
