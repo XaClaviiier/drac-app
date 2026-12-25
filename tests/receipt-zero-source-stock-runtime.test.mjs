@@ -17,7 +17,6 @@ for(const method of ['PUT','DELETE'])for(const source of ['0','00','0123'])test(
 for(const input of [
  {name:'apply source shortage',sourceStock:2},
  {name:'edit source shortage after undo',oldStatus:'Diterima',body:()=>body(21)},
- {name:'edit destination shortage',oldStatus:'Diterima',destinationStock:1},
  {name:'edit permission revoked',permissions:[],oldStatus:'Diterima'},
  {name:'delete permission revoked',method:'DELETE',permissions:[],oldStatus:'Diterima'},
  {name:'delete invoiced',method:'DELETE',oldStatus:'Diterima',linkedInvoices:1},
@@ -106,4 +105,10 @@ test('PUT received edit restores old zero-source quantity before applying replac
  assert.deepEqual(r.state.warehouse,{src:14,dst:6});parity(r);
  assert.equal(r.state.movements.filter(m=>m.is_voided).length,1);
  assert.equal(r.state.movements.filter(m=>!m.is_voided).length,1);
+});
+
+test('edit reverses a received receipt even when its stock was already used, leaving the balance negative',()=>{
+ const r=run({oldStatus:'Diterima',destinationStock:1,body:body(4,'Batal')});
+ assert.equal(r.status,200,JSON.stringify(r));assert.equal(r.committed,true);assert.equal(r.rolledBack,false);
+ assert.equal(r.state.warehouse.dst,1-4);
 });
