@@ -5,6 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:local": "powershell -ExecutionPolicy Bypass -File tools/dev-local.ps1",
+    "dev:local:stop": "powershell -ExecutionPolicy Bypass -File tools/dev-local.ps1 -Stop",
     "typecheck": "tsc --noEmit",
     "test": "node --test tests/*.test.mjs",
     "check": "npm run typecheck && npm test",
