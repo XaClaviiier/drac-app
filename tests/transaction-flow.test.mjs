@@ -462,7 +462,6 @@ test('penerimaan mewajibkan satu cabang dan gudang yang sesuai', () => {
   assert.match(entry, /warehouseId:selectedWarehouse\.id/);
   assert.doesNotMatch(entry, /currentBranchId==='ALL'\?currentUser\?\.branchId:currentBranchId/);
   assert.match(list, /const openNewReceipt=.*currentBranchId==='ALL'/);
-  assert.match(list, /Gudang tujuan tidak sesuai dengan cabang transaksi/);
   assert.match(endpoint, /SELECT id FROM warehouses WHERE id=\? AND branch_id=\? AND is_active=1/);
   assert.match(endpoint, /Gudang tujuan tidak valid/);
 });

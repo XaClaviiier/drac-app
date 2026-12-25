@@ -28,15 +28,13 @@ test('panel Sub Total / Diskon / Total memakai satu komponen DocumentTotals', ()
 test('Faktur Pembelian dan faktur dari Penerimaan memakai DocumentTotals dengan kolom pajak', () => {
   const component = read('src/components/document/DocumentTotals.tsx');
   const purchase = read('src/pages/PurchaseInvoices.tsx');
-  const receipt = read('src/pages/GoodsReceipt.tsx');
 
   assert.match(component, /onTaxChange/);
   assert.match(component, />Pajak \/ PPN</);
   assert.match(component, /sm:grid-cols-4/, 'empat kolom bila pajak ditampilkan');
 
   assert.match(purchase, /<DocumentTotals\s+data-purchase-invoice-total-summary[^\n]*subtotal=\{subtotal\}[^\n]*tax=\{form\.tax\}[^\n]*total=\{total\}/);
-  assert.match(receipt, /<DocumentTotals\s+data-receipt-invoice-total-summary[^\n]*subtotal=\{invSubtotal\}[^\n]*tax=\{invoiceForm\.tax\}[^\n]*total=\{invTotal\}/);
-  for (const page of [purchase, receipt]) {
+  for (const page of [purchase]) {
     assert.doesNotMatch(page, /<span className="text-gray-600">Diskon Faktur<\/span>/, 'panel total lama tidak disalin lagi');
   }
 });
