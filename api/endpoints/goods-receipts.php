@@ -169,6 +169,7 @@ switch ($method) {
             // Penerimaan dari Order Barang: order terbuka di cabang yang sama, baris milik order itu.
             $requestId=trim((string)($d['requestId']??''));
             if($requestId!=='')assertReceiptMatchesRequest($pdo,$requestId,$branchId,array_map(fn($line)=>(string)($line['requestItemId']??''),$d['items']));
+            if($requestId!==''&&$newStatus!=='Draft')assertReceiptQuantitiesWithinRequest($pdo,$requestId,null,$d['items']);
             $rId = $d['id'] ?? generateId();
             // Nomor dari browser hanya pratinjau. Nomor final wajib diambil dari
             // antrian server supaya dua HP atau data yang belum tersinkron tidak
@@ -290,10 +291,13 @@ switch ($method) {
             // Draf/Batal pada tautan yang sama tidak dihitung, jadi tetap boleh diedit walau ordernya sudah dibatalkan.
             $receiptCounts=!in_array($newStatus,['Draft','Batal'],true);
             if($requestId!==''&&($requestId!==$oldRequestId||$receiptCounts))assertReceiptMatchesRequest($pdo,$requestId,$newBranchId,array_map(fn($line)=>(string)($line['requestItemId']??''),$d['items']),$requestId!==$oldRequestId);
+            if($requestId!==''&&$receiptCounts)assertReceiptQuantitiesWithinRequest($pdo,$requestId,$id,$d['items']);
+            // Nomor penerimaan dikunci server; nomor dari browser diabaikan.
+            $receiptNumber=(string)$oldRow['receipt_number'];
 
             $stmt=$pdo->prepare("UPDATE goods_receipts SET receipt_number=?,date=?,supplier_id=?,supplier_name=?,do_number=?,delivery_method=?,delivery_other=?,shipping_notes=?,shipping_cost=?,status=?,notes=?,branch_id=?,warehouse_id=?,received_by=?,received_by_id=?,request_id=? WHERE id=?");
             $stmt->execute([
-                $d['receiptNumber'], $d['date'],
+                $receiptNumber, $d['date'],
                 $supplier['id']??null,$supplier['name']??'', $d['doNumber'] ?? '', $deliveryMethod, $deliveryOther, $d['shippingNotes'] ?? ($oldRow['shipping_notes']??''), $shippingCost,
                 $newStatus, $d['notes'] ?? '',
                 $newBranchId,$newWarehouseId,$receiver['name'],$receiver['id'],$requestId!==''?$requestId:null,
@@ -334,7 +338,7 @@ switch ($method) {
                 ));
             $movementDateChanged=(string)$oldRow['date']!==(string)$d['date'];
             $movementMetadataChanged=$movementDateChanged
-                ||(string)$oldRow['receipt_number']!==(string)$d['receiptNumber'];
+                ||(string)$oldRow['receipt_number']!==$receiptNumber;
             $correctionGroupId=$stockImpactChanged?'CORR-GR-'.date('YmdHis').'-'.substr(bin2hex(random_bytes(4)),0,8):null;
 
             // Tanggal, keterangan, petugas, dan header lain tidak mengubah saldo.
@@ -352,7 +356,7 @@ switch ($method) {
                 foreach ($d['items'] as $lineIndex=>$i) {
                     if(($oldRow['source_type']??'Supplier')==='Transfer Gudang'&&!empty($oldRow['source_warehouse_id'])&&isset($oldRow['source_branch_id'])&&(string)$oldRow['source_branch_id']!=='')adjustWarehouseStock($pdo,(string)$oldRow['source_warehouse_id'],(string)$oldRow['source_branch_id'],$i['itemId'],-$i['qty']);
                     adjustWarehouseStockAllowNegative($pdo,$newWarehouseId,$newBranchId,$i['itemId'],$i['qty']);
-                    $journalReceipt($pdo,['id'=>$id,'receipt_number'=>$d['receiptNumber'],'date'=>$d['date'],'warehouse_id'=>$newWarehouseId,'source_type'=>$oldRow['source_type']??'Supplier','source_warehouse_id'=>$oldRow['source_warehouse_id']??null],(string)$i['itemId'],$i['qty'],false,$actor,$correctionGroupId,null,$correctionGroupId.':'.$i['itemId'].':'.$lineIndex.':apply',inventoryReceiptUnitCost($i));
+                    $journalReceipt($pdo,['id'=>$id,'receipt_number'=>$receiptNumber,'date'=>$d['date'],'warehouse_id'=>$newWarehouseId,'source_type'=>$oldRow['source_type']??'Supplier','source_warehouse_id'=>$oldRow['source_warehouse_id']??null],(string)$i['itemId'],$i['qty'],false,$actor,$correctionGroupId,null,$correctionGroupId.':'.$i['itemId'].':'.$lineIndex.':apply',inventoryReceiptUnitCost($i));
                 }
             }
             if (!$stockImpactChanged && $isReceived && ($oldRow['source_type']??'Supplier') !== 'Transfer Gudang') {
@@ -361,9 +365,9 @@ switch ($method) {
             }
             if(!$stockImpactChanged&&$movementDateChanged)bumpStockVersionsForMovementReference($pdo,'goods_receipt',$id);
             if(!$stockImpactChanged&&$movementMetadataChanged)$pdo->prepare("UPDATE stock_movements SET reference_number=?,occurred_at=CONCAT(?,' 12:00:00') WHERE reference_type='goods_receipt' AND reference_id=? AND is_voided=0")
-                ->execute([$d['receiptNumber'],$d['date'],$id]);
+                ->execute([$receiptNumber,$d['date'],$id]);
             $pdo->prepare("INSERT INTO transaction_activity_logs(entity_type,entity_id,entity_number,action_type,reason,snapshot_json,user_id,user_name) VALUES('goods_receipt',?,?,'update',?,?,?,?)")
-                ->execute([$id,$d['receiptNumber'],$stockImpactChanged?'Perubahan berdampak stok':($movementMetadataChanged?'Perubahan tanggal/referensi tanpa perubahan saldo':'Perubahan non-stok'),json_encode(['before'=>['document'=>$oldRow,'items'=>$oldItemsList],'after'=>$d],JSON_UNESCAPED_UNICODE),$actor['id']??null,$actor['name']??$actor['username']??null]);
+                ->execute([$id,$receiptNumber,$stockImpactChanged?'Perubahan berdampak stok':($movementMetadataChanged?'Perubahan tanggal/referensi tanpa perubahan saldo':'Perubahan non-stok'),json_encode(['before'=>['document'=>$oldRow,'items'=>$oldItemsList],'after'=>$d],JSON_UNESCAPED_UNICODE),$actor['id']??null,$actor['name']??$actor['username']??null]);
 
             foreach(array_unique(array_filter([$oldRequestId,$requestId]))as$linkedRequestId)syncPurchaseRequestReceipts($pdo,$linkedRequestId);
             $pdo->commit();
@@ -373,7 +377,9 @@ switch ($method) {
             respondError($e->getMessage(), transactionExceptionStatus($e, 422));
         } catch (Throwable $e) {
             $pdo->rollBack();
-            respondError('Gagal update penerimaan', 500, $e->getMessage());
+            $errorReference=substr(hash('sha256',uniqid('',true)),0,10);
+            error_log("[goods receipt update {$errorReference}] ".$e->getMessage());
+            respondError('Gagal update penerimaan. Referensi: '.$errorReference, 500);
         }
         break;
 

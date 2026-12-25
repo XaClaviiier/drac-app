@@ -284,6 +284,37 @@ function assertReceiptMatchesRequest(PDO $pdo, string $requestId, string $branch
 }
 
 /**
+ * Jumlah penerimaan tidak boleh melebihi sisa tiap baris Order Barang.
+ * Penerimaan lain yang berlaku (bukan draf atau batal) dihitung; $receiptId dikecualikan saat mengedit.
+ * Baris tanpa requestItemId tidak dibatasi (kepemilikan baris dicek assertReceiptMatchesRequest).
+ */
+function assertReceiptQuantitiesWithinRequest(PDO $pdo, string $requestId, ?string $receiptId, array $lines): void {
+    $wanted = [];
+    foreach ($lines as $line) {
+        $lineId = trim((string)($line['requestItemId'] ?? ''));
+        if ($lineId === '') continue;
+        $wanted[$lineId] = ($wanted[$lineId] ?? 0) + (int)($line['qty'] ?? 0);
+    }
+    if (!$wanted) return;
+    $orderLines = $pdo->prepare('SELECT id,requested_qty FROM purchase_request_items WHERE request_id=?');
+    $orderLines->execute([$requestId]);
+    $requested = [];
+    foreach ($orderLines->fetchAll() as $row) $requested[(string)$row['id']] = (int)$row['requested_qty'];
+    $others = $pdo->prepare("SELECT gri.request_item_id, SUM(gri.qty) AS qty
+        FROM goods_receipt_items gri JOIN goods_receipts gr ON gr.id=gri.receipt_id
+        WHERE gr.request_id=? AND gr.status NOT IN ('Draft','Batal') AND gri.request_item_id IS NOT NULL AND gr.id<>?
+        GROUP BY gri.request_item_id");
+    $others->execute([$requestId, (string)$receiptId]);
+    $received = [];
+    foreach ($others->fetchAll() as $row) $received[(string)$row['request_item_id']] = (int)$row['qty'];
+    foreach ($wanted as $lineId => $qty) {
+        if (!isset($requested[$lineId])) throw new DomainException('Baris barang bukan milik Order Barang ini', 422);
+        $remaining = max(0, $requested[$lineId] - ($received[$lineId] ?? 0));
+        if ($qty > $remaining) throw new DomainException('Jumlah diterima melebihi sisa Order Barang (sisa ' . $remaining . ')', 422);
+    }
+}
+
+/**
  * Hitung ulang jumlah diterima per baris dari penerimaan yang berlaku (bukan draf atau batal),
  * lalu turunkan status: semua terpenuhi -> received, sebagian -> partial, belum -> submitted.
  * Order draf dan batal tidak disentuh.
