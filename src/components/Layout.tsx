@@ -962,7 +962,7 @@ export default function Layout() {
             onClick={() => { void navigateWithEditorGuard("/"); }}
             title="Dashboard Manajemen"
             aria-label="Dashboard Manajemen"
-            className={`flex h-12 w-full items-center gap-3 text-sm transition-colors ${sidebarOpen ? "px-7" : "justify-center px-0"} ${location.pathname === "/" ? "bg-blue-600 text-white" : "text-slate-300 hover:bg-white/10 hover:text-white"}`}
+            className={`flex h-12 items-center gap-3 text-sm transition-colors ${sidebarOpen ? "w-full px-7" : "mx-auto w-12 justify-center rounded-md p-0"} ${location.pathname === "/" ? "bg-blue-600 text-white" : "text-slate-300 hover:bg-white/10 hover:text-white"}`}
           >
             <LayoutDashboard className="h-5 w-5 flex-shrink-0" />
             {sidebarOpen && <span>Dashboard</span>}
@@ -1239,7 +1239,13 @@ export default function Layout() {
               <button
                 type="button"
                 onClick={() => setProcessMenuOpen((current) => !current)}
-                aria-label="Status proses sistem"
+                aria-label={
+                  refreshRunning
+                    ? "Sedang memperbarui data…"
+                    : recentProcessSuccess
+                      ? "Data berhasil diperbarui"
+                      : "Status proses sistem"
+                }
                 aria-expanded={processMenuOpen}
                 title={
                   refreshRunning
