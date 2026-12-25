@@ -14,13 +14,19 @@ export function receiptLinesFromOrder(
     .map(line => ({ itemId: line.itemId, qty: line.remainingQuantity as number, requestItemId: line.id }));
 }
 
-/** Baris formulir Terima Barang (kode, nama, satuan dari master; harga 0 seperti penerimaan internal). */
-export function receiptItemsFromOrder(order: ReceiptFromOrder, items: Array<Pick<Item, 'id' | 'code' | 'name' | 'unit'>>): GoodsReceiptItem[] {
+/**
+ * Baris formulir Terima Barang (kode, nama, satuan dari master).
+ * Harga sementara = harga beli master, sama seperti baris yang ditambah manual;
+ * faktur pembelian nanti menggantinya dengan harga faktur.
+ */
+export function receiptItemsFromOrder(order: ReceiptFromOrder, items: Array<Pick<Item, 'id' | 'code' | 'name' | 'unit' | 'purchasePrice'>>): GoodsReceiptItem[] {
   const byId = new Map(items.map(item => [item.id, item]));
   return order.lines.flatMap(line => {
     const item = byId.get(line.itemId);
     if (!item) return [];
+    const unitPrice = item.purchasePrice || 0;
     return [{ id: `${order.id}-${line.itemId}`, itemId: item.id, itemCode: item.code, itemName: item.name, qty: line.qty, unit: item.unit,
-      qtyInvoiced: 0, unitPrice: 0, requestItemId: line.requestItemId }];
+      qtyInvoiced: 0, unitPrice: item.purchasePrice || 0, discountPercent: 0, discountAmount: 0, subtotal: line.qty * unitPrice,
+      requestItemId: line.requestItemId }];
   });
 }

@@ -7,7 +7,7 @@ async function loadBundled(path) {
   const result = await build({ entryPoints: [new URL(path, import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')], bundle: true, write: false, format: 'esm', platform: 'node' });
   return import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].text).toString('base64')}`);
 }
-const { receiptLinesFromOrder } = await loadBundled('../src/lib/receiptFromOrder.ts');
+const { receiptLinesFromOrder, receiptItemsFromOrder } = await loadBundled('../src/lib/receiptFromOrder.ts');
 const read = path => readFileSync(path, 'utf8');
 
 test('receipt lines take the remaining quantity of each order line', () => {
@@ -41,4 +41,30 @@ test('receipts loaded for the app keep their order links, so editing a receipt k
   const allData = read('api/endpoints/all-data.php');
   assert.ok(allData.includes("'requestItemId' => $i['request_item_id'] ?? null"));
   assert.ok(allData.includes("$r['requestId'] = $r['request_id'] ?? null;"));
+});
+
+test('receipt items from an order carry the master purchase price, like lines added by hand', () => {
+  const items = [
+    { id: 'I1', code: 'K-1', name: 'Kompresor', unit: 'PCS', purchasePrice: 1250000 },
+    { id: 'I2', code: 'F-1', name: 'Freon', unit: 'KG', purchasePrice: 0 },
+  ];
+  const order = { id: 'O1', requestNumber: 'OB-1', lines: [
+    { itemId: 'I1', qty: 2, requestItemId: 'O1-001' },
+    { itemId: 'I2', qty: 3, requestItemId: 'O1-002' },
+    { itemId: 'GONE', qty: 1, requestItemId: 'O1-003' },
+  ] };
+  const lines = receiptItemsFromOrder(order, items);
+  assert.equal(lines.length, 2);
+  assert.deepEqual(lines.map(l => [l.itemId, l.qty, l.unitPrice, l.discountPercent, l.discountAmount, l.subtotal, l.requestItemId]), [
+    ['I1', 2, 1250000, 0, 0, 2500000, 'O1-001'],
+    ['I2', 3, 0, 0, 0, 0, 'O1-002'],
+  ]);
+});
+
+test('lines added by hand and lines from an order use the same price source', () => {
+  const entry = read('src/pages/GoodsReceiptEntry.tsx');
+  assert.match(entry, /unitPrice:item\.purchasePrice\|\|0/);
+  const lib = read('src/lib/receiptFromOrder.ts');
+  assert.match(lib, /unitPrice: item\.purchasePrice \|\| 0/);
+  assert.doesNotMatch(lib, /unitPrice: 0\b/);
 });
