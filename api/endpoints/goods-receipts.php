@@ -347,7 +347,8 @@ switch ($method) {
             // Versi lama tetap tersedia hanya melalui Log Aktivitas.
             if ($stockImpactChanged && $wasReceived) {
                 foreach ($oldItemsList as $i) {
-                    adjustWarehouseStock($pdo,$oldWarehouseId,$oldBranchId,$i['item_id'],-(int)$i['qty']);
+                    // Sama seperti hapus: stok yang sudah terpakai tidak menghalangi koreksi; saldo boleh negatif.
+                    adjustWarehouseStockAllowNegative($pdo,$oldWarehouseId,$oldBranchId,$i['item_id'],-(int)$i['qty']);
                     if(($oldRow['source_type']??'Supplier')==='Transfer Gudang'&&!empty($oldRow['source_warehouse_id'])&&isset($oldRow['source_branch_id'])&&(string)$oldRow['source_branch_id']!=='')adjustWarehouseStockAllowNegative($pdo,(string)$oldRow['source_warehouse_id'],(string)$oldRow['source_branch_id'],$i['item_id'],(int)$i['qty']);
                 }
             }
