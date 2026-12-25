@@ -136,14 +136,17 @@
   background: var(--app-panel-background);
   overflow: auto;
 }
-.app-module-content:has(> .app-module-page) {
+/* Tab tak aktif tetap ter-mount lewat <Activity mode="hidden">, yang memberi inline
+   `display: none !important`. Abaikan tab itu, supaya halaman aktif (mis. Dashboard)
+   tidak ikut overflow: hidden dan tetap bisa digulir. */
+.app-module-content:has(> .app-module-page:not([style*="display: none"])) {
   padding: 0;
   border: 0;
   border-radius: 0;
   background: transparent;
   overflow: hidden;
 }
-.app-module-content:has(> .fixed) {
+.app-module-content:has(> .fixed:not([style*="display: none"])) {
   padding: 0;
   border: 0;
   background: transparent;
