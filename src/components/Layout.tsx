@@ -788,6 +788,19 @@ export default function Layout() {
       task.finishedAt &&
       processClock - new Date(task.finishedAt).getTime() < 2000,
   );
+  // Urutan sama dengan indikator visual di tombol status proses (refresh, berjalan, gagal, sukses, diam).
+  const runningProcessCount = systemProcesses.filter(
+    (task) => task.status === "running",
+  ).length;
+  const processStatusLabel = refreshRunning
+    ? "Sedang memperbarui data…"
+    : runningProcessCount > 0
+      ? `${runningProcessCount} proses sedang berjalan`
+      : systemProcesses.some((task) => task.status === "error")
+        ? "Ada proses yang gagal"
+        : recentProcessSuccess
+          ? "Data berhasil diperbarui"
+          : "Status proses sistem";
   const canUseSupplier = Boolean(
     currentUser?.isOwner ||
     currentUser?.roleName?.trim().toLowerCase() === "administrator",
@@ -962,7 +975,7 @@ export default function Layout() {
             onClick={() => { void navigateWithEditorGuard("/"); }}
             title="Dashboard Manajemen"
             aria-label="Dashboard Manajemen"
-            className={`flex h-12 w-full items-center gap-3 px-7 text-sm transition-colors ${location.pathname === "/" ? "bg-blue-600 text-white" : "text-slate-300 hover:bg-white/10 hover:text-white"}`}
+            className={`flex h-12 items-center gap-3 text-sm transition-colors ${sidebarOpen ? "w-full px-7" : "mx-auto w-12 justify-center rounded-md p-0"} ${location.pathname === "/" ? "bg-blue-600 text-white" : "text-slate-300 hover:bg-white/10 hover:text-white"}`}
           >
             <LayoutDashboard className="h-5 w-5 flex-shrink-0" />
             {sidebarOpen && <span>Dashboard</span>}
@@ -1032,7 +1045,8 @@ export default function Layout() {
         <div className="border-t border-white/10 p-4">
           <button
             onClick={() => setSidebarOpen(!sidebarOpen)}
-            className="flex w-full items-center gap-3 text-blue-300 transition-colors hover:text-white"
+            aria-label={sidebarOpen ? "Sembunyikan menu" : "Tampilkan menu"}
+            className={`flex w-full items-center gap-3 text-blue-300 transition-colors hover:text-white ${sidebarOpen ? "" : "justify-center"}`}
           >
             <Menu className="h-6 w-6 flex-shrink-0" />
             {sidebarOpen && <span className="text-sm">Sembunyikan Menu</span>}
@@ -1238,13 +1252,9 @@ export default function Layout() {
               <button
                 type="button"
                 onClick={() => setProcessMenuOpen((current) => !current)}
-                title={
-                  refreshRunning
-                    ? "Sedang memperbarui data…"
-                    : recentProcessSuccess
-                      ? "Data berhasil diperbarui"
-                      : "Status proses sistem"
-                }
+                aria-label={processStatusLabel}
+                aria-expanded={processMenuOpen}
+                title={processStatusLabel}
                 className="relative flex h-9 w-9 items-center justify-center rounded-lg text-blue-100 transition-colors hover:bg-white/15 hover:text-white lg:h-8 lg:w-8"
               >
                 {refreshRunning ? (
@@ -1415,7 +1425,7 @@ export default function Layout() {
                 onClick={() => setUserMenuOpen(!userMenuOpen)}
                 className="flex items-center gap-2 rounded-lg p-1.5 transition-colors hover:bg-white/15 lg:py-1"
               >
-                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-blue-500 to-purple-600 lg:h-7 lg:w-7">
+                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-blue-600 lg:h-7 lg:w-7">
                   <User className="h-4 w-4 text-white" />
                 </div>
                 <div className="hidden text-left md:block">
@@ -1513,6 +1523,7 @@ export default function Layout() {
           )}
           {workspaceTabs.length > 0 && (
             <select
+              name="openWorkspaceTab"
               aria-label="Pilih modul yang terbuka"
               title="Pilih tab yang terbuka"
               value=""
