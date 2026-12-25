@@ -12,3 +12,4 @@ outputs/
 .hermes/
 tmp/dev-router.php
 tmp/*.log
+tmp/dev-local.pids.json
