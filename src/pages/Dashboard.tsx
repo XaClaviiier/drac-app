@@ -19,7 +19,7 @@ type Deposit = { branchId: string; unsubmitted: number };
 type Finance = { payments: Payment[] | null; accounts: Account[] | null; deposits: Deposit[] | null; targets: BranchMonthlyTargets | null; errors: string[] };
 // Sementara disembunyikan: kartu Target tercapai dan Saldo kas. Ubah ke true setelah diperbaiki.
 const SHOW_TARGET_AND_CASH = false;
-const dashboardTabs = [{ value: 'omzet', label: 'Omzet' }, { value: 'kas', label: 'Laporan Kas' }, { value: 'piutang', label: 'Laporan Piutang' }] as const;
+const dashboardTabs = [{ value: 'omzet', label: 'Omzet' }, { value: 'kas', label: 'Kas' }, { value: 'piutang', label: 'Piutang' }] as const;
 type DashboardTab = typeof dashboardTabs[number]['value'];
 const emptyFinance: Finance = { payments: null, accounts: null, deposits: null, targets: null, errors: [] };
 const periods: Array<{ value: DashboardPeriod; label: string }> = [
@@ -27,6 +27,8 @@ const periods: Array<{ value: DashboardPeriod; label: string }> = [
   { value: 'thisMonth', label: 'Bulan ini' }, { value: 'lastMonth', label: 'Bulan lalu' }, { value: 'custom', label: 'Pilih tanggal' },
 ];
 const fieldClass = 'h-10 min-w-0 rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-700 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100';
+// Select mobile: padding horizontal lebih rapat agar teks pilihan terpanjang tidak terpotong panah bawaan.
+const mobileSelectClass = fieldClass.replace('px-3', 'px-2');
 
 export default function Dashboard() {
   const { data, currentUser } = useApp();
@@ -116,6 +118,7 @@ function ManagementDashboard() {
   const branchName = currentBranchId === 'ALL' ? 'Semua Cabang' : data.branches.find(row => row.id === currentBranchId)?.name.replace(/^CABANG\s+/i, '') || 'Cabang';
   const unavailable = pending ? 'Memuat…' : 'Belum tersedia';
   const refreshing = isLoading || financeLoading;
+  const refreshAll = () => { void Promise.all([refreshData(), loadFinance()]); };
   const link = (path: string, params: Record<string, string> = {}, usePeriod = true) => `${path}?${new URLSearchParams({ source: 'dashboard', ...(usePeriod ? { from: range.from, to: range.to } : {}), ...params })}`;
   const invoiceLink = hasPermission('invoice:view') ? link('/invoices') : undefined;
   const receivableLink = hasPermission('invoice:view') ? link('/invoices', { to: today, status: 'Belum Lunas' }, false) : undefined;
@@ -134,24 +137,25 @@ function ManagementDashboard() {
 
   return <div className="mx-auto w-full max-w-[1600px] space-y-4 pb-6" data-dashboard-management>
     <header className="flex flex-wrap items-start justify-between gap-3">
-      <div><div className="mb-1 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-blue-700"><Activity className="h-3.5 w-3.5" />Ringkasan manajemen</div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-950">Dashboard <span className="font-normal text-slate-400">/</span> <span className="font-semibold">{branchName}</span></h1>
-        <p className="mt-1 text-sm text-slate-500">Hasil usaha, posisi uang, dan prioritas tindak lanjut.</p></div>
-      <div className="flex items-center gap-3"><span className="text-right text-xs text-slate-500">Transaksi diperbarui<br /><span className="font-medium text-slate-700">{updatedLabel}</span></span>
-        <button type="button" aria-label="Perbarui dashboard" disabled={refreshing} onClick={() => { void Promise.all([refreshData(), loadFinance()]); }} className="flex h-10 w-10 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-600 hover:border-blue-400 hover:text-blue-700 disabled:opacity-50"><RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} /></button></div>
+      {/* HP: judul halaman dan cabang sudah ada di top bar, jadi blok ini hanya tampil sebagai teks bantu pembaca layar agar KPI naik ke layar pertama. */}
+      <div><div className="mb-1 hidden items-center gap-2 text-xs font-semibold uppercase tracking-wider text-blue-700 sm:flex"><Activity className="h-3.5 w-3.5" />Ringkasan manajemen</div>
+        <h1 className="sr-only text-2xl font-bold tracking-tight text-slate-950 sm:not-sr-only">Dashboard <span className="font-normal text-slate-400">/</span> <span className="font-semibold">{branchName}</span></h1>
+        <p className="mt-1 hidden text-sm text-slate-600 sm:block">Hasil usaha, posisi uang, dan prioritas tindak lanjut.</p></div>
+      <div className="flex items-center gap-3"><span className="text-right text-xs text-slate-600">Transaksi diperbarui<br /><span className="font-medium text-slate-700">{updatedLabel}</span></span>
+        <button type="button" aria-label="Perbarui dashboard" disabled={refreshing} onClick={refreshAll} className="flex h-11 w-11 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-600 sm:h-10 sm:w-10 hover:border-blue-400 hover:text-blue-700 disabled:opacity-50"><RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} /></button></div>
     </header>
     <MobileShortcuts />
     <section className={`${panelClass} p-3 sm:p-4`} aria-label="Filter dashboard">
-      <div className="flex items-center gap-2 sm:hidden">
-        <select aria-label="Periode dashboard" value={period} onChange={event => updateFilters(event.target.value as DashboardPeriod)} className={`${fieldClass} min-w-0 flex-1`}>
+      <div className="flex items-center gap-1.5 sm:hidden">
+        <select name="dashboardPeriod" aria-label="Periode dashboard" value={period} onChange={event => updateFilters(event.target.value as DashboardPeriod)} className={`${mobileSelectClass} min-w-0 flex-1`}>
           {periods.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
         </select>
-        <select aria-label="Pembanding dashboard" value={comparison} onChange={event => updateFilters(period, event.target.value as DashboardComparison)} className={`${fieldClass} min-w-0 flex-1`}>
-          <option value="previous">vs Sebelumnya</option>
-          <option value="lastYear">vs Tahun lalu</option>
-          <option value="none">Tanpa pembanding</option>
+        <select name="dashboardComparison" aria-label="Pembanding dashboard" value={comparison} onChange={event => updateFilters(period, event.target.value as DashboardComparison)} className={`${mobileSelectClass} min-w-0 flex-1`}>
+          <option value="previous">Sebelumnya</option>
+          <option value="lastYear">Tahun lalu</option>
+          <option value="none">Tanpa</option>
         </select>
-        <button type="button" aria-label="Reset filter dashboard" onClick={() => updateFilters('thisMonth', 'previous')} className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100"><RotateCcw className="h-4 w-4" /></button>
+        <button type="button" aria-label="Reset filter dashboard" onClick={() => updateFilters('thisMonth', 'previous')} className="-mr-1.5 flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100"><RotateCcw className="h-4 w-4" /></button>
       </div>
       <div className="hidden flex-wrap items-center justify-between gap-4 sm:flex">
         <div className="flex flex-wrap gap-1 rounded-lg bg-slate-100 p-1" role="group" aria-label="Periode dashboard">{periods.map(item => <button key={item.value} type="button" aria-pressed={period === item.value} onClick={() => updateFilters(item.value)} className={`flex min-h-10 items-center justify-center rounded-md px-3 text-center text-sm font-medium transition-colors ${period === item.value ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-600 hover:bg-white/70'}`}>{item.label}</button>)}</div>
@@ -159,10 +163,10 @@ function ManagementDashboard() {
       </div>
       {period === 'custom' && <form onSubmit={event => { event.preventDefault(); applyCustom(); }} className="mt-3 flex flex-wrap items-end gap-3 border-t border-slate-100 pt-3"><label className="grid min-w-0 gap-1 text-xs font-medium text-slate-600">Dari tanggal<input type="date" aria-label="Tanggal awal dashboard" value={draft.from} max={draft.to || today} onChange={event => setDraft(value => ({ ...value, from: event.target.value }))} className={fieldClass} required /></label><label className="grid min-w-0 gap-1 text-xs font-medium text-slate-600">Sampai tanggal<input type="date" aria-label="Tanggal akhir dashboard" value={draft.to} min={draft.from} max={today} onChange={event => setDraft(value => ({ ...value, to: event.target.value }))} className={fieldClass} required /></label><button className="h-10 rounded-lg bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-700" type="submit">Terapkan</button></form>}
       {(rangeError || invalidRange) && <p role="alert" className="mt-2 text-xs text-red-700">{rangeError || 'Rentang tanggal tidak valid. Ringkasan menampilkan bulan ini sampai filter diperbaiki.'}</p>}
-      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-slate-500 sm:mt-3"><span className="inline-flex items-center gap-1.5 font-medium text-slate-700"><CalendarDays className="h-3.5 w-3.5" />{rangeLabel(range)} <span className="font-normal text-slate-400">· {dashboardDays(range)} hari</span></span>{comparisonRange && <span className="hidden sm:inline">Pembanding: {rangeLabel(comparisonRange)} · {dashboardDays(comparisonRange)} hari</span>}</div>
+      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-slate-500 sm:mt-3"><span className="inline-flex items-center gap-1.5 font-medium text-slate-700"><CalendarDays className="h-3.5 w-3.5" />{rangeLabel(range)} <span className="font-normal text-slate-600">· {dashboardDays(range)} hari</span></span>{comparisonRange && <span className="hidden sm:inline">Pembanding: {rangeLabel(comparisonRange)} · {dashboardDays(comparisonRange)} hari</span>}</div>
     </section>
-    {(dataLoadError || finance.errors.length > 0) && <div role="alert" className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"><Info className="mt-0.5 h-4 w-4 flex-shrink-0" /><span>{dataLoadError ? 'Data transaksi belum berhasil diperbarui. ' : ''}{finance.errors.length > 0 ? `Data ${finance.errors.join(', ')} belum tersedia. ` : ''}Gunakan tombol perbarui untuk mencoba lagi.</span></div>}
-    {canViewFinancial && <div role="tablist" aria-label="Laporan dashboard" className="flex gap-1 rounded-lg bg-slate-100 p-1">{dashboardTabs.map(item => <button key={item.value} type="button" role="tab" aria-selected={tab === item.value} onClick={() => updateTab(item.value)} className={`flex min-h-10 flex-1 items-center justify-center rounded-md px-3 text-center text-sm font-medium transition-colors ${tab === item.value ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-600 hover:bg-white/70'}`}>{item.label}</button>)}</div>}
+    {(dataLoadError || finance.errors.length > 0) && <div role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"><span className="flex min-w-0 flex-1 basis-60 items-start gap-2"><Info className="mt-0.5 h-4 w-4 flex-shrink-0" /><span>{dataLoadError ? 'Data transaksi belum berhasil diperbarui. ' : ''}{finance.errors.length > 0 ? `Data ${finance.errors.join(', ')} belum tersedia.` : ''}</span></span><button type="button" disabled={refreshing} onClick={refreshAll} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-amber-300 bg-white px-4 font-semibold text-amber-900 hover:bg-amber-100 disabled:opacity-60 sm:min-h-10"><RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />{refreshing ? 'Memuat…' : 'Coba lagi'}</button></div>}
+    {canViewFinancial && <div role="group" aria-label="Laporan dashboard" className="flex gap-1 rounded-lg bg-slate-100 p-1">{dashboardTabs.map(item => <button key={item.value} type="button" aria-pressed={tab === item.value} onClick={() => updateTab(item.value)} className={`flex min-h-11 flex-1 sm:min-h-10 items-center justify-center rounded-md px-3 text-center text-sm font-medium transition-colors ${tab === item.value ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-600 hover:bg-white/70'}`}>{item.label}</button>)}</div>}
     {canViewFinancial && <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3" aria-label="Angka utama">
       {tab === 'omzet' && <SummaryCard label="Omzet" icon={<TrendingUp className="h-4 w-4" />} value={invoicesReady ? money(metrics.sales) : unavailable} shortValue={invoicesReady ? compact(metrics.sales) : undefined} scope="Periode terpilih" to={invoiceLink} accent>
         {invoicesReady && <><p>{metrics.invoiceCount} faktur · rata-rata {compact(metrics.averageInvoice)}</p><SalesChange value={metrics.sales} previous={metrics.previousSales} /></>}
@@ -214,12 +218,12 @@ function ManagementDashboard() {
       {canViewWorkOrders && <section className={`${panelClass} p-4 sm:p-5`}>
         <SectionTitle title="Alur order kerja" subtitle="WO yang dibuat dalam periode pilihan" aside={<Activity className="h-4 w-4 text-blue-600" />} />
         {!dataReady ? <Unavailable loading={pending} /> : <div className="mt-4">
-          <Link to={link('/workorders')} className="mb-3 flex items-baseline justify-between text-sm text-slate-600 hover:text-blue-700"><span>Total WO masuk</span><b className="text-2xl text-slate-900">{metrics.workOrders.total}</b></Link>
-          <div className="space-y-1">{[{ label: 'Register', status: 'Register', count: metrics.workOrders.register }, { label: 'Dikerjakan', status: 'Proses', count: metrics.workOrders.process }, { label: 'Selesai', status: 'Selesai', count: metrics.workOrders.completed }, { label: 'Lost Sales', status: 'Closed', count: metrics.workOrders.closed }].map(row => <Link key={row.status} to={link('/workorders', { status: row.status })} className="flex items-center justify-between rounded-lg px-2 py-2.5 text-sm text-slate-600 hover:bg-slate-50"><span>{row.label}</span><span className="flex items-center gap-3 font-semibold tabular-nums text-slate-800">{row.count}<ArrowRight className="h-3.5 w-3.5 text-slate-400" /></span></Link>)}</div>
+          <Link to={link('/workorders')} className="mb-3 flex min-h-11 items-center justify-between text-sm text-slate-600 hover:text-blue-700"><span>Total WO masuk</span><b className="text-2xl text-slate-900">{metrics.workOrders.total}</b></Link>
+          <div className="space-y-1">{[{ label: 'Register', status: 'Register', count: metrics.workOrders.register }, { label: 'Dikerjakan', status: 'Proses', count: metrics.workOrders.process }, { label: 'Selesai', status: 'Selesai', count: metrics.workOrders.completed }, { label: 'Lost Sales', status: 'Closed', count: metrics.workOrders.closed }].map(row => <Link key={row.status} to={link('/workorders', { status: row.status })} className="flex min-h-11 items-center justify-between rounded-lg px-2 py-2.5 text-sm text-slate-600 hover:bg-slate-50"><span>{row.label}</span><span className="flex items-center gap-3 font-semibold tabular-nums text-slate-800">{row.count}<ArrowRight className="h-3.5 w-3.5 text-slate-500" /></span></Link>)}</div>
           {canUseInvoiceData && <div className="mt-3 border-t border-slate-100 pt-4"><div className="flex justify-between text-xs text-slate-500"><span>WO menjadi faktur</span><strong className="text-slate-700">{metrics.workOrders.conversionPercent.toLocaleString('id-ID')}%</strong></div><div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-blue-500" style={{ width: `${Math.min(100, metrics.workOrders.conversionPercent)}%` }} /></div><p className="mt-2 text-xs text-slate-500">{metrics.workOrders.invoiced} dari {metrics.workOrders.total} WO sudah difakturkan.</p></div>}
         </div>}
       </section>}
-    {hasPermission('report:view') && <div className="flex flex-wrap gap-4 text-xs font-medium text-blue-700"><Link to="/reports">Buka laporan lengkap →</Link><Link to="/reports/inventory?availability=ATTENTION">Periksa stok kosong / minus →</Link></div>}
-    <details className="text-xs text-slate-500"><summary className="w-fit cursor-pointer font-medium text-slate-600">Cara membaca angka Dashboard</summary><ul className="mt-3 list-disc space-y-2 pl-5 leading-relaxed"><li>Omzet mengikuti tanggal faktur. Pembayaran mengikuti tanggal penerimaan, termasuk pelunasan faktur periode sebelumnya.</li><li>Piutang, tindakan tertunda, dan saldo rekening menunjukkan kondisi saat ini. Pilihan tanggal tidak menyembunyikan kewajiban dari periode lama.</li><li>Belum lunas &gt;7 hari adalah umur faktur untuk tindak lanjut, bukan tanggal jatuh tempo kontraktual.</li><li>Target dan estimasi hanya tersedia untuk bulan berjalan. Perbandingan menampilkan rentang tanggal dan jumlah hari sebenarnya.</li></ul></details>
+    {hasPermission('report:view') && <div className="flex flex-wrap gap-4 text-xs font-medium text-blue-700"><Link to="/reports" className="inline-flex min-h-11 items-center">Buka laporan lengkap →</Link><Link to="/reports/inventory?availability=ATTENTION" className="inline-flex min-h-11 items-center">Periksa stok kosong / minus →</Link></div>}
+    <details className="text-xs text-slate-600"><summary className="w-fit cursor-pointer font-medium text-slate-600">Cara membaca angka Dashboard</summary><ul className="mt-3 list-disc space-y-2 pl-5 leading-relaxed"><li>Omzet mengikuti tanggal faktur. Pembayaran mengikuti tanggal penerimaan, termasuk pelunasan faktur periode sebelumnya.</li><li>Piutang, tindakan tertunda, dan saldo rekening menunjukkan kondisi saat ini. Pilihan tanggal tidak menyembunyikan kewajiban dari periode lama.</li><li>Belum lunas &gt;7 hari adalah umur faktur untuk tindak lanjut, bukan tanggal jatuh tempo kontraktual.</li><li>Target dan estimasi hanya tersedia untuk bulan berjalan. Perbandingan menampilkan rentang tanggal dan jumlah hari sebenarnya.</li></ul></details>
   </div>;
 }

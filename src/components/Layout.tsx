@@ -962,7 +962,7 @@ export default function Layout() {
             onClick={() => { void navigateWithEditorGuard("/"); }}
             title="Dashboard Manajemen"
             aria-label="Dashboard Manajemen"
-            className={`flex h-12 w-full items-center gap-3 px-7 text-sm transition-colors ${location.pathname === "/" ? "bg-blue-600 text-white" : "text-slate-300 hover:bg-white/10 hover:text-white"}`}
+            className={`flex h-12 w-full items-center gap-3 text-sm transition-colors ${sidebarOpen ? "px-7" : "justify-center px-0"} ${location.pathname === "/" ? "bg-blue-600 text-white" : "text-slate-300 hover:bg-white/10 hover:text-white"}`}
           >
             <LayoutDashboard className="h-5 w-5 flex-shrink-0" />
             {sidebarOpen && <span>Dashboard</span>}
@@ -1032,7 +1032,8 @@ export default function Layout() {
         <div className="border-t border-white/10 p-4">
           <button
             onClick={() => setSidebarOpen(!sidebarOpen)}
-            className="flex w-full items-center gap-3 text-blue-300 transition-colors hover:text-white"
+            aria-label={sidebarOpen ? "Sembunyikan menu" : "Tampilkan menu"}
+            className={`flex w-full items-center gap-3 text-blue-300 transition-colors hover:text-white ${sidebarOpen ? "" : "justify-center"}`}
           >
             <Menu className="h-6 w-6 flex-shrink-0" />
             {sidebarOpen && <span className="text-sm">Sembunyikan Menu</span>}
@@ -1238,6 +1239,8 @@ export default function Layout() {
               <button
                 type="button"
                 onClick={() => setProcessMenuOpen((current) => !current)}
+                aria-label="Status proses sistem"
+                aria-expanded={processMenuOpen}
                 title={
                   refreshRunning
                     ? "Sedang memperbarui data…"
@@ -1415,7 +1418,7 @@ export default function Layout() {
                 onClick={() => setUserMenuOpen(!userMenuOpen)}
                 className="flex items-center gap-2 rounded-lg p-1.5 transition-colors hover:bg-white/15 lg:py-1"
               >
-                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-blue-500 to-purple-600 lg:h-7 lg:w-7">
+                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-blue-600 lg:h-7 lg:w-7">
                   <User className="h-4 w-4 text-white" />
                 </div>
                 <div className="hidden text-left md:block">
@@ -1513,6 +1516,7 @@ export default function Layout() {
           )}
           {workspaceTabs.length > 0 && (
             <select
+              name="openWorkspaceTab"
               aria-label="Pilih modul yang terbuka"
               title="Pilih tab yang terbuka"
               value=""
