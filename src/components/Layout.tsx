@@ -788,6 +788,19 @@ export default function Layout() {
       task.finishedAt &&
       processClock - new Date(task.finishedAt).getTime() < 2000,
   );
+  // Urutan sama dengan indikator visual di tombol status proses (refresh, berjalan, gagal, sukses, diam).
+  const runningProcessCount = systemProcesses.filter(
+    (task) => task.status === "running",
+  ).length;
+  const processStatusLabel = refreshRunning
+    ? "Sedang memperbarui data…"
+    : runningProcessCount > 0
+      ? `${runningProcessCount} proses sedang berjalan`
+      : systemProcesses.some((task) => task.status === "error")
+        ? "Ada proses yang gagal"
+        : recentProcessSuccess
+          ? "Data berhasil diperbarui"
+          : "Status proses sistem";
   const canUseSupplier = Boolean(
     currentUser?.isOwner ||
     currentUser?.roleName?.trim().toLowerCase() === "administrator",
@@ -1239,21 +1252,9 @@ export default function Layout() {
               <button
                 type="button"
                 onClick={() => setProcessMenuOpen((current) => !current)}
-                aria-label={
-                  refreshRunning
-                    ? "Sedang memperbarui data…"
-                    : recentProcessSuccess
-                      ? "Data berhasil diperbarui"
-                      : "Status proses sistem"
-                }
+                aria-label={processStatusLabel}
                 aria-expanded={processMenuOpen}
-                title={
-                  refreshRunning
-                    ? "Sedang memperbarui data…"
-                    : recentProcessSuccess
-                      ? "Data berhasil diperbarui"
-                      : "Status proses sistem"
-                }
+                title={processStatusLabel}
                 className="relative flex h-9 w-9 items-center justify-center rounded-lg text-blue-100 transition-colors hover:bg-white/15 hover:text-white lg:h-8 lg:w-8"
               >
                 {refreshRunning ? (
