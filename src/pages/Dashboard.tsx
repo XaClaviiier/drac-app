@@ -117,6 +117,8 @@ function ManagementDashboard() {
   const accounts = finance.accounts?.filter(row => row.isActive && (row.branchId ? branchIds.has(row.branchId) : currentBranchId === 'ALL'));
   const cashAccounts = accounts?.filter(row => row.accountType === 'cash');
   const bankAccounts = accounts?.filter(row => row.accountType !== 'cash');
+  // Sama dengan kondisi pemilih cabang di top bar (Layout): bila tidak ada pemilih, nama cabang hanya muncul di h1.
+  const canSwitchBranches = hasPermission('all_branches') || data.branches.filter(row => row.isActive).length > 1;
   const branchName = currentBranchId === 'ALL' ? 'Semua Cabang' : data.branches.find(row => row.id === currentBranchId)?.name.replace(/^CABANG\s+/i, '') || 'Cabang';
   const unavailable = pending ? 'Memuat…' : 'Belum tersedia';
   const refreshing = isLoading || financeLoading;
@@ -139,9 +141,10 @@ function ManagementDashboard() {
 
   return <div className="mx-auto w-full max-w-[1600px] space-y-4 pb-6" data-dashboard-management>
     <header className="flex flex-wrap items-start justify-between gap-3">
-      {/* HP: judul halaman dan cabang sudah ada di top bar, jadi blok ini hanya tampil sebagai teks bantu pembaca layar agar KPI naik ke layar pertama. */}
+      {/* HP: judul halaman dan pemilih cabang sudah ada di top bar, jadi h1 hanya teks bantu pembaca layar agar KPI naik ke layar pertama.
+          Pengguna tanpa pemilih cabang tetap melihat h1 agar tahu angka ini milik cabang mana. */}
       <div><div className="mb-1 hidden items-center gap-2 text-xs font-semibold uppercase tracking-wider text-blue-700 sm:flex"><Activity className="h-3.5 w-3.5" />Ringkasan manajemen</div>
-        <h1 className="sr-only text-2xl font-bold tracking-tight text-slate-950 sm:not-sr-only">Dashboard <span className="font-normal text-slate-400">/</span> <span className="font-semibold">{branchName}</span></h1>
+        <h1 className={`${canSwitchBranches ? 'sr-only sm:not-sr-only' : ''} text-lg font-bold tracking-tight text-slate-950 sm:text-2xl`}>Dashboard <span className="font-normal text-slate-400">/</span> <span className="font-semibold">{branchName}</span></h1>
         <p className="mt-1 hidden text-sm text-slate-600 sm:block">Hasil usaha, posisi uang, dan prioritas tindak lanjut.</p></div>
       <div className="flex items-center gap-3"><span className="text-right text-xs text-slate-600">Transaksi diperbarui<br /><span className="font-medium text-slate-700">{updatedLabel}</span></span>
         <button type="button" aria-label="Perbarui dashboard" disabled={refreshing} onClick={refreshAll} className="flex h-11 w-11 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-600 sm:h-10 sm:w-10 hover:border-blue-400 hover:text-blue-700 disabled:opacity-50"><RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} /></button></div>
