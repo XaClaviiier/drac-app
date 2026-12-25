@@ -52,7 +52,7 @@ export default function TeamBoard({ branchId }: { branchId: string }) {
 
   if (!board) return <section className={card} aria-label="Absen dan tugas">
     <p role="status" className="text-sm text-slate-500">{error || 'Memuat absen dan tugas…'}</p>
-    {error && <button type="button" onClick={() => void load()} className="mt-2 h-11 rounded-lg border border-slate-300 px-4 text-sm font-semibold text-slate-700">Coba lagi</button>}
+    {error && <button type="button" onClick={() => void load()} className="mt-2 h-11 rounded-lg border border-slate-300 px-4 text-sm font-semibold text-slate-700 sm:h-10">Coba lagi</button>}
   </section>;
 
   const me = board.userId;
