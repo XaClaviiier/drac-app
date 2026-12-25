@@ -27,8 +27,10 @@ const periods: Array<{ value: DashboardPeriod; label: string }> = [
   { value: 'thisMonth', label: 'Bulan ini' }, { value: 'lastMonth', label: 'Bulan lalu' }, { value: 'custom', label: 'Pilih tanggal' },
 ];
 const fieldClass = 'h-10 min-w-0 rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-700 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100';
-// Select mobile: padding horizontal lebih rapat agar teks pilihan terpanjang tidak terpotong panah bawaan.
-const mobileSelectClass = fieldClass.replace('px-3', 'px-2');
+// Select mobile: sama dengan fieldClass tetapi px-2, agar teks pilihan terpanjang tidak terpotong panah bawaan.
+// Ditulis eksplisit (bukan hasil replace) supaya perubahan fieldClass tidak diam-diam membatalkannya.
+// Lebar kedua select dibagi 8:9 di baris filter sesuai panjang teks pilihan terpanjang masing-masing.
+const mobileSelectClass = 'h-10 min-w-0 rounded-lg border border-slate-300 bg-white px-2 text-sm text-slate-700 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100';
 
 export default function Dashboard() {
   const { data, currentUser } = useApp();
