@@ -50,7 +50,7 @@ if(($input['op']??'')==='init'){
     respondSuccess(['today'=>date('Y-m-d')]);
 }
 $_SERVER['HTTP_AUTHORIZATION']='Bearer cash-test-session';
-$requestUser=($input['restricted']??false)?['id'=>'staff','is_owner'=>0,'branch_id'=>'B1']:['id'=>'owner','is_owner'=>1,'name'=>'Owner'];
+$requestUser=($input['restricted']??false)?['id'=>'staff','is_owner'=>0,'branch_id'=>'B1','role_id'=>$input['roleId']??null]:['id'=>'owner','is_owner'=>1,'name'=>'Owner'];
 $method=$input['method']??'GET';$id=$input['id']??null;$action=$input['action']??null;$_GET=$input['query']??[];
 if(($input['op']??'')==='sql'){$stmt=$pdo->prepare($input['sql']);$stmt->execute($input['params']??[]);respondSuccess($stmt->columnCount()?$stmt->fetchAll():[]);}
 if(($input['op']??'')==='journal'){
@@ -64,5 +64,5 @@ if(($input['op']??'')==='repair'){$pdo->beginTransaction();try{$count=repairSupp
 if(($input['op']??'')==='summary')respondSuccess(branchCashSummary($pdo,$requestUser));
 if(($input['op']??'')==='cash_details_bootstrap'){ensureCashAccountDetails($pdo);respondSuccess();}
 $endpoint=$input['endpoint']??'';
-if(!in_array($endpoint,['chart-of-accounts','cash-accounts','branch-account-settings','cash-bank-report','purchase-invoices','customer-payments','branch-deposits','general-ledger','opening-balances'],true))throw new RuntimeException('Unknown fixture endpoint');
+if(!in_array($endpoint,['chart-of-accounts','cash-accounts','branch-account-settings','cash-bank-report','purchase-invoices','customer-payments','branch-deposits','general-ledger','opening-balances','profit-loss-report'],true))throw new RuntimeException('Unknown fixture endpoint');
 require __DIR__.'/../../api/endpoints/'.$endpoint.'.php';
