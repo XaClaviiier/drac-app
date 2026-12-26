@@ -80,3 +80,5 @@
   .branch-cash-clear { min-width: 44px; min-height: 44px; }
   .branch-cash-search input, .branch-cash-search-button, .branch-cash-options button, .branch-cash-actions button, .bas-copy select, .bas-copy button { min-height: 44px; }
 }
+.bas-state.is-default { color: #1556d9; }
+.bas-default-note { margin-top: 6px; font-size: 12px; color: #1556d9; overflow-wrap: anywhere; }

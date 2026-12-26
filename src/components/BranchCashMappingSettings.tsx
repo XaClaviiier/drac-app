@@ -1,6 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
+import { useApp } from '../context/AppContext';
 import { AlertCircle, Check, CheckCircle2, Copy, LoaderCircle, RefreshCw, Save, Search, X } from 'lucide-react';
 import { api } from '../lib/apiClient';
 import { useDismissOnOutside } from '../hooks/useDismissOnOutside';
@@ -34,6 +35,8 @@ interface FieldConfig {
   kind: CashAccount['accountType'];
   coaTypes?: string[];
   required: boolean;
+  /** Boleh kosong: transaksi memakai default global di Pengaturan · Akun Perkiraan. */
+  followsDefault?: boolean;
 }
 interface SectionConfig { title: string; description: string; rows: FieldConfig[] }
 
@@ -45,9 +48,9 @@ const sections: SectionConfig[] = [
   ] },
   { title: 'Persediaan & HPP', description: 'Akun beban yang dibukukan saat stok berubah.', rows: [
     { key: 'inventoryUsageCoaId', label: 'Biaya pemakaian barang', use: 'Pemakaian Barang', kind: 'coa', coaTypes: ['Expense'], required: true },
-    { key: 'cogsCoaId', label: 'Beban pokok penjualan', use: 'Faktur penjualan (HPP barang)', kind: 'coa', coaTypes: ['Expense'], required: true },
-    { key: 'stockVarianceCoaId', label: 'Beban selisih stok', use: 'Stok opname', kind: 'coa', coaTypes: ['Expense'], required: true },
-    { key: 'inventoryAdjustmentCoaId', label: 'Akun penyesuaian persediaan', use: 'Penyesuaian Persediaan', kind: 'coa', coaTypes: ['Equity', 'Expense'], required: true },
+    { key: 'cogsCoaId', label: 'Beban pokok penjualan', use: 'Faktur penjualan (HPP barang)', kind: 'coa', coaTypes: ['Expense'], required: true, followsDefault: true },
+    { key: 'stockVarianceCoaId', label: 'Beban selisih stok', use: 'Stok opname', kind: 'coa', coaTypes: ['Expense'], required: true, followsDefault: true },
+    { key: 'inventoryAdjustmentCoaId', label: 'Akun penyesuaian persediaan', use: 'Penyesuaian Persediaan', kind: 'coa', coaTypes: ['Equity', 'Expense'], required: true, followsDefault: true },
   ] },
   { title: 'Beban Cabang', description: 'Disiapkan lebih dulu. Belum ada transaksi yang membukukan ke akun ini.', rows: [
     { key: 'salaryExpenseCoaId', label: 'Beban gaji', use: 'Penggajian (modul belum tersedia)', kind: 'coa', coaTypes: ['Expense'], required: false },
@@ -66,8 +69,8 @@ function accountIssue(account: CashAccount, branchId: string, type: CashAccount[
   return account.mappingError || (account.postingEnabled !== true ? 'Kode perkiraan belum siap digunakan.' : '');
 }
 
-function AccountPicker({ label, branchId, type, coaTypes, value, accounts, disabled, onChange }: {
-  label: string; branchId: string; type: CashAccount['accountType']; coaTypes?: string[]; value?: string | null;
+function AccountPicker({ label, branchId, type, coaTypes, placeholder = 'Cari/Pilih...', value, accounts, disabled, onChange }: {
+  label: string; branchId: string; type: CashAccount['accountType']; coaTypes?: string[]; placeholder?: string; value?: string | null;
   accounts: CashAccount[]; disabled: boolean; onChange: (value: string | null) => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -147,7 +150,7 @@ function AccountPicker({ label, branchId, type, coaTypes, value, accounts, disab
       </div>}
       <div className="branch-cash-search">
         <input ref={searchInput} className="app-field-unstyled" role="combobox" autoComplete="off" aria-autocomplete="list" aria-label={label} aria-expanded={open} aria-controls={open ? id : undefined} aria-describedby={descriptionIds} aria-activedescendant={open && activeIndex >= 0 ? `${id}-option-${activeIndex}` : undefined}
-          disabled={disabled} placeholder="Cari/Pilih..." value={search}
+          disabled={disabled} placeholder={placeholder} value={search}
           onFocus={() => { setOpen(true); setActiveIndex(-1); }} onClick={() => setOpen(true)}
           onChange={event => { setSearch(event.target.value); setOpen(true); setActiveIndex(-1); }}
           onKeyDown={event => {
@@ -179,6 +182,7 @@ function AccountPicker({ label, branchId, type, coaTypes, value, accounts, disab
 }
 
 export default function BranchCashMappingSettings({ branch }: { branch: Branch }) {
+  const { data } = useApp();
   const [accounts, setAccounts] = useState<CashAccount[]>([]);
   const [draft, setDraft] = useState<Mapping>({ branchId: branch.id });
   const [saved, setSaved] = useState<Mapping>({ branchId: branch.id });
@@ -212,7 +216,12 @@ export default function BranchCashMappingSettings({ branch }: { branch: Branch }
   const patch: Partial<Record<MappingField, string | null>> = {};
   for (const field of mappingFields) if ((draft[field] || null) !== (saved[field] || null)) patch[field] = draft[field] || null;
   const changeCount = Object.keys(patch).length;
-  const missing = allRows.filter(row => row.required && !draft[row.key]).length;
+  // Akun yang boleh kosong karena transaksi memakai default global (Pengaturan · Akun Perkiraan).
+  const defaultFor = (row: FieldConfig) => {
+    const id = row.followsDefault ? data.settings.defaultAccounts?.[row.key] : null;
+    return id ? accounts.find(account => account.id === id) : undefined;
+  };
+  const missing = allRows.filter(row => row.required && !draft[row.key] && !defaultFor(row)).length;
   const busy = loading || saving || !!loadError;
 
   const setAccount = (field: MappingField, value: string | null) => {
@@ -263,9 +272,13 @@ export default function BranchCashMappingSettings({ branch }: { branch: Branch }
           {section.rows.map(row => <div className="bas-row" key={row.key}>
             <div className="bas-label"><span>{row.label}{row.required && <abbr title="Wajib diisi"> *</abbr>}</span><small>{row.use}</small></div>
             <div className="bas-control"><AccountPicker label={`${row.label} ${branch.name}`} branchId={branch.id} type={row.kind} coaTypes={row.coaTypes}
-              value={draft[row.key]} accounts={accounts} disabled={busy} onChange={value => setAccount(row.key, value)} /></div>
-            <div className={`bas-state ${draft[row.key] ? 'is-set' : row.required ? 'is-missing' : ''}`}>
-              {draft[row.key] ? <><CheckCircle2 size={14} aria-hidden="true" />Terisi</> : row.required ? <><AlertCircle size={14} aria-hidden="true" />Belum diatur</> : 'Opsional'}
+              placeholder={defaultFor(row) ? 'Kosongkan untuk ikut default' : undefined}
+              value={draft[row.key]} accounts={accounts} disabled={busy} onChange={value => setAccount(row.key, value)} />
+              {!draft[row.key] && defaultFor(row) && <p className="bas-default-note">Ikuti default: [{defaultFor(row)?.code}] {defaultFor(row)?.name}</p>}</div>
+            <div className={`bas-state ${draft[row.key] ? 'is-set' : defaultFor(row) ? 'is-default' : row.required ? 'is-missing' : ''}`}>
+              {draft[row.key] ? <><CheckCircle2 size={14} aria-hidden="true" />Terisi</>
+                : defaultFor(row) ? <><CheckCircle2 size={14} aria-hidden="true" />Ikuti default</>
+                : row.required ? <><AlertCircle size={14} aria-hidden="true" />Belum diatur</> : 'Opsional'}
             </div>
           </div>)}
         </section>)}
