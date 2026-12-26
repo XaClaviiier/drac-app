@@ -63,3 +63,11 @@ test('semua pengaturan cabang ada di satu halaman Cabang', () => {
   assert.doesNotMatch(settings, /Kode dokumen per cabang/);
   assert.doesNotMatch(settings, /BranchCashMappingSettings/);
 });
+
+test('akun cabang HPP/selisih/penyesuaian boleh kosong bila default global ada', () => {
+  const ui = source('src/components/BranchCashMappingSettings.tsx');
+  assert.equal((ui.match(/followsDefault: true/g) || []).length, 3);
+  assert.match(ui, /data\.settings\.defaultAccounts\?\.\[row\.key\]/);
+  assert.match(ui, /!draft\[row\.key\] && !defaultFor\(row\)/);
+  assert.match(ui, /Ikuti default/);
+});
