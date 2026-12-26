@@ -6,8 +6,8 @@ import { transformSync } from 'esbuild';
 const code = transformSync(fs.readFileSync(new URL('../src/lib/warningLamp.ts', import.meta.url), 'utf8'), { loader: 'ts', format: 'esm' }).code;
 const { buildWarningRows, summarizeWarnings, isAgedUnpaid } = await import(`data:text/javascript,${encodeURIComponent(code)}`);
 
-const all = { workOrders: true, negativeStock: true, belowMinimum: true, invoices: true, cash: true };
-const base = { workOrders: [], negativeStock: 0, belowMinimum: 0, agedInvoices: 0, unsubmittedCash: 0, can: all };
+const all = { workOrders: true, negativeStock: true, belowMinimum: true, invoices: true };
+const base = { workOrders: [], negativeStock: 0, belowMinimum: 0, agedInvoices: 0, can: all };
 
 test('lampu mati bila tidak ada masalah', () => {
   assert.deepEqual(summarizeWarnings(buildWarningRows(base)), { total: 0, level: null });
@@ -26,7 +26,7 @@ test('WO belum faktur merah hanya setelah kritis', () => {
 });
 
 test('baris tanpa hak akses tidak tampil', () => {
-  const rows = buildWarningRows({ ...base, negativeStock: 4, unsubmittedCash: 5000, can: { ...all, negativeStock: false, cash: false } });
+  const rows = buildWarningRows({ ...base, negativeStock: 4, can: { ...all, negativeStock: false } });
   assert.deepEqual(rows, []);
 });
 
