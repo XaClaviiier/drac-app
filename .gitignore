@@ -10,3 +10,6 @@ api/config.local.php
 .codex-tmp/
 outputs/
 .hermes/
+tmp/dev-router.php
+tmp/*.log
+tmp/dev-local.pids.json

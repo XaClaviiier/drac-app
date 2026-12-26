@@ -30,3 +30,18 @@ export function receiptItemsFromOrder(order: ReceiptFromOrder, items: Array<Pick
       requestItemId: line.requestItemId }];
   });
 }
+
+/** Sisa tiap baris Order Barang saat formulir dibuka: requestItemId → qty yang belum diterima. */
+export function orderRemainingByLine(order: ReceiptFromOrder): Record<string, number> {
+  return Object.fromEntries(order.lines.map(line => [line.requestItemId, line.qty]));
+}
+
+/** Sisa order untuk satu baris penerimaan; null bila bukan dari order atau barisnya di luar order. */
+export function orderRemainingForLine(remaining: Record<string, number> | undefined, line: Pick<GoodsReceiptItem, 'requestItemId'>): number | null {
+  if (!remaining || !line.requestItemId) return null;
+  return line.requestItemId in remaining ? remaining[line.requestItemId] : null;
+}
+
+export function exceedsOrderRemaining(qty: number, remaining: number | null): boolean {
+  return remaining !== null && qty > remaining;
+}

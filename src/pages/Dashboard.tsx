@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Activity, ArrowRight, Banknote, CalendarDays, Info, Landmark, RefreshCw, RotateCcw, Target, TrendingUp, Wallet } from 'lucide-react';
+import { Activity, ArrowRight, Banknote, CalendarDays, ChevronDown, Info, Landmark, RefreshCw, RotateCcw, Target, TrendingUp, Wallet } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { api } from '../lib/apiClient';
 import { useMinuteClock } from '../hooks/useMinuteClock';
@@ -53,6 +53,9 @@ function ManagementDashboard() {
   const range = invalidRange ? getDashboardRange('thisMonth', today, requestedRange) : proposedRange;
   const comparisonRange = getDashboardComparisonRange(range, comparison, invalidRange ? 'thisMonth' : period);
   const tab: DashboardTab = dashboardTabs.find(item => item.value === searchParams.get('tab'))?.value || 'omzet';
+  // Isi laporan bisa dilipat sampai tinggal baris tab; pilihan diingat per perangkat.
+  const [reportOpen, setReportOpen] = useState(() => { try { return localStorage.getItem('dashboard.reportOpen') !== '0'; } catch { return true; } });
+  const toggleReport = () => setReportOpen(open => { const next = !open; try { localStorage.setItem('dashboard.reportOpen', next ? '1' : '0'); } catch { /* abaikan */ } return next; });
   const updateTab = (next: DashboardTab) => { const params = new URLSearchParams(searchParams); params.set('tab', next); setSearchParams(params, { replace: true }); };
   const [draft, setDraft] = useState(requestedRange);
   const [rangeError, setRangeError] = useState('');
@@ -171,8 +174,9 @@ function ManagementDashboard() {
       <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-slate-500 sm:mt-3"><span className="inline-flex items-center gap-1.5 font-medium text-slate-700"><CalendarDays className="h-3.5 w-3.5" />{rangeLabel(range)} <span className="font-normal text-slate-600">· {dashboardDays(range)} hari</span></span>{comparisonRange && <span className="hidden sm:inline">Pembanding: {rangeLabel(comparisonRange)} · {dashboardDays(comparisonRange)} hari</span>}<button type="button" aria-label="Reset filter dashboard" onClick={() => updateFilters('thisMonth', 'previous')} className="-my-2 -mr-2 ml-auto flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 sm:hidden"><RotateCcw className="h-4 w-4" /></button></div>
     </section>
     {(dataLoadError || finance.errors.length > 0) && <div role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"><span className="flex min-w-0 flex-1 basis-60 items-start gap-2"><Info className="mt-0.5 h-4 w-4 flex-shrink-0" /><span>{dataLoadError ? 'Data transaksi belum berhasil diperbarui. ' : ''}{finance.errors.length > 0 ? `Data ${finance.errors.join(', ')} belum tersedia.` : ''}</span></span><button type="button" disabled={refreshing} onClick={refreshAll} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-amber-300 bg-white px-4 font-semibold text-amber-900 hover:bg-amber-100 disabled:opacity-60 sm:min-h-10"><RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />{refreshing ? 'Memuat…' : 'Coba lagi'}</button></div>}
-    {canViewFinancial && <div role="group" aria-label="Laporan dashboard" className="flex gap-1 rounded-lg bg-slate-100 p-1">{dashboardTabs.map(item => <button key={item.value} type="button" aria-label={`Laporan ${item.label}`} aria-pressed={tab === item.value} onClick={() => updateTab(item.value)} className={`flex min-h-11 flex-1 sm:min-h-10 items-center justify-center rounded-md px-3 text-center text-sm font-medium transition-colors ${tab === item.value ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-600 hover:bg-white/70'}`}><span className="sm:hidden">{item.label}</span><span className="hidden sm:inline">{item.full}</span></button>)}</div>}
-    {canViewFinancial && <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3" aria-label="Angka utama">
+    {canViewFinancial && <div className="flex items-stretch gap-2"><div role="group" aria-label="Laporan dashboard" className="flex flex-1 gap-1 rounded-lg bg-slate-100 p-1">{dashboardTabs.map(item => <button key={item.value} type="button" aria-label={`Laporan ${item.label}`} aria-pressed={tab === item.value} onClick={() => updateTab(item.value)} className={`flex min-h-11 flex-1 sm:min-h-10 items-center justify-center rounded-md px-3 text-center text-sm font-medium transition-colors ${tab === item.value ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-600 hover:bg-white/70'}`}><span className="sm:hidden">{item.label}</span><span className="hidden sm:inline">{item.full}</span></button>)}</div>
+      <button type="button" aria-expanded={reportOpen} aria-label={reportOpen ? 'Lipat isi laporan' : 'Tampilkan isi laporan'} onClick={toggleReport} className="flex min-h-11 w-11 flex-shrink-0 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-600 hover:border-blue-400 hover:text-blue-700 sm:min-h-10 sm:w-10"><ChevronDown className={`h-4 w-4 transition-transform ${reportOpen ? '' : '-rotate-90'}`} /></button></div>}
+    {canViewFinancial && reportOpen && <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3" aria-label="Angka utama">
       {tab === 'omzet' && <SummaryCard label="Omzet" icon={<TrendingUp className="h-4 w-4" />} value={invoicesReady ? money(metrics.sales) : unavailable} shortValue={invoicesReady ? compact(metrics.sales) : undefined} scope="Periode terpilih" to={invoiceLink} accent>
         {invoicesReady && <><p>{metrics.invoiceCount} faktur · rata-rata {compact(metrics.averageInvoice)}</p><SalesChange value={metrics.sales} previous={metrics.previousSales} /></>}
       </SummaryCard>}
@@ -186,7 +190,7 @@ function ManagementDashboard() {
         {invoicesReady && <><p>{metrics.receivableCount} faktur belum lunas</p><p className={agedBalance > 0 ? 'font-medium text-amber-700' : ''}>{compact(agedBalance)} berumur &gt;7 hari</p></>}
       </SummaryCard>}
     </section>}
-    {tab === 'omzet' && canViewBranchPerformance && <section className={panelClass} id="dashboard-branches">
+    {reportOpen && tab === 'omzet' && canViewBranchPerformance && <section className={panelClass} id="dashboard-branches">
       <div className="p-4 sm:p-5"><SectionTitle title={currentBranchId === 'ALL' ? 'Performa cabang' : `Performa ${branchName}`} subtitle={`Realisasi berdasarkan tanggal faktur · ${rangeLabel(range)}`} aside={<span className="text-xs font-medium text-slate-500">{metrics.rows.length} cabang</span>} /></div>
       {!invoicesReady ? <Unavailable loading={pending} /> : <>
         {!currentMonth && <p className="mx-4 mb-4 flex items-start gap-2 rounded-lg bg-slate-50 p-3 text-xs text-slate-600"><Info className="h-4 w-4 flex-shrink-0" />Target dan estimasi ditampilkan untuk bulan berjalan. Target historis belum tersedia.</p>}
@@ -194,11 +198,11 @@ function ManagementDashboard() {
         {currentMonth && <p className="border-t border-slate-100 px-5 py-3 text-[11px] leading-relaxed text-slate-500">Estimasi memakai rata-rata omzet per hari kalender, bukan pendapatan yang sudah pasti. Tanda — berarti target belum tersedia atau belum ditetapkan.</p>}
       </>}
     </section>}
-      {tab === 'omzet' && canViewBranchPerformance && <section className={`${panelClass} p-4 sm:p-5`}>
+      {reportOpen && tab === 'omzet' && canViewBranchPerformance && <section className={`${panelClass} p-4 sm:p-5`}>
         <SectionTitle title="Tren omzet" subtitle={`${metrics.trendUnit === 'week' ? 'Per kelompok 7 hari' : 'Harian'} · berdasarkan tanggal faktur`} aside={invoiceLink && <Link to={invoiceLink} className="inline-flex items-center gap-1 whitespace-nowrap text-xs font-semibold text-blue-700">Lihat faktur<ArrowRight className="h-3.5 w-3.5" /></Link>} />
         {invoicesReady ? <SalesChart metrics={metrics} range={range} comparisonRange={comparisonRange} canOpenInvoices={hasPermission('invoice:view')} /> : <Unavailable loading={pending} />}
       </section>}
-    {tab === 'kas' && canViewFinancial && <section className={`${panelClass} p-4 sm:p-5`}>
+    {reportOpen && tab === 'kas' && canViewFinancial && <section className={`${panelClass} p-4 sm:p-5`}>
       <SectionTitle title="Posisi uang saat ini" subtitle="Saldo berjalan seluruh periode · tidak berubah mengikuti filter tanggal" aside={<Landmark className="h-4 w-4 text-slate-400" />} />
       <div className={`mt-4 grid gap-3 ${SHOW_TARGET_AND_CASH ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>{[
         ...(SHOW_TARGET_AND_CASH ? [{ label: 'Saldo kas', value: dataReady && cashAccounts ? money(cashAccounts.reduce((sum, row) => sum + Number(row.balance || 0), 0)) : unavailable, note: cashAccounts ? `${cashAccounts.length} rekening kas aktif` : 'Data rekening belum tersedia', to: '/cash-accounts' }] : []),

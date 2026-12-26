@@ -5,7 +5,7 @@ import { List, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { localDateKey } from '../lib/date';
 import type { GoodsReceiptItem } from '../types';
-import { receiptItemsFromOrder, type ReceiptFromOrder } from '../lib/receiptFromOrder';
+import { orderRemainingByLine, receiptItemsFromOrder, type ReceiptFromOrder } from '../lib/receiptFromOrder';
 import useAccurateDialogs from '../hooks/useAccurateDialogs';
 import AccurateNotificationDialog from '../components/AccurateNotificationDialog';
 import { ui } from '../components/ui/interfaceStandards';
@@ -20,6 +20,8 @@ type ReceiptForm = {
   deliveryOther: string; shippingNotes: string; shippingCost: number | null; notes: string; receivedById: string; items: GoodsReceiptItem[];
   /** Diisi saat penerimaan dibuat dari Order Barang. */
   requestId?: string; requestNumber?: string;
+  /** Sisa tiap baris order saat formulir dibuka (requestItemId → qty), untuk kolom Sisa Order. */
+  requestRemaining?: Record<string, number>;
 };
 
 function restoreDraft(key: string, blank: ReceiptForm): ReceiptForm | null {
@@ -83,7 +85,7 @@ function ReceiptWorkspaceSession({ storageKey }: { storageKey: string }) {
   useEffect(() => {
     if (!fromOrder || !isNew || !canCreate || handledOrderState.current === location.key) return;
     handledOrderState.current = location.key;
-    const seed = () => setDraft({ ...blank, requestId: fromOrder.id, requestNumber: fromOrder.requestNumber, items: receiptItemsFromOrder(fromOrder, data.items) });
+    const seed = () => setDraft({ ...blank, requestId: fromOrder.id, requestNumber: fromOrder.requestNumber, requestRemaining: orderRemainingByLine(fromOrder), items: receiptItemsFromOrder(fromOrder, data.items) });
     navigate(location.pathname, { replace: true, state: null });
     if (!draft?.items.length) { seed(); return; }
     void askAccurateConfirmation({ title: 'Ganti draf penerimaan?', message: `Ganti draf penerimaan dengan barang dari Order Barang ${fromOrder.requestNumber}? Barang di draf sekarang akan diganti.`, confirmLabel: 'Ganti dengan Order', cancelLabel: 'Pertahankan draf' })
