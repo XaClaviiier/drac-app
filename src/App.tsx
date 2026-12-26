@@ -41,6 +41,7 @@ const InventoryReport = lazy(() => import('./pages/InventoryReport'));
 const StockCardReport = lazy(() => import('./pages/StockCardReport'));
 const StockMovementReport = lazy(() => import('./pages/StockMovementReport'));
 const CashBankReport = lazy(() => import('./pages/CashBankReport'));
+const ProfitLossReport = lazy(() => import('./pages/ProfitLossReport'));
 const HistoricalQuickEntry = lazy(() => import('./pages/HistoricalQuickEntry'));
 const OpeningStockImport = lazy(() => import('./pages/OpeningStockImport'));
 const StockReorderReport = lazy(() => import('./pages/StockReorderReport'));
@@ -126,6 +127,7 @@ function AppRoutes() {
         <Route path="reports/stock-count-sheet" element={protectedPage('stock_opname:view', <StockCountSheetReport />)} />
         <Route path="reports/stock-count-sheet-print" element={protectedAnyPage(['report:view', 'report:stock_opname'], <StockCountSheetPrintReport />)} />
         <Route path="reports/cash-bank" element={protectedAnyPage(['report:view', 'report:financial'], <CashBankReport />)} />
+        <Route path="reports/profit-loss" element={protectedAnyPage(['report:view', 'report:financial'], <ProfitLossReport />)} />
         <Route path="reports" element={protectedAnyPage(['report:view', 'report:workorders', 'report:sales', 'report:purchases', 'report:inventory', 'report:stock_card', 'report:stock_movements', 'report:stock_opname', 'report:financial', 'report:performance', 'report:audit'], <ReportsIndex />)} />
         <Route path="performance-bonus" element={protectedAnyPage(['report:view', 'report:performance'], <PerformanceBonus />)} />
         <Route path="items" element={protectedPage('item:view', <ItemsAndServices />)} />

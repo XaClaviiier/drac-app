@@ -29,6 +29,7 @@ const reports: ReportDefinition[] = [
   { id: 'inventory-attention', label: 'Stok Kosong / Minus', description: 'Pintasan filter stok nol dan negatif pada setiap gudang.', category: 'gudang', icon: PackageX, path: '/reports/inventory?availability=ATTENTION', permission: 'report:inventory' },
   { id: 'stock-count-sheet', label: 'Lembar Penghitungan Stok', description: 'Lembar stok opname fisik yang dapat difilter dan dicetak.', category: 'gudang', icon: ClipboardList, path: '/reports/stock-count-sheet-print', permission: 'report:stock_opname' },
   { id: 'cash-bank', label: 'Laporan Kas & Bank', description: 'Penerimaan, pengeluaran, transfer, serta saldo setiap akun.', category: 'keuangan', icon: Landmark, path: '/reports/cash-bank', permission: 'report:financial' },
+  { id: 'profit-loss', label: 'Laporan Laba Rugi', description: 'Pendapatan, beban pokok, dan beban per cabang beserta konsolidasi.', category: 'keuangan', icon: FileBarChart, path: '/reports/profit-loss', permission: 'report:financial' },
   { id: 'performance-bonus', label: 'Kinerja & Bonus', description: 'Kehadiran, produktivitas teknisi, aturan, dan pembayaran bonus.', category: 'operasional', icon: Coins, path: '/performance-bonus', permission: 'report:performance' },
   { id: 'audit-log', label: 'Audit Log', description: 'Riwayat aktivitas dan perubahan data oleh pengguna.', category: 'audit', icon: History, permission: 'report:audit' },
 ];

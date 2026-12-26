@@ -334,6 +334,7 @@ const pageTitles: Record<string, string> = {
   "/item-usages": "Pemakaian Barang",
   "/help": "Dokumentasi Online",
   "/reports/cash-bank": "Laporan Kas & Bank",
+  "/reports/profit-loss": "Laporan Laba Rugi",
   "/cash-accounts": "Kas Cabang",
   "/bank-accounts": "Rekening Bank",
   "/branch-deposits": "Setoran Cabang",
