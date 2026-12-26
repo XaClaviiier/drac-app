@@ -1274,6 +1274,16 @@ function ensureBranchUsageAccountMappingSchema(PDO $pdo): void {
     ensureTableColumn($pdo,'branch_account_settings','inventory_usage_coa_id','VARCHAR(64) NULL AFTER inventory_coa_id');
 }
 
+function ensureBranchAccountMappingV2Schema(PDO $pdo): void {
+    if (!$pdo->query("SHOW TABLES LIKE 'branch_account_settings'")->fetchColumn()) return;
+    $after = 'inventory_usage_coa_id';
+    foreach (BRANCH_COA_FIELDS as $field) {
+        if ($field['column'] === 'inventory_usage_coa_id') continue;
+        ensureTableColumn($pdo, 'branch_account_settings', $field['column'], "VARCHAR(64) NULL AFTER {$after}");
+        $after = $field['column'];
+    }
+}
+
 function grantInitialStockOpnamePermissions(PDO $pdo): void {
     if (!$pdo->query("SHOW TABLES LIKE 'roles'")->fetch()) return;
     $pdo->exec("CREATE TABLE IF NOT EXISTS app_schema_migrations (
@@ -2295,22 +2305,24 @@ function getDefaultAccountSettings(PDO $pdo, ?string $branchId = null): array {
         $global = [];
     }
     if ($branchId === null || $branchId === '') return $global;
-    $stmt = $pdo->prepare('SELECT receivable_coa_id,service_revenue_coa_id,goods_revenue_coa_id,inventory_coa_id,inventory_usage_coa_id FROM branch_account_settings WHERE branch_id=?');
+    // SELECT * supaya kolom akun cabang yang baru tidak wajib ada di skema lama.
+    $stmt = $pdo->prepare('SELECT * FROM branch_account_settings WHERE branch_id=?');
     $stmt->execute([$branchId]);
     $legacy = $stmt->fetch() ?: [];
+    // Akun bersama: default global menang, nilai cabang hanya mengisi yang kosong.
     $fallback = [
         'receivableCoaId' => $legacy['receivable_coa_id'] ?? null,
         'serviceRevenueCoaId' => $legacy['service_revenue_coa_id'] ?? null,
         'goodsRevenueCoaId' => $legacy['goods_revenue_coa_id'] ?? null,
         'inventoryCoaId' => $legacy['inventory_coa_id'] ?? null,
-        'inventoryUsageCoaId' => $legacy['inventory_usage_coa_id'] ?? null,
     ];
     foreach ($fallback as $key => $value) {
-        if ($key === 'inventoryUsageCoaId' && $value) {
-            $global[$key] = $value;
-        } elseif (($global[$key] ?? '') === '' && $value) {
-            $global[$key] = $value;
-        }
+        if (($global[$key] ?? '') === '' && $value) $global[$key] = $value;
+    }
+    // Akun per cabang: nilai cabang menang atas default global, lalu kode fallback.
+    foreach (BRANCH_COA_FIELDS as $key => $field) {
+        $value = trim((string)($legacy[$field['column']] ?? ''));
+        if ($value !== '') $global[$key] = $value;
     }
     return $global;
 }

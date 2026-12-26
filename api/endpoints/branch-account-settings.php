@@ -4,7 +4,8 @@ function mapBranchAccountSetting(array $r): array {
         'bankAccountId'=>$r['bank_account_id'],'qrisAccountId'=>null,
         'depositDestinationAccountId'=>$r['deposit_destination_account_id'],'receivableCoaId'=>$r['receivable_coa_id'],
         'serviceRevenueCoaId'=>$r['service_revenue_coa_id'],'goodsRevenueCoaId'=>$r['goods_revenue_coa_id'],
-        'inventoryCoaId'=>$r['inventory_coa_id'],'inventoryUsageCoaId'=>$r['inventory_usage_coa_id'] ?? null];
+        'inventoryCoaId'=>$r['inventory_coa_id']]
+        + array_combine(array_keys(BRANCH_COA_FIELDS),array_map(static fn(array $f)=>$r[$f['column']] ?? null,array_values(BRANCH_COA_FIELDS)));
 }
 switch($method){
 case 'GET':
@@ -20,8 +21,8 @@ case 'PUT':
         'depositDestinationAccountId'=>'deposit_destination_account_id',
         'receivableCoaId'=>'receivable_coa_id','serviceRevenueCoaId'=>'service_revenue_coa_id',
         'goodsRevenueCoaId'=>'goods_revenue_coa_id','inventoryCoaId'=>'inventory_coa_id',
-        'inventoryUsageCoaId'=>'inventory_usage_coa_id',
     ];
+    foreach (BRANCH_COA_FIELDS as $key=>$meta) $fields[$key]=$meta['column'];
     $pdo->beginTransaction();
     try {
         // Serialize writes even when this branch does not yet have a settings row.
@@ -50,16 +51,11 @@ case 'PUT':
             }
             requireCashLedgerAccount($pdo,$next[$field]);
         }
-        if (array_key_exists('inventoryUsageCoaId',$d) && $next['inventoryUsageCoaId']) {
-            $check=$pdo->prepare("SELECT a.id,a.account_type,a.is_active,EXISTS(SELECT 1 FROM chart_of_accounts c WHERE c.parent_id=a.id) has_children FROM chart_of_accounts a WHERE a.id=? FOR UPDATE");
-            $check->execute([$next['inventoryUsageCoaId']]);
-            $account=$check->fetch();
-            if (!$account || !$account['is_active'] || $account['account_type']!=='Expense' || $account['has_children']) {
-                throw new InvalidArgumentException('Biaya pemakaian harus berupa akun detail Beban yang aktif');
-            }
+        foreach (array_keys(BRANCH_COA_FIELDS) as $key) {
+            if (array_key_exists($key,$d) && $next[$key]) assertBranchCoaAccount($pdo,$key,$next[$key]);
         }
-        $pdo->prepare('INSERT INTO branch_account_settings(branch_id,cash_account_id,bank_account_id,deposit_destination_account_id,receivable_coa_id,service_revenue_coa_id,goods_revenue_coa_id,inventory_coa_id,inventory_usage_coa_id)
-            VALUES(?,?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE cash_account_id=VALUES(cash_account_id),bank_account_id=VALUES(bank_account_id),deposit_destination_account_id=VALUES(deposit_destination_account_id),receivable_coa_id=VALUES(receivable_coa_id),service_revenue_coa_id=VALUES(service_revenue_coa_id),goods_revenue_coa_id=VALUES(goods_revenue_coa_id),inventory_coa_id=VALUES(inventory_coa_id),inventory_usage_coa_id=VALUES(inventory_usage_coa_id)')
+        $columns=array_values($fields);
+        $pdo->prepare('INSERT INTO branch_account_settings(branch_id,'.implode(',',$columns).') VALUES(?'.str_repeat(',?',count($columns)).') ON DUPLICATE KEY UPDATE '.implode(',',array_map(static fn(string $c)=>"$c=VALUES($c)",$columns)))
             ->execute([$id,...array_values($next)]);
         $pdo->commit();
         respondSuccess(null,'Pemetaan akun cabang disimpan');

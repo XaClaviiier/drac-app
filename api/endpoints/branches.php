@@ -21,7 +21,9 @@ switch ($method) {
             saveBranchDocumentCode($pdo, $branchId, (string)($d['documentCode'] ?? ''));
             provisionBranch($pdo, ['id'=>$branchId,'code'=>$d['code'],'name'=>$d['name'],'address'=>$d['address'] ?? ''],
                 ['cash'=>(string)($d['cashLedgerAccountId'] ?? ''),'bank'=>(string)($d['bankLedgerAccountId'] ?? '')],
-                static fn(string $ledger) => validateCashLedgerMapping($pdo, $ledger));
+                static fn(string $ledger) => validateCashLedgerMapping($pdo, $ledger),
+                is_array($d['accountMapping'] ?? null) ? $d['accountMapping'] : [],
+                static fn(string $key, string $accountId) => assertBranchCoaAccount($pdo, $key, $accountId));
             $pdo->commit();respondSuccess(null, 'Cabang ditambahkan');
         } catch(Throwable $error) {if($pdo->inTransaction())$pdo->rollBack();respondError($error->getMessage(),transactionExceptionStatus($error,422));}
         break;

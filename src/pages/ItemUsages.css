@@ -18,6 +18,8 @@
 .usage-account-field { display:grid; grid-template-columns:205px minmax(200px,460px); align-items:start; gap:12px; padding:0 18px; margin:10px 0; line-height:32px; }
 .usage-account-field > div { min-width:0; }
 .usage-account-field input { width:100%; }
+.usage-account-field .adjustment-link { background:none; border:0; padding:0; color:#1d4ed8; font:inherit; text-decoration:underline; cursor:pointer; }
+.usage-account-field .adjustment-link:disabled { opacity:.5; cursor:default; }
 .usage-selected-account { display:flex; align-items:center; justify-content:space-between; gap:8px; width:100%; min-height:35px; padding:3px 8px; border:1px solid #bbb; border-radius:3px; text-align:left; line-height:24px; }
 .usage-selected-account svg { flex-shrink:0; }
 .usage-footer { display:flex; align-items:flex-start; justify-content:space-between; gap:15px; margin-top:12px; }

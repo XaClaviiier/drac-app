@@ -24,6 +24,7 @@ try {
     ensureApiSupportTablesVersioned($pdo, 'api_support_20260910_coa_details_v1');
     ensureApiSupportTablesVersioned($pdo, 'api_support_20261209_work_order_quotation_note_v1');
     runVersionedApiBootstrap($pdo, 'api_support_20261116_branch_usage_account_mapping_v1', 'ensureBranchUsageAccountMappingSchema');
+    runVersionedApiBootstrap($pdo, 'api_support_20261226_branch_account_mapping_v2', 'ensureBranchAccountMappingV2Schema');
     runVersionedApiBootstrap($pdo, 'api_support_20261116_item_usage_schema_v1', 'ensureItemUsageSchema');
     // v2 juga memperbaiki role pegawai yang sudah ada agar dapat mengisi dan
     // mem-posting Pemakaian Barang tanpa memberi akses koreksi HPP.
