@@ -41,6 +41,19 @@ jobs:
         run: |
           php -l api/endpoints/work-orders.php
           find api -name '*.php' -print0 | xargs -0 -n1 php -l
+      - name: Verify profit-loss report on isolated MySQL 5.7
+        run: |
+          # Fixture cash-ledger menolak port 3306 dan memakai root tanpa sandi, jadi butuh MySQL terpisah.
+          docker run -d --name drac-cash-test -e MYSQL_ALLOW_EMPTY_PASSWORD=yes -p 127.0.0.1:33317:3306 mysql:5.7
+          for i in $(seq 1 60); do
+            docker exec drac-cash-test mysql -h127.0.0.1 -uroot -e 'SELECT 1' >/dev/null 2>&1 && break
+            sleep 2
+          done
+          docker exec drac-cash-test mysql -h127.0.0.1 -uroot -e 'SELECT 1' >/dev/null
+          DRAC_CASH_TEST_MYSQL_PORT=33317 node --test tests/profit-loss-report.test.mjs
+      - name: Stop isolated profit-loss MySQL
+        if: always()
+        run: docker rm -f drac-cash-test || true
       - name: Create pre-migration work_orders table
         run: |
           docker exec "${{ job.services.mysql.id }}" mysql -uroot -proot drac_verify -e "
