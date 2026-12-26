@@ -1,5 +1,5 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { Fragment, useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { AlertTriangle, ArrowLeft, CheckCircle2, Plus, Save } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { api } from '../lib/apiClient';
@@ -11,13 +11,29 @@ type DetailTab = 'Umum' | 'Dokumen' | 'Kas & Akun' | 'Gudang' | 'Pengguna';
 type LedgerAccount = { id: string; code: string; name: string; accountType: string; detailType?: string | null; normalBalance?: string; parentId?: string | null; isActive?: boolean };
 
 const MAIN_BRANCH_ID = 'BR-001';
-const emptyForm = { code: '', name: '', address: '', phone: '', personInCharge: '', reviewUrl: '', isActive: true, documentCode: '', cashLedgerAccountId: '', bankLedgerAccountId: '' };
+const emptyForm = { code: '', name: '', address: '', phone: '', personInCharge: '', reviewUrl: '', isActive: true, documentCode: '', cashLedgerAccountId: '', bankLedgerAccountId: '', accountMapping: {} as Record<string, string> };
+
+// Akun per cabang yang bisa dipilih saat membuat cabang. Kosong = ikut default
+// global, lalu cabang utama. Harus sejajar dengan BRANCH_COA_FIELDS di api/branch-setup.php.
+const newBranchAccountGroups: Array<{ title: string; rows: Array<{ key: string; label: string; types: string[] }> }> = [
+  { title: 'Persediaan & HPP', rows: [
+    { key: 'inventoryUsageCoaId', label: 'Biaya pemakaian barang', types: ['Expense'] },
+    { key: 'cogsCoaId', label: 'Beban pokok penjualan', types: ['Expense'] },
+    { key: 'stockVarianceCoaId', label: 'Beban selisih stok', types: ['Expense'] },
+    { key: 'inventoryAdjustmentCoaId', label: 'Akun penyesuaian persediaan', types: ['Equity', 'Expense'] },
+  ] },
+  { title: 'Beban Cabang', rows: [
+    { key: 'salaryExpenseCoaId', label: 'Beban gaji', types: ['Expense'] },
+    { key: 'operatingExpenseCoaId', label: 'Beban operasional', types: ['Expense'] },
+  ] },
+];
 const inputClass = 'w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 disabled:bg-gray-100';
 const primaryButton = 'inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50';
 
 export default function Branches() {
   const { data, currentUser, addBranch, updateBranch, deleteBranch, hasPermission } = useApp();
   const { askAccurateConfirmation, accurateDialogs } = useAccurateDialogs();
+  const [searchParams, setSearchParams] = useSearchParams();
   // null = daftar, 'new' = cabang baru, selain itu id cabang.
   const [selected, setSelected] = useState<string | null>(null);
   const [tab, setTab] = useState<DetailTab>('Umum');
@@ -37,12 +53,24 @@ export default function Branches() {
   const staff = data.users.filter(user => !user.isOwner);
   const branchIdsOf = (user: (typeof data.users)[number]) => (user.branchIds?.length ? user.branchIds : [user.branchId]);
 
+  // Tautan dalam: /branches?branch=<id>&tab=akun membuka tab Kas & Akun cabang itu.
+  const deepBranchId = searchParams.get('branch');
+  useEffect(() => {
+    if (!deepBranchId || !data.branches.length) return;
+    const target = data.branches.find(item => item.id === deepBranchId);
+    if (!target) return;
+    open(target);
+    if (searchParams.get('tab') === 'akun' && hasPermission('settings:edit')) setTab('Kas & Akun');
+    setSearchParams({}, { replace: true });
+  }, [deepBranchId, data.branches.length]);
+
   useEffect(() => {
     if (!isNew || !hasPermission('settings:view')) return;
     api.get<LedgerAccount[]>('chart-of-accounts').then(result => { if (result.success) setLedgers(result.data || []); });
   }, [isNew]);
 
   const parentIds = new Set(ledgers.map(account => account.parentId).filter(Boolean));
+  const detailLedgers = ledgers.filter(account => account.isActive !== false && !parentIds.has(account.id));
   const cashLedgers = ledgers.filter(account => account.accountType === 'Asset' && account.detailType === 'Kas & Bank'
     && account.normalBalance === 'Debit' && account.isActive !== false && !parentIds.has(account.id));
 
@@ -59,7 +87,12 @@ export default function Branches() {
     setSaving(true); setError(''); setNotice('');
     const payload: Branch = { id: isNew ? Date.now().toString() : selected!, ...form, documentCode: form.documentCode || undefined };
     try {
-      if (isNew) { await addBranch(payload); setSelected(payload.id); setNotice('Cabang dibuat beserta gudang utamanya.'); }
+      if (isNew) {
+        await addBranch(payload); setSelected(payload.id);
+        // Buka tab akun supaya pengguna langsung memeriksa hasil pengisian otomatis.
+        if (hasPermission('settings:edit')) setTab('Kas & Akun');
+        setNotice('Cabang dibuat beserta gudang utamanya. Periksa akun cabang di bawah.');
+      }
       else { await updateBranch(payload.id, payload); setNotice('Perubahan disimpan.'); }
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'Cabang gagal disimpan');
@@ -147,11 +180,12 @@ export default function Branches() {
         <button type="button" onClick={() => setSelected(null)} className="inline-flex items-center gap-1 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-700 hover:bg-gray-50"><ArrowLeft className="h-4 w-4" /> Daftar</button>
         <h2 className="text-lg font-semibold text-gray-900">{isNew ? 'Cabang Baru' : branch?.name}</h2>
       </div>
-      {!isNew && (missing.length
+      {!isNew && branch && (missing.length
         ? <p className="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800"><AlertTriangle className="h-4 w-4" /> Belum lengkap: {missing.join(', ')}.</p>
         : <p className="flex items-center gap-2 text-sm text-emerald-700"><CheckCircle2 className="h-4 w-4" /> Kode dokumen dan gudang utama sudah ada.</p>)}
       {error && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
       {notice && <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700">{notice}</p>}
+      {!isNew && !branch && <p role="alert" className="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800"><AlertTriangle className="h-4 w-4" /> Cabang ini belum bisa diakses oleh akun Anda. Minta Owner memberi akses lewat tab Pengguna, lalu muat ulang halaman.</p>}
 
       <div className="rounded-xl border border-gray-200 bg-white">
         {!!tabs.length && (
@@ -170,11 +204,23 @@ export default function Branches() {
                 <label className="flex items-center gap-2 text-sm text-gray-700"><input type="checkbox" disabled={!canSave || isMain} checked={form.isActive} onChange={event => setForm({ ...form, isActive: event.target.checked })} className="h-4 w-4 rounded" /> Aktif</label>
               </>}
               {(isNew || tab === 'Dokumen') && documentCodeField}
-              {isNew && hasPermission('settings:view') && <div className="grid gap-4 md:grid-cols-2">{ledgerField('cashLedgerAccountId', 'Akun kas tunai')}{ledgerField('bankLedgerAccountId', 'Akun bank / transfer')}</div>}
+              {isNew && hasPermission('settings:view') && <fieldset className="space-y-4 border-t border-gray-200 pt-4">
+                <legend className="pr-2 text-sm font-semibold text-gray-900">Akun cabang</legend>
+                <p className="text-xs text-gray-500">Akun yang dikosongkan mengikuti default Pengaturan, lalu cabang utama. Semuanya bisa diubah nanti di tab Kas &amp; Akun.</p>
+                <div className="grid gap-4 md:grid-cols-2">{ledgerField('cashLedgerAccountId', 'Akun kas tunai')}{ledgerField('bankLedgerAccountId', 'Akun bank / transfer')}</div>
+                {newBranchAccountGroups.map(group => <div key={group.title} className="grid gap-4 md:grid-cols-2">
+                  {group.rows.map(row => <Fragment key={row.key}>{field(row.label, (
+                    <select className={inputClass} value={form.accountMapping[row.key] || ''} onChange={event => setForm({ ...form, accountMapping: { ...form.accountMapping, [row.key]: event.target.value } })}>
+                      <option value="">Ikuti default</option>
+                      {detailLedgers.filter(account => row.types.includes(account.accountType)).map(account => <option key={account.id} value={account.id}>{account.code} · {account.name}</option>)}
+                    </select>
+                  ))}</Fragment>)}
+                </div>)}
+              </fieldset>}
               {saveBar}
             </form>
           )}
-          {!isNew && tab === 'Kas & Akun' && branch && <BranchCashMappingSettings branches={[branch]} />}
+          {!isNew && tab === 'Kas & Akun' && branch && <BranchCashMappingSettings branch={branch} />}
           {!isNew && tab === 'Gudang' && (
             <div className="space-y-2">
               {warehouses.map(item => <p key={item.id} className="rounded-lg border border-gray-200 px-3 py-2.5 text-sm"><span className="font-mono text-blue-700">{item.code}</span> · {item.name}{item.isDefault && ' · utama'}{!item.isActive && ' · nonaktif'}</p>)}

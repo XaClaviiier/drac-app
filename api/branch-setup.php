@@ -7,6 +7,28 @@
 
 const BRANCH_LEGACY_RECEIPT_LETTERS = ['BR-001' => 'P', 'BR-002' => 'C', 'BR-003' => 'M'];
 
+/**
+ * Akun jurnal yang berbeda per cabang. Dipakai bersama oleh skema, endpoint
+ * pemetaan, pembuatan cabang, dan pembacaan default.
+ * Kunci = nama di API; nilai = kolom, label, dan jenis akun perkiraan yang boleh dipilih.
+ */
+const BRANCH_COA_FIELDS = [
+    'inventoryUsageCoaId' => ['column' => 'inventory_usage_coa_id', 'label' => 'Biaya pemakaian barang', 'types' => ['Expense']],
+    'cogsCoaId' => ['column' => 'cogs_coa_id', 'label' => 'Beban pokok penjualan', 'types' => ['Expense']],
+    'stockVarianceCoaId' => ['column' => 'stock_variance_coa_id', 'label' => 'Beban selisih stok opname', 'types' => ['Expense']],
+    'inventoryAdjustmentCoaId' => ['column' => 'inventory_adjustment_coa_id', 'label' => 'Akun penyesuaian persediaan', 'types' => ['Equity', 'Expense']],
+    'salaryExpenseCoaId' => ['column' => 'salary_expense_coa_id', 'label' => 'Beban gaji', 'types' => ['Expense']],
+    'operatingExpenseCoaId' => ['column' => 'operating_expense_coa_id', 'label' => 'Beban operasional', 'types' => ['Expense']],
+];
+
+/** Akun bersama semua cabang. Hanya disalin sebagai cadangan; default global tetap menang. */
+const BRANCH_SHARED_COA_FIELDS = [
+    'receivableCoaId' => 'receivable_coa_id',
+    'serviceRevenueCoaId' => 'service_revenue_coa_id',
+    'goodsRevenueCoaId' => 'goods_revenue_coa_id',
+    'inventoryCoaId' => 'inventory_coa_id',
+];
+
 function isMainBranch(string $branchId): bool {
     return $branchId === 'BR-001';
 }
@@ -80,14 +102,30 @@ function saveBranchDocumentCode(PDO $pdo, string $branchId, string $code): void 
     $pdo->prepare($sql)->execute([$json]);
 }
 
+/** Akun cabang harus akun detail aktif dengan jenis yang sesuai fungsinya. */
+function assertBranchCoaAccount(PDO $pdo, string $key, string $accountId): void {
+    $field = BRANCH_COA_FIELDS[$key] ?? null;
+    if (!$field) throw new InvalidArgumentException('Jenis akun cabang tidak dikenal');
+    $lock = $pdo->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql' ? ' FOR UPDATE' : '';
+    $stmt = $pdo->prepare('SELECT a.account_type,a.is_active,EXISTS(SELECT 1 FROM chart_of_accounts c WHERE c.parent_id=a.id) has_children FROM chart_of_accounts a WHERE a.id=?' . $lock);
+    $stmt->execute([$accountId]);
+    $account = $stmt->fetch();
+    if (!$account || !$account['is_active'] || !in_array($account['account_type'], $field['types'], true) || $account['has_children']) {
+        $kinds = implode(' atau ', array_map(static fn(string $type): string => $type === 'Expense' ? 'Beban' : ($type === 'Equity' ? 'Ekuitas' : $type), $field['types']));
+        throw new InvalidArgumentException($field['label'] . ' harus berupa akun detail ' . $kinds . ' yang aktif');
+    }
+}
+
 /**
  * Siapkan kelengkapan cabang baru. Kas/bank hanya dibuat bila akun perkiraannya
  * dipilih: akun tanpa perkiraan tidak bisa dipakai membukukan apa pun.
  *
  * @param array{cash?:string,bank?:string} $ledgerIds
  * @param callable(string):void $validateLedger
+ * @param array<string,string> $coaIds akun per cabang yang dipilih pengguna, kunci dari BRANCH_COA_FIELDS
+ * @param null|callable(string,string):void $validateCoa
  */
-function provisionBranch(PDO $pdo, array $branch, array $ledgerIds, callable $validateLedger): void {
+function provisionBranch(PDO $pdo, array $branch, array $ledgerIds, callable $validateLedger, array $coaIds = [], ?callable $validateCoa = null): void {
     $branchId = (string)$branch['id'];
     $name = (string)$branch['name'];
     $label = static fn(string $prefix): string => mb_substr($prefix . ' ' . $name, 0, 100);
@@ -105,10 +143,33 @@ function provisionBranch(PDO $pdo, array $branch, array $ledgerIds, callable $va
             ->execute([$accounts[$type], $codePrefix . $branch['code'], $label($title), $type, $branchId, $ledger]);
     }
 
-    // Akun piutang, pendapatan, dan persediaan berlaku sama untuk semua cabang.
-    $shared = $pdo->query('SELECT receivable_coa_id,service_revenue_coa_id,goods_revenue_coa_id,inventory_coa_id,inventory_usage_coa_id FROM branch_account_settings ORDER BY branch_id LIMIT 1')->fetch(PDO::FETCH_NUM);
-    $pdo->prepare('INSERT INTO branch_account_settings(branch_id,cash_account_id,bank_account_id,deposit_destination_account_id,receivable_coa_id,service_revenue_coa_id,goods_revenue_coa_id,inventory_coa_id,inventory_usage_coa_id) VALUES(?,?,?,?,?,?,?,?,?)')
-        ->execute([$branchId, $accounts['cash'], $accounts['bank'], $accounts['bank'], ...($shared ?: [null, null, null, null, null])]);
+    // Sumber nilai awal: cabang utama BR-001, bukan baris acak. Urutan teks
+    // ID menaruh cabang buatan baru (ID angka) sebelum BR-001.
+    $source = $pdo->query("SELECT * FROM branch_account_settings WHERE branch_id='BR-001'")->fetch()
+        ?: $pdo->query('SELECT * FROM branch_account_settings ORDER BY branch_id LIMIT 1')->fetch()
+        ?: [];
+    try {
+        $global = branchStoredSettings($pdo)['defaultAccounts'] ?? [];
+    } catch (PDOException) {
+        $global = []; // instalasi tanpa tabel pengaturan: tidak ada default global
+    }
+    $values = [];
+    foreach (BRANCH_SHARED_COA_FIELDS as $key => $column) {
+        $values[$column] = trim((string)($source[$column] ?? '')) ?: (trim((string)($global[$key] ?? '')) ?: null);
+    }
+    // Akun per cabang: pilihan pengguna, lalu default global, lalu nilai cabang utama.
+    foreach (BRANCH_COA_FIELDS as $key => $field) {
+        $chosen = trim((string)($coaIds[$key] ?? ''));
+        if ($chosen !== '') {
+            if ($validateCoa) $validateCoa($key, $chosen);
+            $values[$field['column']] = $chosen;
+        } else {
+            $values[$field['column']] = trim((string)($global[$key] ?? '')) ?: (trim((string)($source[$field['column']] ?? '')) ?: null);
+        }
+    }
+    $columns = array_merge(['branch_id', 'cash_account_id', 'bank_account_id', 'deposit_destination_account_id'], array_keys($values));
+    $pdo->prepare('INSERT INTO branch_account_settings(' . implode(',', $columns) . ') VALUES(' . implode(',', array_fill(0, count($columns), '?')) . ')')
+        ->execute([$branchId, $accounts['cash'], $accounts['bank'], $accounts['bank'], ...array_values($values)]);
 
     $pdo->prepare('INSERT INTO user_branch_access(user_id,branch_id) SELECT id, ? FROM users WHERE is_owner = 1')->execute([$branchId]);
 }

@@ -381,6 +381,8 @@ export interface Branch {
   documentCode?: string;
   cashLedgerAccountId?: string;
   bankLedgerAccountId?: string;
+  // Hanya dikirim saat cabang dibuat: akun per cabang (kunci sama dengan branch-account-settings).
+  accountMapping?: Record<string, string>;
 }
 
 export interface CompanyProfile {

@@ -80,6 +80,7 @@ export default function ItemUsages() {
   const branchMismatch = currentBranchId !== 'ALL' && !!formWarehouse && formWarehouse.branchId !== currentBranchId;
   const canSave = hasPermission(form.id ? 'item_usage:edit' : 'item_usage:create');
   const canPost = hasPermission('item_usage:post');
+  const accountBranchId = (readOnly ? data.warehouses.find(w => w.id === document?.warehouseId) : formWarehouse)?.branchId || '';
   const accountLabel = accounts.find(a => a.id === shown.expenseAccountId);
   const selectedAccountName = document?.expenseAccountName || (accountLabel ? `[${accountLabel.code}] ${accountLabel.name}` : '') || (shown.expenseAccountId ? 'Akun biaya tersimpan' : '');
   const filtered = documents.filter(doc => matchesInventoryPeriod(doc.date, period.from, period.to) && (!status || doc.status === status)
@@ -264,7 +265,7 @@ export default function ItemUsages() {
               <h2><Info size={20}/> Info lainnya</h2>
               <label>Keperluan *<textarea aria-label="Keperluan pemakaian" readOnly={readOnly} disabled={busy} rows={3} maxLength={1000} placeholder="Contoh: Pembersihan peralatan cabang" value={shown.purpose} onChange={e => setForm(previous => ({ ...previous, purpose: e.target.value }))}/></label>
               <label>Penanggung Jawab *<input aria-label="Penanggung jawab" readOnly={readOnly} disabled={busy} maxLength={120} value={shown.responsibleName} onChange={e => setForm(previous => ({ ...previous, responsibleName: e.target.value }))}/></label>
-              <div className="usage-account-field"><span>Akun Biaya Pemakaian</span><div><input readOnly aria-label="Akun biaya pemakaian" value={selectedAccountName || 'Belum diatur untuk cabang ini'} /></div><small>Mengikuti pemetaan akun pada cabang gudang.</small></div>
+              <div className="usage-account-field"><span>Akun Biaya Pemakaian</span><div><input readOnly aria-label="Akun biaya pemakaian" value={selectedAccountName || 'Belum diatur untuk cabang ini'} /></div><small>{selectedAccountName ? 'Mengikuti pemetaan akun pada cabang gudang.' : accountBranchId && hasPermission('settings:edit') && hasPermission('branch:view') ? <>Akun belum diatur. <button type="button" className="adjustment-link" disabled={busy} onClick={() => navigate(`/branches?branch=${encodeURIComponent(accountBranchId)}&tab=akun`)}>Atur akun cabang</button></> : 'Akun belum diatur. Minta admin mengatur akun biaya pemakaian cabang ini.'}</small></div>
               {document && <><label>Dibuat oleh<input readOnly value={document.createdByName}/></label>{document.postedAt && <label>Diposting pada<input readOnly value={document.postedAt}/></label>}{document.cancellationReason && <label>Alasan pembatalan<textarea readOnly rows={3} value={document.cancellationReason}/></label>}</>}
             </div>}
           </div></div>
