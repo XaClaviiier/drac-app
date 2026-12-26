@@ -355,6 +355,9 @@ if ($requestUser && $resource === 'transaction-backup' && empty($requestUser['is
         case 'cash-bank-report':
             require 'endpoints/cash-bank-report.php';
             break;
+        case 'profit-loss-report':
+            require 'endpoints/profit-loss-report.php';
+            break;
         case 'branch-deposits':
             require 'endpoints/branch-deposits.php';
             break;
