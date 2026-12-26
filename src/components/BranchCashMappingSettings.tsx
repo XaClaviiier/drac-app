@@ -1,6 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AlertCircle, Banknote, Check, CircleDollarSign, Landmark, LoaderCircle, RefreshCw, Save, Search, X } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { AlertCircle, Check, CheckCircle2, Copy, LoaderCircle, RefreshCw, Save, Search, X } from 'lucide-react';
 import { api } from '../lib/apiClient';
 import { useDismissOnOutside } from '../hooks/useDismissOnOutside';
 import './BranchCashMappingSettings.css';
@@ -10,7 +11,9 @@ interface CashAccount {
   id: string;
   code?: string;
   name: string;
-  accountType: 'cash' | 'bank' | 'Expense';
+  accountType: 'cash' | 'bank' | 'coa';
+  /** Jenis akun perkiraan (Expense, Equity, ...) untuk accountType 'coa'. */
+  coaType?: string;
   branchId?: string | null;
   isActive?: boolean;
   postingEnabled?: boolean;
@@ -18,9 +21,42 @@ interface CashAccount {
   ledgerAccountCode?: string | null;
   ledgerAccountName?: string | null;
 }
-const mappingFields = ['cashAccountId', 'bankAccountId', 'inventoryUsageCoaId'] as const;
-type MappingField = typeof mappingFields[number];
-type Mapping = { branchId: string } & Partial<Record<MappingField, string | null>>;
+
+type MappingField = 'cashAccountId' | 'bankAccountId' | 'inventoryUsageCoaId' | 'cogsCoaId' | 'stockVarianceCoaId'
+  | 'inventoryAdjustmentCoaId' | 'salaryExpenseCoaId' | 'operatingExpenseCoaId';
+type Mapping = { branchId: string; branchName?: string } & Partial<Record<MappingField, string | null>>;
+
+interface FieldConfig {
+  key: MappingField;
+  label: string;
+  /** Transaksi yang memakai akun ini, supaya pengguna tahu dampak pilihannya. */
+  use: string;
+  kind: CashAccount['accountType'];
+  coaTypes?: string[];
+  required: boolean;
+}
+interface SectionConfig { title: string; description: string; rows: FieldConfig[] }
+
+// Harus sejajar dengan BRANCH_COA_FIELDS di api/branch-setup.php.
+const sections: SectionConfig[] = [
+  { title: 'Kas & Bank', description: 'Kas tunai dan rekening milik cabang ini.', rows: [
+    { key: 'cashAccountId', label: 'Kas default tunai', use: 'Pembayaran tunai dari pelanggan', kind: 'cash', required: true },
+    { key: 'bankAccountId', label: 'Kas default transfer', use: 'Pembayaran transfer dan setoran cabang', kind: 'bank', required: true },
+  ] },
+  { title: 'Persediaan & HPP', description: 'Akun beban yang dibukukan saat stok berubah.', rows: [
+    { key: 'inventoryUsageCoaId', label: 'Biaya pemakaian barang', use: 'Pemakaian Barang', kind: 'coa', coaTypes: ['Expense'], required: true },
+    { key: 'cogsCoaId', label: 'Beban pokok penjualan', use: 'Faktur penjualan (HPP barang)', kind: 'coa', coaTypes: ['Expense'], required: true },
+    { key: 'stockVarianceCoaId', label: 'Beban selisih stok', use: 'Stok opname', kind: 'coa', coaTypes: ['Expense'], required: true },
+    { key: 'inventoryAdjustmentCoaId', label: 'Akun penyesuaian persediaan', use: 'Penyesuaian Persediaan', kind: 'coa', coaTypes: ['Equity', 'Expense'], required: true },
+  ] },
+  { title: 'Beban Cabang', description: 'Disiapkan lebih dulu. Belum ada transaksi yang membukukan ke akun ini.', rows: [
+    { key: 'salaryExpenseCoaId', label: 'Beban gaji', use: 'Penggajian (modul belum tersedia)', kind: 'coa', coaTypes: ['Expense'], required: false },
+    { key: 'operatingExpenseCoaId', label: 'Beban operasional', use: 'Biaya operasional (modul belum tersedia)', kind: 'coa', coaTypes: ['Expense'], required: false },
+  ] },
+];
+const allRows = sections.flatMap(section => section.rows);
+const mappingFields = allRows.map(row => row.key);
+const copyableFields = allRows.filter(row => row.kind === 'coa').map(row => row.key);
 
 function accountIssue(account: CashAccount, branchId: string, type: CashAccount['accountType']) {
   if (account.accountType !== type) return 'Jenis akun tidak sesuai.';
@@ -30,8 +66,8 @@ function accountIssue(account: CashAccount, branchId: string, type: CashAccount[
   return account.mappingError || (account.postingEnabled !== true ? 'Kode perkiraan belum siap digunakan.' : '');
 }
 
-function AccountPicker({ label, branchId, type, value, accounts, disabled, onChange }: {
-  label: string; branchId: string; type: CashAccount['accountType']; value?: string | null;
+function AccountPicker({ label, branchId, type, coaTypes, value, accounts, disabled, onChange }: {
+  label: string; branchId: string; type: CashAccount['accountType']; coaTypes?: string[]; value?: string | null;
   accounts: CashAccount[]; disabled: boolean; onChange: (value: string | null) => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -46,7 +82,7 @@ function AccountPicker({ label, branchId, type, value, accounts, disabled, onCha
   const current = accounts.find(account => account.id === value);
   const issue = current ? accountIssue(current, branchId, type) : value ? 'Akun tersimpan tidak tersedia. Pilih akun pengganti.' : '';
   const options = accounts.filter(account => account.accountType === type
-    && (type === 'cash' ? account.branchId === branchId : type === 'bank' ? !account.branchId || account.branchId === branchId : true)
+    && (type === 'cash' ? account.branchId === branchId : type === 'bank' ? !account.branchId || account.branchId === branchId : !!account.coaType && !!coaTypes?.includes(account.coaType))
     && [account.code, account.name, account.ledgerAccountCode, account.ledgerAccountName].join(' ').toLocaleLowerCase('id').includes(search.trim().toLocaleLowerCase('id')));
 
   useDismissOnOutside(open, [container, dropdown], () => setOpen(false), { focusOut: false, escape: false });
@@ -135,17 +171,19 @@ function AccountPicker({ label, branchId, type, value, accounts, disabled, onCha
       {options.map((account, index) => { const problem = accountIssue(account, branchId, type); return <button key={account.id} id={`${id}-option-${index}`} data-option-index={index} type="button" role="option" aria-selected={account.id === value} disabled={disabled || !!problem} className={index === activeIndex ? 'is-highlighted' : ''}
         onMouseDown={event => event.preventDefault()} onClick={() => choose(account.id)}>
         <span className="branch-cash-option-check" aria-hidden="true">{account.id === value && <Check size={14} />}</span>
-        <span><strong>{account.name}</strong><small>{account.code}{problem ? ` · ${problem}` : ` · Akun perkiraan: ${account.ledgerAccountCode ? `[${account.ledgerAccountCode}] ` : ''}${account.ledgerAccountName || 'Belum dikaitkan'}`}</small></span>
+        <span><strong>{account.name}</strong><small>{account.code}{problem ? ` · ${problem}` : type === 'coa' ? ` · ${account.coaType === 'Equity' ? 'Ekuitas' : 'Beban'}` : ` · Akun perkiraan:${account.ledgerAccountCode ? `[${account.ledgerAccountCode}] ` : ''}${account.ledgerAccountName || 'Belum dikaitkan'}`}</small></span>
       </button>; })}
-      {!options.length && <p role="status">{search ? 'Akun tidak ditemukan.' : `Belum ada ${type === 'cash' ? 'kas tunai' : type === 'bank' ? 'rekening bank' : 'akun beban'} untuk cabang ini.`}</p>}
+      {!options.length && <p role="status">{search ? 'Akun tidak ditemukan.' : `Belum ada ${type === 'cash' ? 'kas tunai' : type === 'bank' ? 'rekening bank' : 'akun detail yang cocok'} untuk cabang ini.`}</p>}
     </div>, document.body)}
   </div>;
 }
 
-export default function BranchCashMappingSettings({ branches }: { branches: Branch[] }) {
+export default function BranchCashMappingSettings({ branch }: { branch: Branch }) {
   const [accounts, setAccounts] = useState<CashAccount[]>([]);
-  const [draft, setDraft] = useState<Mapping[]>([]);
-  const [saved, setSaved] = useState<Mapping[]>([]);
+  const [draft, setDraft] = useState<Mapping>({ branchId: branch.id });
+  const [saved, setSaved] = useState<Mapping>({ branchId: branch.id });
+  const [others, setOthers] = useState<Mapping[]>([]);
+  const [copyFrom, setCopyFrom] = useState('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [loadError, setLoadError] = useState('');
@@ -160,73 +198,80 @@ export default function BranchCashMappingSettings({ branches }: { branches: Bran
       if (!active) return;
       if (!cash.success || !mappings.success || !chart.success) { setLoadError((!cash.success ? cash.message : !mappings.success ? mappings.message : chart.message) || 'Gagal memuat pemetaan akun cabang.'); return; }
       const parentIds = new Set((chart.data || []).map(account => account.parentId).filter((parentId): parentId is string => Boolean(parentId)));
-      const expenseAccounts = (chart.data || []).filter(account => account.accountType === 'Expense' && account.isActive !== false && !parentIds.has(account.id)).map(account => ({
-        id: account.id, code: account.code, name: account.name, accountType: 'Expense' as const, branchId: null, isActive: true, postingEnabled: true,
+      const detailAccounts = (chart.data || []).filter(account => ['Expense', 'Equity'].includes(account.accountType) && account.isActive !== false && !parentIds.has(account.id)).map(account => ({
+        id: account.id, code: account.code, name: account.name, accountType: 'coa' as const, coaType: account.accountType, branchId: null, isActive: true, postingEnabled: true,
       }));
-      setAccounts([...(cash.data || []), ...expenseAccounts]); setDraft(mappings.data || []); setSaved(mappings.data || []);
+      const mine = (mappings.data || []).find(mapping => mapping.branchId === branch.id) || { branchId: branch.id };
+      setAccounts([...(cash.data || []), ...detailAccounts]); setDraft(mine); setSaved(mine);
+      setOthers((mappings.data || []).filter(mapping => mapping.branchId !== branch.id));
     }).catch(() => { if (active) setLoadError('Gagal memuat pemetaan akun cabang.'); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [reload]);
+  }, [reload, branch.id]);
 
-  const rows = [...branches].sort((a, b) => Number(a.isActive === false) - Number(b.isActive === false));
-  const changes = rows.flatMap(branch => {
-    const current = draft.find(mapping => mapping.branchId === branch.id);
-    const previous = saved.find(mapping => mapping.branchId === branch.id);
-    const patch: Partial<Record<MappingField, string | null>> = {};
-    for (const field of mappingFields) if ((current?.[field] || null) !== (previous?.[field] || null)) patch[field] = current?.[field] || null;
-    return Object.keys(patch).length ? [{ branch, patch }] : [];
-  });
-  const missing = rows.filter(branch => branch.isActive !== false).reduce((count, branch) => {
-    const mapping = draft.find(item => item.branchId === branch.id);
-    return count + Number(!mapping?.cashAccountId) + Number(!mapping?.bankAccountId) + Number(!mapping?.inventoryUsageCoaId);
-  }, 0);
-  const setAccount = (branchId: string, field: MappingField, value: string | null) => {
-    setDraft(previous => previous.some(item => item.branchId === branchId)
-      ? previous.map(item => item.branchId === branchId ? { ...item, [field]: value } : item)
-      : [...previous, { branchId, [field]: value }]);
-    setNotice(''); setSaveError('');
+  const patch: Partial<Record<MappingField, string | null>> = {};
+  for (const field of mappingFields) if ((draft[field] || null) !== (saved[field] || null)) patch[field] = draft[field] || null;
+  const changeCount = Object.keys(patch).length;
+  const missing = allRows.filter(row => row.required && !draft[row.key]).length;
+  const busy = loading || saving || !!loadError;
+
+  const setAccount = (field: MappingField, value: string | null) => {
+    setDraft(previous => ({ ...previous, [field]: value })); setNotice(''); setSaveError('');
+  };
+  const copyAccounts = () => {
+    const source = others.find(mapping => mapping.branchId === copyFrom);
+    if (!source) return;
+    setDraft(previous => ({ ...previous, ...Object.fromEntries(copyableFields.filter(field => source[field]).map(field => [field, source[field]])) }));
+    setNotice(`Akun beban disalin dari ${source.branchName || 'cabang lain'}. Periksa lalu simpan.`); setSaveError('');
   };
   const save = async () => {
-    if (loading || saving || loadError || !changes.length) return;
+    if (busy || !changeCount) return;
     setSaving(true); setNotice(''); setSaveError('');
-    let completed = 0;
     try {
-      for (const { branch, patch } of changes) {
-        const result = await api.update('branch-account-settings', branch.id, patch);
-        if (!result.success) throw new Error(`${branch.name}: ${result.message || 'Gagal menyimpan pemetaan.'}`);
-        completed++;
-        // A retry sends only branches that have not yet been saved successfully.
-        setSaved(previous => previous.some(item => item.branchId === branch.id)
-          ? previous.map(item => item.branchId === branch.id ? { ...item, ...patch } : item)
-          : [...previous, { branchId: branch.id, ...patch }]);
-      }
-      setNotice('Pemetaan kas cabang berhasil disimpan.');
+      const result = await api.update('branch-account-settings', branch.id, patch);
+      if (!result.success) throw new Error(result.message || 'Gagal menyimpan pemetaan.');
+      setSaved(draft);
+      setNotice('Akun cabang berhasil disimpan.');
     } catch (error) {
-      setSaveError(`${completed ? `${completed} cabang sudah tersimpan. ` : ''}${error instanceof Error ? error.message : 'Gagal menyimpan pemetaan.'} Perubahan yang belum tersimpan dapat dicoba kembali.`);
+      setSaveError(`${error instanceof Error ? error.message : 'Gagal menyimpan pemetaan.'} Perubahan belum tersimpan dan dapat dicoba kembali.`);
     } finally { setSaving(false); }
   };
-  const picker = (branch: Branch, field: MappingField, label: string) => <AccountPicker
-    label={`${label} ${branch.name}`} branchId={branch.id} type={field === 'cashAccountId' ? 'cash' : field === 'bankAccountId' ? 'bank' : 'Expense'}
-    value={draft.find(item => item.branchId === branch.id)?.[field]} accounts={accounts} disabled={loading || saving || !!loadError}
-    onChange={value => setAccount(branch.id, field, value)} />;
 
   return <div className="branch-cash-settings">
-    <header className="branch-cash-heading"><Landmark size={21} aria-hidden="true" /><h2>Pemetaan akun per cabang</h2></header>
+    <header className="bas-header">
+      <div><h2>Akun Cabang</h2><p>Akun jurnal yang dipakai transaksi cabang {branch.name}.</p></div>
+      {!loading && !loadError && (missing
+        ? <p className="bas-status is-warning" role="status"><AlertCircle size={16} aria-hidden="true" />{missing} akun wajib belum diatur</p>
+        : <p className="bas-status is-ok" role="status"><CheckCircle2 size={16} aria-hidden="true" />Semua akun wajib sudah diatur</p>)}
+    </header>
     {loading ? <p className="branch-cash-state" role="status"><LoaderCircle size={18} className="animate-spin" />Memuat akun cabang...</p>
       : loadError ? <div className="branch-cash-error" role="alert"><p>{loadError}</p><button type="button" onClick={() => setReload(value => value + 1)}><RefreshCw size={16} />Muat ulang</button></div>
       : <>
-        {!rows.length && <p className="branch-cash-state">Belum ada cabang yang dapat diatur.</p>}
-        {!!rows.length && <table className="branch-cash-table" aria-label="Pemetaan akun cabang"><thead><tr><th scope="col">Cabang</th><th scope="col"><Banknote size={15} /> Kas default tunai</th><th scope="col"><Landmark size={15} /> Kas default transfer</th><th scope="col"><CircleDollarSign size={15} /> Biaya pemakaian</th></tr></thead><tbody>
-          {rows.map(branch => <tr key={branch.id}>
-            <th scope="row"><strong>{branch.name}</strong>{branch.isActive === false && <small>Cabang nonaktif</small>}</th>
-            <td><span className="branch-cash-mobile-label">Kas default tunai</span>{picker(branch, 'cashAccountId', 'Kas default tunai')}</td>
-            <td><span className="branch-cash-mobile-label">Kas default transfer</span>{picker(branch, 'bankAccountId', 'Kas default transfer')}</td>
-            <td><span className="branch-cash-mobile-label">Biaya pemakaian</span>{picker(branch, 'inventoryUsageCoaId', 'Biaya pemakaian')}</td>
-          </tr>)}
-        </tbody></table>}
-      <footer className="branch-cash-footer"><div aria-live="polite"><strong>{rows.length} cabang{changes.length ? ` · ${changes.length} cabang diubah` : ''}</strong><small>{missing ? `${missing} pilihan default belum diisi` : 'Pilihan default sudah terisi'}</small></div>
-          <div className="branch-cash-actions"><button type="button" disabled={saving || !changes.length} onClick={() => { setDraft(saved); setSaveError(''); setNotice(''); }}>Batal perubahan</button><button type="button" className="branch-cash-save" disabled={saving || !changes.length} onClick={save}><Save size={16} />{saving ? 'Menyimpan...' : 'Simpan pemetaan'}</button></div>
+        {!!others.length && <div className="bas-copy">
+          <Copy size={16} aria-hidden="true" />
+          <label>Salin akun beban dari
+            <select value={copyFrom} disabled={busy} onChange={event => setCopyFrom(event.target.value)}>
+              <option value="">Pilih cabang...</option>
+              {others.map(mapping => <option key={mapping.branchId} value={mapping.branchId}>{mapping.branchName || mapping.branchId}</option>)}
+            </select>
+          </label>
+          <button type="button" disabled={busy || !copyFrom} onClick={copyAccounts}>Salin</button>
+          <small>Kas dan bank tidak ikut disalin karena milik masing-masing cabang.</small>
+        </div>}
+        {sections.map((section, index) => <section key={section.title} className="bas-section" aria-labelledby={`bas-section-${index}`}>
+          <div className="bas-section-head"><h3 id={`bas-section-${index}`}>{section.title}</h3><p>{section.description}</p></div>
+          {section.rows.map(row => <div className="bas-row" key={row.key}>
+            <div className="bas-label"><span>{row.label}{row.required && <abbr title="Wajib diisi"> *</abbr>}</span><small>{row.use}</small></div>
+            <div className="bas-control"><AccountPicker label={`${row.label} ${branch.name}`} branchId={branch.id} type={row.kind} coaTypes={row.coaTypes}
+              value={draft[row.key]} accounts={accounts} disabled={busy} onChange={value => setAccount(row.key, value)} /></div>
+            <div className={`bas-state ${draft[row.key] ? 'is-set' : row.required ? 'is-missing' : ''}`}>
+              {draft[row.key] ? <><CheckCircle2 size={14} aria-hidden="true" />Terisi</> : row.required ? <><AlertCircle size={14} aria-hidden="true" />Belum diatur</> : 'Opsional'}
+            </div>
+          </div>)}
+        </section>)}
+        <p className="bas-shared">Piutang, pendapatan, persediaan, dan hutang supplier berlaku sama untuk semua cabang. Atur di <Link to="/settings">Pengaturan · Akun Perkiraan</Link>.</p>
+        <footer className="branch-cash-footer"><div aria-live="polite"><strong>{changeCount ? `${changeCount} akun diubah` : 'Tidak ada perubahan'}</strong></div>
+          <div className="branch-cash-actions"><button type="button" disabled={saving || !changeCount} onClick={() => { setDraft(saved); setSaveError(''); setNotice(''); }}>Batal perubahan</button><button type="button" className="branch-cash-save" disabled={saving || !changeCount} onClick={save}><Save size={16} />{saving ? 'Menyimpan...' : 'Simpan akun cabang'}</button></div>
         </footer>
       </>}
     {saveError && <p className="branch-cash-error" role="alert">{saveError}</p>}

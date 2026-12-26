@@ -1,18 +1,6 @@
 .branch-cash-settings { padding: 24px; min-width: 0; color: #1d2b40; background: #fff; }
-.branch-cash-heading { display: flex; align-items: center; gap: 10px; color: #1556d9; margin-bottom: 18px; }
-.branch-cash-heading > svg { flex-shrink: 0; }
-.branch-cash-heading h2 { font-size: 18px; font-weight: 600; }
-.branch-cash-table { width: 100%; table-layout: fixed; border-collapse: collapse; }
-.branch-cash-table thead th { text-align: left; background: #f6f8fc; color: #64748b; border-block: 1px solid #d8e0eb; font-size: 12px; font-weight: 600; padding: 12px; }
-.branch-cash-table thead th:first-child { width: 23%; }
-.branch-cash-table thead th:not(:first-child) { width: 25.66%; }
-.branch-cash-table thead svg { display: inline-block; vertical-align: middle; margin-right: 5px; }
-.branch-cash-table tbody th, .branch-cash-table td { padding: 16px 12px; border-bottom: 1px solid #d8e0eb; text-align: left; vertical-align: top; }
-.branch-cash-table tbody th > strong { display: block; padding-top: 11px; font-size: 13px; font-weight: 650; text-transform: uppercase; overflow-wrap: anywhere; }
-.branch-cash-table tbody th > small { display: block; font-size: 12px; font-weight: 400; color: #64748b; margin-top: 4px; }
-.branch-cash-mobile-label { display: none; }
 .branch-cash-picker { min-width: 0; }
-.branch-cash-control { display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-end; gap: 4px; min-height: 64px; padding: 5px; border: 1px solid #cbd5e1; border-radius: 4px; background: #fff; }
+.branch-cash-control { display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-end; gap: 4px; min-height: 44px; padding: 5px; border: 1px solid #cbd5e1; border-radius: 4px; background: #fff; }
 .branch-cash-control.is-open, .branch-cash-control:focus-within { border-color: #1556d9; box-shadow: 0 0 0 2px #e6efff; }
 .branch-cash-control.has-error { border-color: #d4a363; }
 .branch-cash-search { display: flex; width: 100%; min-width: 0; align-items: center; gap: 4px; }
@@ -51,20 +39,44 @@
 .branch-cash-error { background: #fff8eb; color: #8b5412; padding: 12px; margin-top: 12px; border-radius: 5px; font-size: 13px; }
 .branch-cash-error button { margin-top: 8px; }
 .branch-cash-notice { background: #ecfdf5; color: #126342; padding: 12px; margin-top: 12px; border-radius: 5px; font-size: 13px; }
+.bas-header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; padding-bottom: 14px; border-bottom: 2px solid #1556d9; }
+.bas-header h2 { font-size: 18px; font-weight: 600; color: #1556d9; }
+.bas-header p { font-size: 13px; color: #52657e; margin-top: 2px; }
+.bas-header .bas-status { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-size: 13px; font-weight: 600; }
+.bas-status.is-warning { color: #8b5412; }
+.bas-status.is-ok { color: #126342; }
+.bas-copy { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 16px; padding: 10px 12px; border: 1px solid #d8e0eb; border-radius: 4px; background: #f6f8fc; font-size: 13px; }
+.bas-copy label { display: inline-flex; align-items: center; gap: 8px; }
+.bas-copy select { min-height: 32px; border: 1px solid #cbd5e1; border-radius: 4px; padding: 3px 8px; background: #fff; font-size: 13px; }
+.bas-copy button { min-height: 32px; border: 1px solid #cbd5e1; border-radius: 4px; padding: 3px 14px; background: #fff; font-size: 13px; }
+.bas-copy small { flex-basis: 100%; color: #52657e; font-size: 12px; }
+.bas-section { margin-top: 22px; }
+.bas-section-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; padding: 9px 12px; background: #f6f8fc; border-block: 1px solid #d8e0eb; }
+.bas-section-head h3 { font-size: 14px; font-weight: 650; }
+.bas-section-head p { font-size: 12px; color: #52657e; }
+.bas-row { display: grid; grid-template-columns: minmax(180px, 250px) minmax(260px, 520px) minmax(96px, 1fr); align-items: start; gap: 8px 20px; padding: 14px 12px; border-bottom: 1px solid #e3e9f2; }
+.bas-label { padding-top: 6px; min-width: 0; }
+.bas-label > span { display: block; font-size: 13px; font-weight: 500; overflow-wrap: anywhere; }
+.bas-label abbr { text-decoration: none; color: #b42318; }
+.bas-label small { display: block; margin-top: 3px; font-size: 12px; color: #52657e; overflow-wrap: anywhere; }
+.bas-control { min-width: 0; }
+.bas-state { display: inline-flex; align-items: center; gap: 5px; padding-top: 8px; font-size: 12px; color: #52657e; }
+.bas-state.is-set { color: #126342; }
+.bas-state.is-missing { color: #8b5412; font-weight: 600; }
+.bas-shared { margin-top: 20px; padding: 10px 12px; border: 1px solid #d8e0eb; border-radius: 4px; font-size: 12px; color: #52657e; }
+.bas-shared a { color: #1556d9; text-decoration: underline; text-underline-offset: 2px; }
+.bas-copy select:focus-visible, .bas-copy button:focus-visible { outline: 2px solid #1556d9; outline-offset: 2px; }
 @media (max-width: 767px) {
   .branch-cash-settings { padding: 18px 12px; }
-  .branch-cash-table, .branch-cash-table tbody, .branch-cash-table tr, .branch-cash-table td, .branch-cash-table tbody th { display: block; width: 100%; }
-  .branch-cash-table thead { display: none; }
-  .branch-cash-table tr { border-top: 1px solid #d8e0eb; padding: 16px 0; }
-  .branch-cash-table tbody th, .branch-cash-table td { padding: 7px 0; border: 0; }
-  .branch-cash-table tbody th > strong { padding-top: 0; font-size: 14px; }
-  .branch-cash-mobile-label { display: block; color: #64748b; font-size: 12px; font-weight: 500; margin-bottom: 6px; }
-  .branch-cash-search input, .branch-cash-search-button, .branch-cash-options button, .branch-cash-actions button { min-height: 36px; }
+  .bas-row { grid-template-columns: minmax(0, 1fr); padding: 14px 0; }
+  .bas-label { padding-top: 0; }
+  .bas-state { padding-top: 0; }
+  .branch-cash-search input, .branch-cash-search-button, .branch-cash-options button, .branch-cash-actions button, .bas-copy select, .bas-copy button { min-height: 36px; }
   .branch-cash-search input { font-size: 16px; }
   .branch-cash-actions { width: 100%; }
   .branch-cash-actions button { flex: 1; }
 }
 @media (pointer: coarse) {
   .branch-cash-clear { min-width: 44px; min-height: 44px; }
-  .branch-cash-search input, .branch-cash-search-button, .branch-cash-options button, .branch-cash-actions button { min-height: 44px; }
+  .branch-cash-search input, .branch-cash-search-button, .branch-cash-options button, .branch-cash-actions button, .bas-copy select, .bas-copy button { min-height: 44px; }
 }

@@ -28,6 +28,22 @@ test('cabang baru mendapat gudang, kas, pemetaan, akses Owner dan kode dokumen',
   assert.equal(result.hasCompany, true);
 });
 
+test('akun per cabang: pilihan pengguna, lalu default global, lalu cabang utama BR-001', () => {
+  const result = run();
+  assert.deepEqual(result.second, {
+    inventory_usage_coa_id: 'USE-B2', cogs_coa_id: 'COGS-GLOBAL', stock_variance_coa_id: 'VAR',
+    salary_expense_coa_id: 'SAL-B2', operating_expense_coa_id: null, receivable_coa_id: 'AR',
+  });
+  assert.deepEqual(result.checkedCoa, ['inventoryUsageCoaId=USE-B2', 'salaryExpenseCoaId=SAL-B2']);
+});
+
+test('nilai akun cabang mengalahkan default global saat transaksi, akun bersama tidak', () => {
+  const helpers = source('api/helpers.php');
+  assert.match(helpers, /foreach \(BRANCH_COA_FIELDS as \$key => \$field\)/);
+  assert.match(source('api/endpoints/branch-account-settings.php'), /assertBranchCoaAccount\(/);
+  assert.match(source('api/endpoints/branches.php'), /accountMapping/);
+});
+
 test('API cabang menyiapkan kelengkapan dalam transaksi, Preferensi tidak menimpa kode dokumen', () => {
   const endpoint = source('api/endpoints/branches.php');
   assert.match(endpoint, /provisionBranch\(/);
